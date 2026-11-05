@@ -735,7 +735,7 @@
         x: 0, y: TAI_H, z: 62, info: INFO.zhonghedian, plaque: '中和殿',
         w: 26, d: 26, h: 9, roofH: 8.5, style: 'pyramid',
         tiers: 1, tierH: 2.0, eave: 2.8, railing: true,
-        facade: 'taihe', bays: 5
+        facade: 'taihe', bays: 5, roofDetail: true, dougongDetail: true
       });
 
       // 保和殿
@@ -743,7 +743,7 @@
         x: 0, y: TAI_H, z: -14, info: INFO.baohedian, plaque: '保和殿',
         w: 50, d: 26, h: 11, roofH: 11, style: 'xieshan', double: true,
         tiers: 1, tierH: 2.0, eave: 3.0,
-        facade: 'taihe', bays: 9
+        facade: 'taihe', bays: 9, roofDetail: true, dougongDetail: true
       });
 
       // 乾清门
@@ -757,7 +757,7 @@
       HALL({
         x: 0, z: -190, info: INFO.qianqinggong, plaque: '乾清宫',
         w: 46, d: 26, h: 10.5, roofH: 11, style: 'hip', double: true,
-        tiers: 1, tierH: 2.0, eave: 2.9
+        tiers: 1, tierH: 2.0, eave: 2.9, roofDetail: true, dougongDetail: true
       });
       // 交泰殿
       HALL({
@@ -769,7 +769,7 @@
       HALL({
         x: 0, z: -302, info: INFO.kunninggong, plaque: '坤宁宫',
         w: 40, d: 22, h: 10, roofH: 10.5, style: 'hip', double: true,
-        tiers: 1, tierH: 2.0, eave: 2.8
+        tiers: 1, tierH: 2.0, eave: 2.8, roofDetail: true, dougongDetail: true
       });
       // 坤宁门
       HALL({

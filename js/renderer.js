@@ -47,13 +47,13 @@
     const scene = new THREE.Scene();
     scene.fog = new THREE.FogExp2(C.fog.color, C.fog.density);
 
-    /* 程序化环境贴图：晨 / 午 / 暮 / 夜四档，按 dayT 切换。
-       原来只有昼 / 夜两档，入夜瞬间反射整体跳变；加档后黄昏与黎明
-       的材质反射跟上天空（v2.2 取舍项的收尾）。
+    /* 程序化环境贴图：晨初 / 晨 / 午 / 暮 / 暮末 / 夜六档，按 dayT 切换。
+       四档时晨昏只各有一张，时间轴拖到切档点会看到反射突变；补两张
+       中间档后每次跳变幅度减半，过渡仍在档位上硬切，但已不易察觉。
        注意：每次 PMREM 烘焙会消耗 4 次 Math.random（THREE 的 uuid）。
        昼 / 夜两张在构造器里烘，调用次数与 v2.3 一致，保证 ?seed=1
        的随机流在布局期逐位不变（树与散布的位置才不漂移）；
-       晨 / 暮两张在布局完成后由 bakeDawnEnvs 补烘（此后无随机依赖）。 */
+       其余四张在布局完成后由 bakeDawnEnvs 补烘（此后无随机依赖）。 */
     function makeEnv(top, bot, gnd) {
       try {
         const pmrem = new THREE.PMREMGenerator(renderer);
@@ -80,25 +80,35 @@
     const _ct = new THREE.Color();
     const envDay = makeEnv(col.envSky.top, col.envSky.bottom, col.envSky.ground);
     const envNight = makeEnv(0x0d1524, 0x18202f, 0x07090d);
-    /* 晨 / 暮初始先指回昼档；bakeDawnEnvs 后替换为各自的暖 / 冷色 */
-    const ENV_LIST = [envDay, envDay, envDay, envNight];
+    /* 六档：0 晨初 / 1 晨 / 2 午 / 3 暮 / 4 暮末 / 5 夜。
+       其余四档初始指回昼档，bakeDawnEnvs 后替换。 */
+    const ENV_LIST = [envDay, envDay, envDay, envDay, envDay, envNight];
     if (envDay) scene.environment = envDay;
-    let envIdx = 1;
+    let envIdx = 2;
     this.bakeDawnEnvs = function () {
       if (!envDay) return 0;
-      const morning = makeEnv(
-        _ct.copy(col.skyTopLow).lerp(col.skyTopHigh, 0.12).getHex(),
-        _ct.copy(col.skyBottomLow).lerp(col.skyBottomHigh, 0.14).getHex(),
-        0x5d5a50
+      const mix = (topA, topB, topW, botA, botB, botW, gnd) => makeEnv(
+        _ct.copy(topA).lerp(topB, topW).getHex(),
+        _ct.copy(botA).lerp(botB, botW).getHex(),
+        gnd
       );
-      const evening = makeEnv(
-        _ct.copy(col.skyTopLow).lerp(col.skyTopHigh, 0.08).getHex(),
-        _ct.copy(col.skyBottomLow).lerp(col.skyBottomHigh, 0.08).getHex(),
-        0x4a4640
-      );
-      if (morning) ENV_LIST[0] = morning;
-      if (evening) ENV_LIST[2] = evening;
-      return (morning ? 1 : 0) + (evening ? 1 : 0);
+      const topL = col.skyTopLow, topH = col.skyTopHigh;
+      const botL = col.skyBottomLow, botH = col.skyBottomHigh;
+      const set = [
+        /* 晨初：天还没亮透，偏冷 */
+        [0, mix(topL, topH, 0.3, botL, botH, 0.34, 0x4a4a46)],
+        /* 晨：暖光刚起 */
+        [1, mix(topL, topH, 0.12, botL, botH, 0.14, 0x5d5a50)],
+        /* 暮：偏橙，地面反光更暖 */
+        [3, mix(topL, topH, 0.08, botL, botH, 0.08, 0x4a4640)],
+        /* 暮末：太阳已落，天光转冷紫 */
+        [4, mix(topL, topH, 0.22, botL, botH, 0.26, 0x353432)]
+      ];
+      let n = 0;
+      for (const [i, tex] of set) {
+        if (tex) { ENV_LIST[i] = tex; n++; }
+      }
+      return n;
     };
 
     const camera = new THREE.PerspectiveCamera(
@@ -291,13 +301,15 @@
       renderer.toneMappingExposure =
         (dayExp * (1 - night) + D.exposure * night) * (GG.debug.exposure || 1);
 
-      /* 环境贴图四档：深夜走 night，晨 / 暮按 dayT 切，白天走 day。
-         （超过一档才换 texture；换 texture 不重编译材质） */
-      let wantEnv = envIdx;
-      if (night > 0.5) wantEnv = 3;
-      else if (dayT < 0.14) wantEnv = 0;
-      else if (dayT > 0.86) wantEnv = 2;
-      else wantEnv = 1;
+      /* 环境贴图六档：夜 / 晨初 / 晨 / 昼 / 暮 / 暮末。
+         只在跨档时换 texture，不重编译材质；档位更密，跳变幅度更小。 */
+      let wantEnv;
+      if (night > 0.5) wantEnv = 5;
+      else if (dayT < 0.07) wantEnv = 0;
+      else if (dayT < 0.18) wantEnv = 1;
+      else if (dayT < 0.82) wantEnv = 2;
+      else if (dayT < 0.93) wantEnv = 3;
+      else wantEnv = 4;
       if (wantEnv !== envIdx && ENV_LIST[wantEnv]) {
         scene.environment = ENV_LIST[wantEnv];
         envIdx = wantEnv;

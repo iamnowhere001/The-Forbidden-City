@@ -8,7 +8,7 @@
   /* ?still=1：冻结相机、云层与水面动画，供截图回归做确定性比对 */
   const STILL = GG.query.get('still') === '1';
 
-  let stage, orbit, views, labels, picker, ui, tour, quests, eras, fps;
+  let stage, orbit, views, labels, picker, ui, tour, quests, eras, fps, lod;
   let registry = [];
   let selected = null;
   let clock;
@@ -477,6 +477,13 @@
 
     views = new GG.Views({ camera: stage.camera, orbit, root: dom.views });
 
+    /* 远景 LOD：必须在两遍静态合并之后构建，代理取的是合并后的包围盒 */
+    lod = new GG.LOD({
+      scene: stage.scene,
+      registry,
+      onChange: () => { stage.renderer.shadowMap.needsUpdate = true; }
+    });
+
     tour = new GG.Tour({
       views,
       findEntry,
@@ -532,7 +539,7 @@
     readQuery();
     /* tools/probe.html 依赖这里的引用做拾取 / 规模断言 */
     window.__dbg = {
-      stage, orbit, registry, GG, THREE, picker, labels, views, ui, quests, eras, fps,
+      stage, orbit, registry, GG, THREE, picker, labels, views, ui, quests, eras, fps, lod,
       viewLink, setLabelGroup, updateSceneAlt
     };
     animate();
@@ -866,6 +873,11 @@
     const anchor = fps.active ? fps.anchor() : orbit.target;
     stage.setShadowAnchor(anchor.x, anchor.y, anchor.z);
     stage.updateShadowFit();
+
+    /* 远景 LOD：飞行与漫游中不切块，避免途中建筑闪现；落地后再切一次 */
+    if (lod && !fps.active && !views.isFlying()) {
+      lod.update(stage.camera.position, orbit.target.distanceTo(stage.camera.position));
+    }
 
     picker.update(dt);
     /* 悬停拾取每帧至多一次；第一人称改用准星拾取（在 fps.update 里节流） */

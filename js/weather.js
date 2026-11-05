@@ -45,8 +45,10 @@
   /* 默认材质色，首次 apply 时记录，用于切回 clear */
   let base = null;
   let current = 'clear';
-  let group = null;           // 粒子容器
-  let kind = null;            // 当前粒子类型
+  /* 粒子分两层：近层跟随相机 520 米，远层覆盖到 2.2 公里。
+     远景（京师）看不到雪雨的问题（B15）出在单层域太小，
+     不是粒子不够——单靠加数量会把近景密度一起抬高。 */
+  const layers = [];
   let rs = 987654321;
   const rnd = () => {
     rs = (rs * 1664525 + 1013904223) >>> 0;
@@ -89,49 +91,73 @@
   }
 
   function disposeParticles(scene) {
-    if (!group) return;
-    scene.remove(group);
-    group.traverse((o) => {
-      if (o.geometry) o.geometry.dispose();
-      if (o.material) o.material.dispose();
-    });
-    group = null;
-    kind = null;
+    for (const L of layers) {
+      scene.remove(L.points);
+      L.points.geometry.dispose();
+      L.points.material.dispose();
+    }
+    layers.length = 0;
   }
 
-  function makeParticles(k, scene) {
+  /** 建一层粒子：span 是水平域边长，follow 是跟随相机的取整步长 */
+  function makeLayer(k, scene, o) {
     const isRain = k === 'rain';
     const isLeaf = k === 'leaf';
-    const N = isRain ? 900 : isLeaf ? 260 : 1500;
-    const span = 520;
-    const height = 160;
+    const N = o.n;
     const pos = new Float32Array(N * 3);
     for (let i = 0; i < N; i++) {
-      pos[i * 3] = (rnd() - 0.5) * span;
-      pos[i * 3 + 1] = rnd() * height;
-      pos[i * 3 + 2] = (rnd() - 0.5) * span;
+      pos[i * 3] = (rnd() - 0.5) * o.span;
+      pos[i * 3 + 1] = rnd() * o.height;
+      pos[i * 3 + 2] = (rnd() - 0.5) * o.span;
     }
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
     const m = new THREE.PointsMaterial({
       color: isRain ? 0xaebccc : isLeaf ? 0xc08a3a : 0xffffff,
-      size: isRain ? 2.4 : isLeaf ? 2.8 : 1.8,
+      size: o.size,
       transparent: true,
-      opacity: isRain ? 0.42 : isLeaf ? 0.8 : 0.9,
+      opacity: o.opacity,
       depthWrite: false,
-      sizeAttenuation: true,
+      /* 近层随距离衰减（近大远小）；远层固定像素，否则俯视时
+         粒子层就在脚下百来米，一朵雪花会被放大成白纸片 */
+      sizeAttenuation: o.attenuation !== false,
       fog: false
     });
-    group = new THREE.Points(g, m);
-    group.frustumCulled = false;
-    group.renderOrder = 5;
-    group.userData.kind = k;
-    scene.add(group);
-    kind = k;
+    const p = new THREE.Points(g, m);
+    p.frustumCulled = false;
+    p.renderOrder = 5;
+    p.userData.kind = k;
+    scene.add(p);
+    layers.push({ points: p, span: o.span, height: o.height, follow: o.follow });
+  }
+
+  function makeParticles(k, scene) {
+    const isRain = k === 'rain';
+    const isLeaf = k === 'leaf';
+    /* 近层：与旧版同密度、同尺寸，近景观感不变 */
+    makeLayer(k, scene, {
+      n: isRain ? 900 : isLeaf ? 260 : 1500,
+      span: 520, height: 160, follow: 40,
+      size: isRain ? 1.7 : isLeaf ? 2.4 : 2.0,
+      opacity: isRain ? 0.42 : isLeaf ? 0.8 : 0.9,
+      attenuation: false
+    });
+    /* 远层：铺到 2.2 公里，粒子更大更淡。远处本来就看不清单颗雪，
+       要的是中景那一层"下着"的氛围，所以压透明度、放大尺寸补偿。 */
+    makeLayer(k, scene, {
+      n: isRain ? 1600 : isLeaf ? 420 : 2600,
+      span: 2200, height: 300, follow: 200,
+      size: isRain ? 1.2 : isLeaf ? 1.8 : 1.7,
+      opacity: isRain ? 0.16 : isLeaf ? 0.26 : 0.32,
+      attenuation: false
+    });
   }
 
   GG.weather = {
     presets: PRESETS,
+    /* renderer.setSun 每帧读这个对象来叠雾 / 天空 / 日照偏移。
+       之前只在模块内部改 tint、没有导出，四套天候的天空与雾其实一直没生效。 */
+    tint,
 
     /** 切换天候。stage 用于挂粒子，可省略（只改材质与 tint） */
     apply(name, stage) {
@@ -158,32 +184,37 @@
 
     get name() { return current; },
 
-    /** 每帧推进粒子；STILL 模式下不调用 */
+    /** 每帧推进粒子；STILL 模式下只跟随相机、不推进位置 */
     tick(dt, camera) {
-      if (!group) return;
-      const isRain = kind === 'rain';
-      const isLeaf = kind === 'leaf';
-      const fall = isRain ? 64 : isLeaf ? 1.5 : 2.4;
-      const drift = isRain ? 7 : isLeaf ? 4.5 : 1.3;
-      const arr = group.geometry.attributes.position.array;
-      const n = arr.length / 3;
-      const H = 160;
-      for (let i = 0; i < n; i++) {
-        arr[i * 3 + 1] -= fall * dt;
-        arr[i * 3] += drift * dt;
-        if (arr[i * 3 + 1] < 0) {
-          arr[i * 3 + 1] = H;
-          arr[i * 3] = (rnd() - 0.5) * 520;
-          arr[i * 3 + 2] = (rnd() - 0.5) * 520;
+      if (!layers.length) return;
+      for (const L of layers) {
+        const kind = L.points.userData.kind;
+        const isRain = kind === 'rain';
+        const isLeaf = kind === 'leaf';
+        const fall = isRain ? 64 : isLeaf ? 1.5 : 2.4;
+        const drift = isRain ? 7 : isLeaf ? 4.5 : 1.3;
+        const arr = L.points.geometry.attributes.position.array;
+        const n = arr.length / 3;
+        for (let i = 0; i < n; i++) {
+          arr[i * 3 + 1] -= fall * dt;
+          arr[i * 3] += drift * dt;
+          if (arr[i * 3 + 1] < 0) {
+            arr[i * 3 + 1] = L.height;
+            arr[i * 3] = (rnd() - 0.5) * L.span;
+            arr[i * 3 + 2] = (rnd() - 0.5) * L.span;
+          }
         }
+        L.points.geometry.attributes.position.needsUpdate = true;
+        /* 粒子域跟随相机：近层 40 米、远层 200 米取整，避免走动时抖动。
+           相机高于粒子层时整层上抬到脚下，否则全景俯视只能看到空地面——
+           雪点仍在层内 0..height 分布，近景不受影响。 */
+        const yOff = Math.max(0, camera.position.y - L.height * 1.2);
+        L.points.position.set(
+          Math.round(camera.position.x / L.follow) * L.follow,
+          yOff,
+          Math.round(camera.position.z / L.follow) * L.follow
+        );
       }
-      group.geometry.attributes.position.needsUpdate = true;
-      /* 粒子域跟随相机，按 40m 取整避免走动时抖动 */
-      group.position.set(
-        Math.round(camera.position.x / 40) * 40,
-        0,
-        Math.round(camera.position.z / 40) * 40
-      );
     }
   };
 })();

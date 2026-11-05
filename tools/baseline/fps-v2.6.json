@@ -1,0 +1,62 @@
+{
+  "version": "v2.4",
+  "capturedAt": "2026-11-05T00:19:20.373Z",
+  "method": "CDP Runtime.evaluate + 页面内 rAF 真实墙钟采样（无 virtual-time-budget）",
+  "environment": {
+    "browser": "Chrome/156.0.8078.80",
+    "backend": "ANGLE Metal",
+    "headless": true,
+    "window": "headless=new",
+    "viewport": "1600x1000",
+    "deviceScaleFactor": 1,
+    "cpu": "Apple M4",
+    "gpu": "ANGLE (Apple, ANGLE Metal Renderer: Apple M4, Unspecified Version)"
+  },
+  "query": "seed=1&nofade=1&time=noon&still=1",
+  "resolutionScale": 1,
+  "sampleMs": 6000,
+  "warmupMs": 1800,
+  "caveat": "headless 真实墙钟采样，rAF 被 vsync 量化（约 16.7 / 33.3 ms），只用于同环境前后对照；不等同于前台窗口的用户可见帧率。",
+  "views": {
+    "capital": {
+      "frames": 298,
+      "pauses": 0,
+      "maxPauseMs": 0,
+      "avgMs": 20.14,
+      "fps": 49.7,
+      "p50Ms": 16.7,
+      "p90Ms": 33.3,
+      "worst10Fps": 30,
+      "maxMs": 33.4,
+      "capturedAt": "2026-11-05T00:19:12.505Z",
+      "calls": 1465,
+      "tris": 2641857,
+      "resStart": 1,
+      "resEnd": 1,
+      "width": 1600,
+      "height": 1000,
+      "dpr": 1,
+      "gpu": "ANGLE (Apple, ANGLE Metal Renderer: Apple M4, Unspecified Version)"
+    },
+    "overview": {
+      "frames": 248,
+      "pauses": 0,
+      "maxPauseMs": 0,
+      "avgMs": 24.24,
+      "fps": 41.2,
+      "p50Ms": 16.7,
+      "p90Ms": 33.4,
+      "worst10Fps": 29.4,
+      "maxMs": 50,
+      "capturedAt": "2026-11-05T00:19:20.359Z",
+      "calls": 2743,
+      "tris": 3549586,
+      "resStart": 1,
+      "resEnd": 1,
+      "width": 1600,
+      "height": 1000,
+      "dpr": 1,
+      "gpu": "ANGLE (Apple, ANGLE Metal Renderer: Apple M4, Unspecified Version)"
+    }
+  }
+}

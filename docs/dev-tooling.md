@@ -1,6 +1,6 @@
 # 开发工具与截图回归
 
-> 适用版本：v2.5。只讲“怎么验”，不讲架构与产品。
+> 适用版本：v2.6。只讲“怎么验”，不讲架构与产品。
 > 架构见 [architecture.md](architecture.md)。
 
 ---
@@ -129,6 +129,8 @@ ANGLE=metal NOSANDBOX=1 tools/shot.sh tools/after/head "overview:view=overview&s
 | 服务器用 HTTP/1.0 | 页面卡在加载层 | 见上，必须 `--protocol HTTP/1.1` |
 | 新界面用 `opacity` / `visibility` 淡出隐藏 | 虚拟时间截图里半透明旧界面被截进画面 | CSS 过渡不跟虚拟时钟走；这类切换一律用 `display:none`（v2.4 的面板与漫游 UI） |
 | 一次排多张重机位 | 命令被系统终止，一张都没出 | 无头 Chrome 逐张串行仍会累积负载；拆成单张跑、降 `BUDGET`，界面自查可 `CHECK=0` |
+| LOD 用 `scene.remove` 隐藏建筑 | `pick` 一次掉 12 条，位置全在原点 | 六宫这类几何已在世界坐标、Group `position` 为 0，摘出场景会丢世界变换。改用 `visible=false`（Raycaster 不检查 visible） |
+| 只核对天候的材质色 | 雨天的天还是蓝天 | `renderer.setSun` 读 `GG.weather.tint`，v2.6 之前没导出；用 `probe.sh water` 看 `skyTop` 是否变化 |
 
 `?still=1` 冻结的是：相机、导览推进、昼夜流转、云层与水面动画。它是截图确定性的基础，不是“暂停按钮”。
 
@@ -180,7 +182,8 @@ pillow 不进项目依赖，用临时虚拟环境即可。
 | `v2.2` | 1 | 只有 `taihe.png`（2026-11-03 单张自查），**不构成完整基线**。v2.2 改了时间轴与阴影模式，v2.1 的图与新代码不再可比 |
 | `v2.3` | 0 | 未生成 |
 | `v2.4` | **10** | **完整**。Metal 后端，统一 `seed=1`、`nofade=1`、`still=1`、`time=noon`、`BUDGET=4000`；`CHECK=1` 预检通过，十张全部 >1.2 MB。与 SwiftShader 旧基线不可逐像素比 |
-| `v2.5` | 0 | 未归档。v2.5 只改界面与数据，工具条新增「标注 · 全部」按钮让 `v2.4` 十张的**界面区域**不再逐像素可比（B24）；渲染区域仍是有效参考。需要对照时按同样口径生成 `tools/baseline/v2.5` |
+| `v2.5` | 0 | 未归档。v2.5 只改界面与数据，工具条新增「标注 · 全部」按钮让 `v2.4` 十张的**界面区域**不再逐像素可比（B24）；渲染区域仍是有效参考 |
+| `v2.6` | **10** | **完整，当前对照基准**。Metal，口径同 v2.4（`seed=1`、`nofade=1`、`still=1`、`time=noon`、`BUDGET=4000`、`CHECK=1`）。与 v2.4 的差异包含远景 LOD、天候色调与近景斗拱，不能逐像素比 |
 
 > **重要**：v2.2 把 `t` 的语义从“日出到日落”改成“深夜到深夜”，同一 `?time=0.5` 仍是正午，但 `time=0.9` 从“接近日落”变成“入夜”。跨 v2.1 / v2.2 对比截图时必须显式写 `time=noon`，不要用默认值碰运气。
 >
@@ -256,6 +259,7 @@ tools/probe.sh water    # 水面材质自检：新版着色器是否加载、uni
 tools/probe.sh city     # GG.city.stats：四合院与街巷规模
 tools/probe.sh v24      # 探索清单 / 朝代对比 / 第一人称的 27 项端到端断言
 tools/probe.sh v25      # 搜索 / 标签分组 / 深链 / 无障碍的 27 项断言
+tools/probe.sh lod      # 远景 LOD：块数、各机位切换数、draw call、REG 是否仍在
 tools/probe.sh deepLink "q=weather%3Dsnow%26era%3Dming%26quest%3D1%26labelgroup%3D%E4%B8%9C%E8%B7%AF"
                         # 第二个参数透传给 iframe，验证 URL 状态回读（5 项）
 ```
@@ -281,7 +285,7 @@ tools/probe.sh deepLink "q=weather%3Dsnow%26era%3Dming%26quest%3D1%26labelgroup%
 里把 `requestAnimationFrame` 换成立即返回的空函数，时钟立刻走完，一次探针从 100 s 降到 3 s。
 
 `window.__dbg` 由 `app.js` 在布局完成后挂出（`stage` / `orbit` / `registry` / `picker` /
-`labels` / `views` / `ui` / `quests` / `eras` / `fps` / `viewLink` / `setLabelGroup` /
+`labels` / `views` / `ui` / `quests` / `eras` / `fps` / `lod` / `viewLink` / `setLabelGroup` /
 `updateSceneAlt` / `GG` / `THREE`），只在调试时使用，不参与渲染。
 
 ---
@@ -298,17 +302,22 @@ WINDOWED=1 VIEWS=capital node tools/fps-bench.js    # 可见窗口前台复核�
 `seed=1&nofade=1&time=noon&still=1`、`resolutionScale=1.0`（`still=1` 同时冻结动态分辨率），
 每个机位预热 1.8 s 后采样。>200 ms 的间隔视为窗口挂起并剔除，避免把系统调度误记成渲染变慢。
 
-**当前基线**（`tools/baseline/fps-v2.4.json`，Apple M4 / Chrome 156 / 2026-11-04）：
+**当前基线**（`tools/baseline/fps-v2.6.json`，Apple M4 / Chrome 156 / 2026-11-05）：
 
 | 机位 | fps | 平均帧时 | p90 | 最差 10% | draw call | 三角形 |
 | --- | --- | --- | --- | --- | --- | --- |
-| `capital` | 38.3 | 26.10 ms | 33.4 ms | 29.9 fps | 3146 | 3,548,101 |
-| `overview` | 41.1 | 24.33 ms | 33.4 ms | 28.8 fps | 2731 | 3,331,134 |
+| `capital` | 49.7 | 20.14 ms | 33.3 ms | 30.0 fps | 1465 | 2,641,857 |
+| `overview` | 41.2 | 24.24 ms | 33.4 ms | 29.4 fps | 2743 | 3,549,586 |
+
+v2.4 旧基线保留在 `tools/baseline/fps-v2.4.json`（capital 38.3 / 3146 call / 3.55 M tris，
+overview 41.1 / 2731 / 3.33 M）。两版的差别来自远景 LOD（capital 走代理）、
+天候 tint 修复与近景斗拱：`capital` +30% fps，`overview` 基本持平（近景几何 +22 万三角形）。
 
 - 这是 **headless Chrome + ANGLE Metal** 的读数，用于同环境、同参数的前后对照，
   不是前台窗口里用户看到的帧率。前台复核用 `WINDOWED=1`；一次成功的前台采样
-  （capital 38.3 / overview 41.3 fps）与上表吻合，但可见窗口在本环境会被系统回收，
+  （capital 38.3 / overview 41.3 fps）与 v2.4 表吻合，但可见窗口在本环境会被系统回收，
   连续运行经常失败，单视图分别跑更稳。
+- 建新基线不要覆盖旧文件：`OUT=tools/baseline/fps-v2.7.json node tools/fps-bench.js`。
 - rAF 被 vsync 量化到约 16.7 / 33.3 ms，`p50` 常在 33.3、`p90` 33.4，属正常现象。
 - **B16 原判据无法追溯**：ROADMAP 原写「T7.3 开工前记录、完成后同机位复测，降幅 ≤15%」，
   开工前那次没测。这份是 v2.4 完成后的基线，用于后续版本对照；不要拿 `v2.3` tag 的帧率跟它比

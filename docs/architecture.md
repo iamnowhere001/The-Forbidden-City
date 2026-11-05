@@ -26,7 +26,7 @@
 
 ```
 debug → config → i18n → three → sky → water → weather → orbit → renderer
-      → views → labels → picking → search → a11y → ui → tour → textures → geo → buildings → tiantan → city
+      → views → labels → picking → lod → search → a11y → ui → tour → textures → geo → buildings → tiantan → city
       → data/info → data/tour → data/quests → data/eras → quests → eras → fps → palace → app
 ```
 
@@ -43,12 +43,13 @@ debug → config → i18n → three → sky → water → weather → orbit → 
 | `i18n.js` | 中英界面文案、分类与字段名翻译 | `GG.i18n`（`t` / `toggle` / `applyStatic`） |
 | `sky.js` | 单 pass 天空材质与穹顶 | `GG.createSky(C, sunDir)` |
 | `water.js` | 水面单例材质：波纹、菲涅耳、日光高光、雾、雨滴涟漪 | `GG.water`（`create` / `sync` / `tick` / `setRain`） |
-| `weather.js` | 天候预设：材质色调、雾与云参数、雪 / 雨 / 落叶粒子 | `GG.weather`（`apply` / `tick` / `tint` / `presets`） |
+| `weather.js` | 天候预设：材质色调、雾与云参数、雪 / 雨 / 落叶双层粒子 | `GG.weather`（`apply` / `tick` / `tint` / `presets` / `name`） |
 | `orbit.js` | 球坐标轨道控制、阻尼、触控、平移 | `GG.Orbit`、`syncFromCamera()` |
 | `renderer.js` | 渲染器、相机、环境贴图、光照、雾、`setSun(t)` | `GG.Stage` |
 | `views.js` | 从 `GG.CONFIG.views` 生成按钮，管理飞行与落位 | `GG.Views`（`set` / `applyInstant` / `flyTo`） |
 | `labels.js` | 标签 DOM、投影、避让、优先级过滤；分组跳转与搜索命中高亮 | `GG.Labels`（`build` / `update` / `invalidate` / `setGroup` / `setMatches`） |
 | `picking.js` | Raycaster 拾取、悬停高亮、地面光圈 | `GG.Picker`（`pickAt` / `setHover`） |
+| `lod.js` | 远景体量代理：按 620 m 网格分块，远机位换「墙盒 + 坡顶」实例 | `GG.LOD`（`update` / `stats`） |
 | `search.js` | 搜索命中纯函数：标题 / 正文 / 模糊音 / 错字容错，返回四级 score | `GG.search`（`norm` / `near` / `fuzzyIncludes` / `match`） |
 | `a11y.js` | 屏幕阅读器播报与画布文本摘要，只碰两块 sr-only DOM | `GG.a11y`（`announce` / `sceneAlt`） |
 | `ui.js` | 侧栏索引（搜索 / 分类 / 年代 / 已阅）、信息卡与互链；派发 `gg:visited` 与 `gg:filter` | `GG.UI`（`build` / `show` / `hide` / `refresh` / `markVisited` / `hasVisited` / `applyFilter`） |
@@ -128,6 +129,10 @@ debug → config → i18n → three → sky → water → weather → orbit → 
 > **阴影模式为什么按环境切换**：`PCFSoftShadowMap` 在 SwiftShader / llvmpipe 下不出影，截图回归会得到“没有阴影”的假基线。检测到软件渲染时退回 `PCFShadowMap`，真机仍用软阴影；`?shadow=hard|soft` 可强制覆盖。
 >
 > **时间轴**：`t = 0 / 1` 深夜，`0.25` 日出，`0.5` 正午，`0.75` 日落。v2.1 及以前 `0` 与 `1` 都是日出 / 日落，v2.2 为了夜景才改成现在这样。
+>
+> **环境贴图**：PMREM 程序化烘六档（晨初 / 晨 / 昼 / 暮 / 暮末 / 夜），按 `dayT` 换 texture，不重编译材质；
+> 仍是档位硬切，没有双贴图混合。天候偏移由 `GG.weather.tint` 叠加——v2.6 之前这个对象没导出，
+> 四套天候的天空与雾其实一直没生效。
 
 ---
 
@@ -146,7 +151,11 @@ debug → config → i18n → three → sky → water → weather → orbit → 
 10. **引导数据只认词条名**：导览 `stops[].target` 必须等于 `info.name`，清单 `items` 必须是 info key；
     区域词条「御花园」没有场景实体，写进任何一条都会变成点开是空卡（`search-check.js` 会拦）。
     新增站点的字幕只复述 `info.js` 已有正文，不另写一套史料。
-11. **形制按等级分档**，不要一处一套写法：
+11. **远景 LOD 只隐藏、不摘场景**：代理块切换用 `group.visible`，不要 `scene.remove`。
+    六宫这类建筑的几何已经在世界坐标里、Group 的 `position` 是 0，摘出场景后世界变换会丢，
+    拾取与标签会跑到原点（`pick` 曾因此掉 12 条）。Raycaster 不检查 `visible`，隐藏后仍点得到。
+    近景观测（相机到注视点 < `CONFIG.lod.nearAll`）整块不代理。
+12. **形制按等级分档**，不要一处一套写法：
 
 | 项 | 高等级（三大殿 / 中轴门楼） | 次等级 | 实现位置 |
 | --- | --- | --- | --- |

@@ -108,6 +108,19 @@
     },
 
     /* ---------- 标签阈值（远距离过滤 / 避让 / 缩放） ---------- */
+    /* ---------- 远景 LOD ----------
+       视距拉远时把每块建筑换成体量代理（墙盒 + 坡顶），原 Group 移出
+       场景但保留在 REG，拾取 / 标签 / 聚焦机位不受影响。
+       nearAll 以内全精度；farDist 以外才代理；hysteresis 防阈值抖动。
+       ?lod=0 可整体关闭，用于截图与帧率对照。 */
+    lod: {
+      enabled: true,
+      nearAll: 3200,
+      farDist: 900,
+      hysteresis: 90,
+      cell: 620
+    },
+
     label: {
       defaultY: 20,
       priorityCenterX: 2,

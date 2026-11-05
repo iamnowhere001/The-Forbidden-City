@@ -14,7 +14,7 @@
 | 打开 `index.html` 即运行 | 需要 `npm install` / 构建链的项目 |
 | 原生 JS + 本地 Three.js r149 | TypeScript、ES Module、打包器 |
 
-当前内容量（`node tools/stats.js`，2026-11-04）：98 条词条，97 条挂载到场景实体（`御花园` 为区域词条），77 块匾额（65 显式 + 六宫 12 自动），5 条导览线 / 59 站、6 组清单 / 59 项，引导覆盖 97 / 98，13747 行 JS。已打的最新 tag 是 `v2.3`；工作区为 v2.5 内容（京师、三大殿细节、天坛 + M7 三块玩法 + 实用优先五项），见 [CHANGELOG.md](./CHANGELOG.md)。
+当前内容量（`node tools/stats.js`，2026-11-05）：98 条词条，97 条挂载到场景实体（`御花园` 为区域词条），77 块匾额（65 显式 + 六宫 12 自动），5 条导览线 / 59 站、6 组清单 / 59 项，引导覆盖 97 / 98，14034 行 JS。已打的最新 tag 是 `v2.3`；工作区为 v2.6 内容（M7 玩法 + 实用优先 + 精美优先），见 [CHANGELOG.md](./CHANGELOG.md)。
 
 ## 二、运行与版本
 
@@ -49,6 +49,7 @@ js/renderer.js           Stage：renderer、camera、光照、雾、环境贴图
 js/views.js              从 CONFIG.views 生成按钮与相机飞行
 js/labels.js             标签 DOM、投影、避让、优先级；分组跳转与命中高亮
 js/picking.js            Raycaster 拾取、悬停高亮、地面光圈
+js/lod.js                远景体量代理：620 m 分块、远机位换墙盒 + 坡顶
 js/search.js             搜索命中纯函数：正文 / 模糊音 / 错字容错 / 四级 score
 js/a11y.js               屏幕阅读器播报与画布文本摘要（sr-only）
 js/ui.js                 侧栏索引、搜索、已阅、信息卡与互链；派发 gg:filter
@@ -78,7 +79,7 @@ tools/                   统计、断言、截图、探针
 ```text
 head:  debug → config → i18n
 body:  three.min.js → sky → water → weather → orbit → renderer
-       → views → labels → picking → search → a11y → ui → tour → textures → geo
+       → views → labels → picking → lod → search → a11y → ui → tour → textures → geo
        → buildings → tiantan → city → data/info → data/tour
        → data/quests → data/eras → quests → eras → fps
        → palace → app
@@ -95,7 +96,7 @@ body:  three.min.js → sky → water → weather → orbit → renderer
 })();
 ```
 
-外部调试入口：`GG.CONFIG`（漫游参数在 `CONFIG.fps`、标注分组在 `CONFIG.label.groups`）、`GG.build.MAT`、`GG.getTextures()`、`GG.geo`、`GG.water`、`GG.city`、`GG.tiantan`、`GG.REGISTRY`、`GG.QUESTS`、`GG.ERAS`、`GG.Quests`、`GG.Eras`、`GG.FPS`、`GG.search`、`GG.a11y`；`app.js` 在布局完成后挂 `window.__dbg`（`stage` / `orbit` / `registry` / `picker` / `labels` / `views` / `ui` / `quests` / `eras` / `fps` / `viewLink` / `setLabelGroup` / `updateSceneAlt` / `GG` / `THREE`）。`window.__mark` / `window.__cap` 只在 `?seed=1` 下存在，用于定位随机数消耗。
+外部调试入口：`GG.CONFIG`（漫游参数在 `CONFIG.fps`、标注分组在 `CONFIG.label.groups`、LOD 在 `CONFIG.lod`）、`GG.build.MAT`、`GG.getTextures()`、`GG.geo`、`GG.water`、`GG.city`、`GG.tiantan`、`GG.REGISTRY`、`GG.QUESTS`、`GG.ERAS`、`GG.Quests`、`GG.Eras`、`GG.FPS`、`GG.search`、`GG.a11y`；`app.js` 在布局完成后挂 `window.__dbg`（`stage` / `orbit` / `registry` / `picker` / `labels` / `views` / `ui` / `quests` / `eras` / `fps` / `lod` / `viewLink` / `setLabelGroup` / `updateSceneAlt` / `GG` / `THREE`）。`window.__mark` / `window.__cap` 只在 `?seed=1` 下存在，用于定位随机数消耗。
 
 ## 五、坐标与内容约定
 
@@ -197,23 +198,27 @@ bakeDawnEnvs()
 
 ## 九、性能预算
 
-性能目标：M4 真机 60fps。**60fps 只是交接口径，实测未达到**：`tools/baseline/fps-v2.4.json` 记录
-`capital` 38.3 / `overview` 41.1 fps（1600×1000、res 1.0、headless ANGLE Metal）。
+性能目标：M4 真机 60fps。**60fps 只是交接口径，实测未达到**：`tools/baseline/fps-v2.6.json` 记录
+`capital` 49.7 / `overview` 41.2 fps（1600×1000、res 1.0、headless ANGLE Metal）。
 用 `node tools/fps-bench.js` 复测，别用 `tools/probe.sh fps`（虚拟时钟）。前台窗口复核仍待人工。
+建新基线用 `OUT=tools/baseline/fps-vX.json`，不要覆盖旧文件。
 
-运行时实测（2026-11-03，Apple M4 / ANGLE Metal，`tools/probe.sh`）：
+运行时实测（2026-11-05，Apple M4 / ANGLE Metal，`tools/probe.sh`）：
 
 | 口径 | draw call | 三角形 | 其他 |
 | --- | --- | --- | --- |
-| 探针默认 `view=capital` | 3146 | 场景总三角形 3,532,659 | 3311 mesh / 15 InstancedMesh（48,330 实例）/ 103 texture |
-| `view=overview` | 2731 | 单帧渲染 3,331,134 | 同一场景，视锥裁剪后 |
-| README 状态表 | 3146 | 3.53 M | 与 `capital` 实测一致 |
+| 探针默认 `view=capital`（LOD 代理） | 1465 | 单帧 2,641,857 | 29 块代理 / 101 建筑；v2.4 同机位是 3146 / 3.55 M |
+| `view=capital&lod=0` | 3146 | 场景总三角形 3,532,659 | 3311 mesh / 15 InstancedMesh（48,330 实例） |
+| `view=overview`（全精度） | 2743 | 单帧 3,549,586 | 近景斗拱 +22 万三角形 |
+| README 状态表 | 1465 / 2743 | 2.64 M / 3.55 M | 与上表一致 |
 
 - 交接口径的 `2830 draw call / 2.97 M 三角形` 与当前 HEAD 实测不一致；draw call 与三角形随 `?view=`、窗口尺寸和视锥裁剪变化，比较时必须固定同一机位和窗口。该口径来自哪个机位待确认。
 - 新增内容不得让同机位指标明显恶化。用 `tools/probe.sh stats` 或 `?stats=1` 做前后对照；出现数百 draw call 或数十万三角形的回退，必须在提交说明里给出理由并复测。
 - 优先手段：共享 `MAT`、`GG.geo.merge()`、`InstancedMesh`、把静态块放进 layout 让两遍合并吸收。不要新增逐帧 `new Geometry` / `new Material` / 临时向量。
 - 动态分辨率在 `GG.CONFIG.quality.drs`：低于 40fps 逐级降到 0.92 / 0.84，稳定到 58fps 以上再升回。它只救轻微掉帧，不能掩盖结构性的 draw call 增长。
-- 已知无 LOD：远景始终全精度渲染，远景新增几何会直接计入三角形预算。
+- 远景 LOD 只在相机到注视点 > `CONFIG.lod.nearAll`（3200 m）时启用，`capital` 走代理、`overview` 及近景全精度。
+  新增建筑会自动进块；改分块参数后跑 `tools/probe.sh lod`，确认 `close` 的 `farBlocks` 必须为 0。
+- LOD 隐藏建筑只能用 `visible=false`，不能用 `scene.remove`：六宫这类几何在世界坐标、Group `position` 为 0 的建筑会丢世界变换。
 - v2.4 三块玩法都是 DOM / 相机逻辑，不新增场景几何或材质，**默认机位 draw call 应保持不变**。第一人称把相机放到地面，视锥与 `capital` / `overview` 完全不同，那一口径的 draw call 不能拿来和轨道机位比。
 - 第一人称的准星匾额判定每 8 帧遍历一次注册表条目数组（约百级），不做逐帧 Raycaster；碰撞体在 `enter()` 时一次性烘好，主循环只做 AABB 数值比较。
 
@@ -246,6 +251,7 @@ tools/probe.sh v24      # 27 项：清单 / 朝代 / 第一人称的端到端交
 tools/probe.sh v25      # 27 项：搜索 / 标签分组 / 深链 / 无障碍
 tools/probe.sh deepLink 'q=weather%3Dsnow%26era%3Dming%26quest%3D1%26labelgroup%3D%E4%B8%9C%E8%B7%AF'
                         # 5 项：URL 状态回读
+tools/probe.sh lod      # LOD：块数、各机位 farBlocks、draw call、REG 完整性
 ```
 
 探针固定以 `../index.html?nofade=1&seed=1&still=1&view=capital` 载入 iframe；可用 `q=` 透传查询串，例如 `tools/probe.sh stats 'q=view%3Doverview'`。`deepLink` 的 `q=` 里 `&` 必须编码成 `%26`，否则会被外层 URL 拆开。
@@ -305,6 +311,8 @@ http://localhost:8931/?nofade=1         # 隐藏加载层，截图专用
 | 在断言脚本里另写一套搜索匹配 | 规则漂移，测试全绿但界面搜不到。只用 `GG.search.match` |
 | 搜索结果重排后不重建 `ui.items` | 「上一座 / 下一座」按旧顺序走。重排是搬 DOM 节点，必须同步映射 |
 | 分组时只隐藏标签、不改 `tabIndex` | 屏幕阅读器与键盘仍会 Tab 到看不见的标签 |
+| LOD 用 `scene.remove` 隐藏建筑 | 六宫这类几何在世界坐标、Group `position` 为 0 的建筑丢世界变换，`pick` 掉 12 条。用 `visible=false` |
+| 改天候只核对材质色 | `renderer.setSun` 读 `GG.weather.tint`；该对象没导出时天空与雾完全不变（v2.6 修） |
 
 ## 十二、代码风格
 
@@ -320,16 +328,15 @@ http://localhost:8931/?nofade=1         # 隐藏加载层，截图专用
 
 以下为仍未闭合的口径；已校准项见 README 与 docs/architecture.md。
 
-- **帧率**：`tools/baseline/fps-v2.4.json` 已记录工程基线（`capital` 38.3 / `overview` 41.1 fps，
-  1600×1000、res 1.0、`still=1`、headless ANGLE Metal、M4 / Chrome 156）。`node tools/fps-bench.js` 可复现。
-  60fps 只是交接口径，没有达到；**前台窗口复核（A5）仍未做**，T7.3 前后对照因开工前未测无法追溯。
+- **帧率**：`tools/baseline/fps-v2.6.json` 是当前基线（`capital` 49.7 / `overview` 41.2 fps，
+  1600×1000、res 1.0、`still=1`、headless ANGLE Metal、M4 / Chrome 156）。v2.4 旧基线保留对照。
+  60fps 只是交接口径，没有达到；**前台窗口复核（A5）仍未做**。
   不要拿 `tools/probe.sh fps` 的 fps 数字当基线（虚拟时钟），详见 `docs/dev-tooling.md` 第九节。
-- **2830 draw call / 2.97 M 三角形**：与当前实测（`capital` 3146 / 3.55 M，`overview` 2731 / 3.33 M）不符；来源机位待确认。
-- **截图基线**：`v0.9` / `v1.2` / `v2.1`（SwiftShader）与 **`v2.4` 十张完整**（Metal + `still=1`）并存；
-  `v2.2` 只有 1 张自查图、`v2.3` 未归档。两套后端不能逐像素比。
-  v2.5 工具条新增「标注 · 全部」按钮，`v2.4` 十张的界面区域已不再逐像素可比（B24），`v2.5` 基线待生成。
-- **版本号**：已打的最新 tag 是 `v2.3`；工作区是 v2.5 内容（v2.4 的 M7 + 五轮场景内容收口 + v2.5 实用优先五项），
-  **tag 待打**。以 CHANGELOG 的 v2.4 / v2.5 两条为准，发版时一次打 `v2.5`。
+- **2830 draw call / 2.97 M 三角形**：与当前实测（`capital` 1465 / 2.64 M，`overview` 2743 / 3.55 M）不符；来源机位待确认。
+- **截图基线**：`v0.9` / `v1.2` / `v2.1`（SwiftShader）与 **`v2.4` / `v2.6` 各十张**（Metal + `still=1`）并存；
+  `v2.2` 只有 1 张自查图、`v2.3` / `v2.5` 未归档。两套后端不能逐像素比。
+- **版本号**：已打的最新 tag 是 `v2.3`；工作区是 v2.6 内容（M7 玩法 + 实用优先 + 精美优先），
+  **tag 待打**。以 CHANGELOG 的 v2.4 / v2.5 / v2.6 三条为准，发版时一次打 `v2.6`。
 - **M7 人工动作**：5 分钟可用性测试（A1）与前台窗口帧率复核（A5）未做；A2 / A3 基线已补齐，见 ROADMAP 第二节。
   自动化部分（83 条纯函数 / 数据断言 + `v24` 27 项 + `v25` 27 项 + `deepLink` 5 项 + `pick` 101 条）已全绿。
 

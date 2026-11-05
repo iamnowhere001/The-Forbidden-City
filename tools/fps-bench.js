@@ -25,7 +25,10 @@ const { spawn } = require('child_process');
 
 const ROOT = path.resolve(__dirname, '..');
 const WINDOWED = process.env.WINDOWED === '1';
-const OUT = path.join(ROOT, 'tools/baseline/fps-v2.4' + (WINDOWED ? '.windowed' : '') + '.json');
+/* OUT= 可指定输出文件，用于给新版本建基线而不覆盖 v2.4 */
+const OUT = process.env.OUT
+  ? path.resolve(ROOT, process.env.OUT)
+  : path.join(ROOT, 'tools/baseline/fps-v2.4' + (WINDOWED ? '.windowed' : '') + '.json');
 const CHROME = '/Applications/Chrome.app/Contents/MacOS/Google Chrome';
 const PROFILE = '/tmp/palace-fps-bench-profile' + (WINDOWED ? '-win' : '');
 const VIEWS = (process.env.VIEWS || 'capital,overview').split(',');

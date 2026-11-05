@@ -453,6 +453,31 @@
   /* ============================================================
      祈谷坛：坛台、祈年殿、祈年门、东西配殿、皇乾殿
      ============================================================ */
+  /* 圆殿的斗拱：沿圆周密排小方块，替掉一圈光板暗带。
+     祈年殿三层檐下各有一圈，近看才有"层"；每攒两个盒子，
+     48 攒一环约 1.1 千三角形，三环合计不到 4 千。 */
+  function ringDougong(group, y, r, h, n) {
+    const geos = [];
+    const step = (Math.PI * 2) / n;
+    const cw = step * r * 0.62;
+    for (let i = 0; i < n; i++) {
+      const a = i * step;
+      const x = Math.cos(a) * (r + 0.05);
+      const z = Math.sin(a) * (r + 0.05);
+      geos.push(GG.geo.box(cw * 0.5, h * 0.5, 0.36, {
+        x, y: y - h * 0.22, z, ry: -a
+      }));
+      geos.push(GG.geo.box(cw, h * 0.38, 0.52, {
+        x, y: y + h * 0.14, z, ry: -a
+      }));
+    }
+    const m = new THREE.Mesh(GG.geo.merge(geos), M.dougong);
+    m.castShadow = true;
+    m.receiveShadow = true;
+    group.add(m);
+    return m;
+  }
+
   function qinianHall(scene, topY) {
     const group = new THREE.Group();
     group.position.set(AX, topY, QN.z);
@@ -462,6 +487,8 @@
     const gb = new Batch();
     roundBody(group, gb, { r: 11.9, h: 9.6, bays: 12, colR: 0.4, lattice: true });
     gb.flush(group);
+    /* 第一层檐下也补一圈斗拱：三层都有，"三重檐"才立得住 */
+    ringDougong(group, 9.2, 11.9, 0.66, 52);
 
     const eb1 = new Batch();
     eave(group, eb1, {
@@ -477,6 +504,7 @@
     const d2 = new THREE.Mesh(new THREE.CylinderGeometry(10.75, 10.75, 0.62, 64, 1, true), M.dougong);
     d2.position.y = 14.9;
     group.add(d2);
+    ringDougong(group, 14.9, 10.75, 0.62, 48);
 
     const eb2 = new Batch();
     eave(group, eb2, {
@@ -492,6 +520,7 @@
     const d3 = new THREE.Mesh(new THREE.CylinderGeometry(8.95, 8.95, 0.56, 64, 1, true), M.dougong);
     d3.position.y = 20.6;
     group.add(d3);
+    ringDougong(group, 20.6, 8.95, 0.56, 40);
 
     const eb3 = new Batch();
     const top = eave(group, eb3, {

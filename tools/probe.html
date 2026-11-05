@@ -232,6 +232,42 @@ const CASES = {
     log('V25 结果：' + pass + ' 通过 / ' + fail + ' 失败');
   },
 
+  /* 远景 LOD：块数、切换后的 farBlocks 与 draw call */
+  async lod(w) {
+    const d = w.__dbg;
+    if (!d.lod) { log('lod 未挂载'); return; }
+    const dist = () => d.orbit.target.distanceTo(d.stage.camera.position);
+    const info = () => d.stage.renderer.info.render;
+    log('enabled=' + d.lod.enabled);
+    log('blocks=' + d.lod.blocks.length + ' proxies=' + d.lod.proxyCount);
+
+    d.views.applyInstant('capital');
+    await new Promise((r) => setTimeout(r, 500));
+    d.lod.update(d.stage.camera.position, dist());
+    d.stage.render();                       // 统计要新渲染一帧才准
+    log('capital farBlocks=' + d.lod.farBlocks + '/' + d.lod.blocks.length +
+      ' calls=' + info().calls + ' tris=' + info().triangles);
+
+    d.views.applyInstant('overview');
+    await new Promise((r) => setTimeout(r, 500));
+    d.lod.update(d.stage.camera.position, dist());
+    d.stage.render();
+    log('overview farBlocks=' + d.lod.farBlocks +
+      ' calls=' + info().calls + ' tris=' + info().triangles);
+
+    /* 近景必须全精度：任何一块代理都是 bug */
+    d.views.applyInstant('close');
+    await new Promise((r) => setTimeout(r, 500));
+    d.lod.update(d.stage.camera.position, dist());
+    log('close farBlocks=' + d.lod.farBlocks);
+
+    /* 远景建筑只是移出场景，REG 仍在，射线还能打到 */
+    const g = d.registry.find((x) => (x.userData.info || {}).name === '太和殿');
+    log('registry 仍含太和殿=' + !!g +
+      ' 在场景中=' + !!(g && g.parent));
+    log('无脚本异常=' + ((w.GG.errors || []).length === 0));
+  },
+
   /* 深链回读：tools/probe.sh deepLink "q=weather=snow&era=ming&quest=1&labelgroup=..." */
   async deepLink(w) {
     const d = w.__dbg;
