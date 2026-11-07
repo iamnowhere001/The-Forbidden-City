@@ -1,6 +1,6 @@
 # 架构与扩展
 
-> 适用版本：v2.4–v2.5（未发版）。描述“代码怎么组织、改哪里、怎么加东西”，不重复产品说明。
+> 适用版本：v3.0（引擎已升级 Three.js r187）。描述“代码怎么组织、改哪里、怎么加东西”，不重复产品说明。
 > 数字口径见 `node tools/stats.js`，本文不手写计数。
 
 ---
@@ -9,12 +9,12 @@
 
 | 层面 | 选型 | 说明 |
 | --- | --- | --- |
-| 渲染引擎 | Three.js r149（本地副本，594 KB） | 2023 年版本，API 与 r150+ 有差异，升级需整体回归 |
+| 渲染引擎 | Three.js r187（本地 IIFE 副本，约 734 KB） | 官方 ESM 离线打包成 IIFE，保留 `file://` 直开；重建方式见 `AGENTS.md` 第二节 |
 | 语言 | 原生 JavaScript（ES2017+），IIFE + `window.GG` | 无 TypeScript、无打包器 |
 | 着色器 | GLSL ES（天空 / 云 / 水面） | `js/sky.js`、`js/water.js` |
 | 贴图 | Canvas 2D → `THREE.CanvasTexture` | 全部运行时生成 |
 | 样式 | 原生 CSS（自定义属性 + 媒体查询） | 无预处理器、无 UI 框架 |
-| 构建 | 无 | 没有 `package.json`、`npm install`、打包步骤 |
+| 构建 | 无（运行时） | 没有 `package.json`、`npm install`、运行时打包步骤；仅 vendor 文件由维护者离线重建后入库 |
 
 **为什么不加构建链**：项目的价值在于“打开即看”。引入打包器会同时抬高部署、调试与二次修改的成本，而当前规模用 IIFE 分层仍然可控。这条约束在 v2.0 加了中英双语与导览之后重新评估过一次，结论不变。
 
@@ -112,20 +112,26 @@ debug → config → i18n → three → sky → water → weather → orbit → 
 
 | 环节 | 做法 |
 | --- | --- |
-| 色彩 | `ColorManagement.legacyMode = false`（r149 必须显式关闭，否则 hex 被当线性值，画面整体发灰） |
+| 色彩 | `ColorManagement.enabled = true`（r152 起取代 `legacyMode`，hex 按 sRGB 解释转线性）+ `renderer.outputColorSpace = SRGBColorSpace`（取代 `outputEncoding`）；两者都显式写死，不赌默认值 |
 | 色调映射 | `ACESFilmicToneMapping`，曝光按机位/时刻预设插值 |
-| 环境光 | `PMREMGenerator` 从程序化天空场景烘出环境贴图，材质按 `envMapIntensity` 归一 |
+| 光照强度 | CONFIG 里的亮度仍按 r149 的 legacy 语义（强度乘 π）调出；r155 起 three.js 移除该语义，故 `renderer.js` 统一乘回 `LIGHT_SCALE = Math.PI` |
+| 环境光 | `PMREMGenerator` 从程序化天空场景烘出六档环境贴图，材质按 `envMapIntensity` 逐项归一。r163 起 `scene.environment` 只读全局 `environmentIntensity`，所以每个 Standard 材质都显式挂着 `envMap`，换档时由 `setSun()` 同步 |
 | 天空 | 单 pass 片元着色器：垂直渐变 + 日轮 + 4×4 octave FBM 云 + 地平线灰霾，穹顶每帧跟随相机 |
 | 雾 | `FogExp2`，颜色与天空 haze 同步，天地无缝 |
 | 阴影 | 真机 `PCFSoftShadowMap`，软渲染自动退回 `PCFShadowMap`；8192×8192，正交视锥按视距在 ±95 … ±760 之间自适应（近景精度提高八倍），跨档才重设投影并重绘 |
 | 静态合批 | 两遍：`optimizeStatics` 在**每个 Group 内部**按材质合并（保留建筑层级供拾取）；`mergeWorldStatics` 把**不属于任何建筑**的静态块（城墙、地坪、坛墙）按材质烘进世界坐标跨组合并 |
-| 夜景 | 星场与月轮在天空着色器内完成；平行光夜间切到月光方向；晨 / 午 / 暮 / 夜四档 PMREM 环境贴图按 `dayT` 与 `night` 切换 |
+| 夜景 | 星场与月轮在天空着色器内完成；平行光夜间切到月光方向；晨初 / 晨 / 午 / 暮 / 暮末 / 夜六档 PMREM 环境贴图按 `dayT` 与 `night` 切换 |
 | 自发光 | 窗纸（`MAT.lattice` 用自身贴图作 `emissiveMap`）与宫灯（16 座 `InstancedMesh`）强度由 `setSun` 按夜晚系数驱动；宫灯另叠一圈加法混合的 `Points` 灯晕 |
 | 天候 | `GG.weather` 改材质颜色与 `tint`，`setSun` 读取后叠加到天空、雾、云与日照；粒子独立 LCG |
 | 屋面体积 | 屋顶几何输出顶点色 AO（檐口压暗 36%，垄脊略亮） |
 | 水面 | 自写 `ShaderMaterial`：三组余弦波 + 一层不随距离衰减的低频涌浪出法线，近景补 60 米内高频细纹，雨天加格点涟漪；反射色按反射向量仰角在天顶 / 地平之间插值，菲涅耳反射率封顶 0.6（不封顶时掠射角下水 100% 反射天空，整片湖像塑料板）；多尺度噪声调制日光碎金，夜间叠月光带 |
 | 岸线 | 湖面之外另建两层：贴岸的半透明浅滩带（两条缩放岸线夹出的环，不依赖法线方向）+ 沿曲线的条石驳岸与压面石 |
+| Bump 法线（兼容） | r158 起 `bumpScale` 与 UV 尺度无关（屏幕空间导数加了 `normalize()`），瓦垄会多出成片竖条纹；`renderer.js` 顶部的 `restoreLegacyBumpScale()` 改写 `ShaderChunk.bumpmap_pars_fragment`，把 r149 的 `dFdx/dFdy` 旧公式补回 |
+| 随机流（兼容） | `?seed=1` 下 r187 的 `generateUUID()` 在进入 `GG.getTextures()` 前比 r149 少消耗 128 次 `Math.random`；`debug.js` 的 `LEGACY_RNG_LEAD = 128` 补齐差额，树位、散布与程序化贴图才与 v3.0 基线重合 |
+| 水面 uniform（兼容） | `water.js` 排在 `renderer.js` **之前**：r149 此时颜色管理未开，自定义 shader 的 `new THREE.Color(hex)` 拿的是未转换的 sRGB 原值；r187 默认开启会线性化，而水面直接写 `gl_FragColor`、没有编码步骤。`rawColor()` 按 `LinearSRGBColorSpace` 解释 hex 保留原值，否则护城河压暗约 10/255。天空的 Color 创建在 `renderer.js` 之后，两版一致，不要一起改 |
 
+> **引擎升级 r187 为什么留了三条兼容补丁**：目标是「引擎换新、画面不变」，`tools/baseline/v3.0/` 拍在 r149 上；三条补丁分别抵消 r158 的 bump 语义、`generateUUID()` 的随机流差额与颜色管理默认值变化，十机位 Metal 同口径回归最大结构 RMSE **1.117%**（阈值 2.0%），基线因此不用重拍。它们都集中在 `renderer.js` 顶部、`debug.js` 与 `water.js`，带失配告警，没有散进业务代码，vendor 是官方源码的纯打包产物。若将来按 r158 新语义重调 `bumpScale`，删掉 `restoreLegacyBumpScale()` 并重拍十机位基线；再升级 vendor 时重测 `textures-start` 检查点更新 `LEGACY_RNG_LEAD`，**不要改种子 `20261018`**。迁移清单与逐项验收见 `CHANGELOG.md`「引擎升级 r187」、`docs/dev-tooling.md` 第十节。
+>
 > **阴影模式为什么按环境切换**：`PCFSoftShadowMap` 在 SwiftShader / llvmpipe 下不出影，截图回归会得到“没有阴影”的假基线。检测到软件渲染时退回 `PCFShadowMap`，真机仍用软阴影；`?shadow=hard|soft` 可强制覆盖。
 >
 > **时间轴**：`t = 0 / 1` 深夜，`0.25` 日出，`0.5` 正午，`0.75` 日落。v2.1 及以前 `0` 与 `1` 都是日出 / 日落，v2.2 为了夜景才改成现在这样。

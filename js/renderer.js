@@ -8,9 +8,41 @@
   const V3 = THREE.Vector3;
   const DEG = Math.PI / 180;
 
-  /* 开启色彩管理：hex 颜色按 sRGB 解释、内部转线性。
-     否则 r149 默认 legacy 模式会把所有颜色当线性值，画面整体发灰发白。 */
-  if (THREE.ColorManagement) THREE.ColorManagement.legacyMode = false;
+  /* 光照强度补偿。r149 默认 useLegacyLights = true，WebGLLights 会
+     给所有光源的 intensity 乘 π；r155 起该开关默认 false 并在后续版本
+     被移除，强度按物理单位直接解释。CONFIG 里的每一个亮度值都是在
+     legacy 语义下调出来的，所以这里统一乘回 π，画面才与旧基线一致。
+     以后新调光照请按物理单位给数，再乘这个系数——别把它当魔法数字叠加。 */
+  const LIGHT_SCALE = Math.PI;
+
+  /* 色彩管理：hex 颜色按 sRGB 解释、内部转线性。
+     r149 写的是 ColorManagement.legacyMode = false，该开关在 r152 被移除，
+     语义并入 ColorManagement.enabled（且默认即为 true）。这里显式写死，
+     将来默认值若再变，画面不会整体发灰发白。 */
+  THREE.ColorManagement.enabled = true;
+
+  /* 凹凸贴图语义补偿（r158）。r158 给 bump 着色器里的屏幕空间位置导数
+     加了 normalize()，bumpScale 从此与纹理坐标尺度无关 —— 引擎侧是修正，
+     对本项目却是破坏性变化：屋面 bumpScale 0.22~0.8 是按 r149 旧公式调的，
+     换语义后瓦垄法线扰动强度整体改变，十机位回归的屋面上会多出成片条纹
+     （结构 RMSE 2.335%；两版同时关掉 bump 则只有 0.775% 的底噪）。
+     这里把旧公式补回 ShaderChunk，让 v3.0 基线继续可逐像素比对。
+     ShaderChunk 是 three 导出的同一个对象引用，材质在首次渲染才编译，
+     此刻改写来得及。官方 chunk 措辞若变，replace 会静默失效，所以显式
+     检查命中，失配时告警而不是悄悄退化。 */
+  (function restoreLegacyBumpScale() {
+    const chunk = THREE.ShaderChunk && THREE.ShaderChunk.bumpmap_pars_fragment;
+    if (!chunk) return;
+    const fromX = 'vec3 vSigmaX = normalize( dFdx( surf_pos.xyz ) );';
+    const fromY = 'vec3 vSigmaY = normalize( dFdy( surf_pos.xyz ) );';
+    if (!chunk.includes(fromX) || !chunk.includes(fromY)) {
+      console.warn('[r187] bumpmap chunk 变了，legacy bumpScale 补偿未生效');
+      return;
+    }
+    THREE.ShaderChunk.bumpmap_pars_fragment = chunk
+      .replace(fromX, 'vec3 vSigmaX = dFdx( surf_pos.xyz );')
+      .replace(fromY, 'vec3 vSigmaY = dFdy( surf_pos.xyz );');
+  })();
 
   function Stage(canvas) {
     const C = GG.CONFIG;
@@ -21,7 +53,9 @@
     });
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, C.quality.pixelRatioCap));
     renderer.setSize(window.innerWidth, window.innerHeight);
-    renderer.outputEncoding = THREE.sRGBEncoding;
+    /* r152 起 outputEncoding 由 outputColorSpace 取代，sRGBEncoding 常量
+       改名为 SRGBColorSpace。默认值就是 sRGB，但显式写出来，不赌默认。 */
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.0;
     renderer.shadowMap.enabled = true;
@@ -45,6 +79,10 @@
     GG.debug.gpu = gpuName;
 
     const scene = new THREE.Scene();
+    /* r163 起 scene.environment 的强度取自 scene.environmentIntensity，
+       材质自己的 envMapIntensity 只有在显式挂了 material.envMap 时才生效。
+       这里给个兜底值，供布局之后才新建、还没来得及挂 envMap 的材质使用。 */
+    scene.environmentIntensity = 0.22;
     scene.fog = new THREE.FogExp2(C.fog.color, C.fog.density);
 
     /* 程序化环境贴图：晨初 / 晨 / 午 / 暮 / 暮末 / 夜六档，按 dayT 切换。
@@ -122,11 +160,11 @@
     scene.add(sky.mesh);
 
     /* 光照 */
-    const amb = new THREE.AmbientLight(0xe6edf5, 0.22);
+    const amb = new THREE.AmbientLight(0xe6edf5, 0.22 * LIGHT_SCALE);
     scene.add(amb);
-    const hemi = new THREE.HemisphereLight(0xdfeaf4, 0x8d8570, 0.42);
+    const hemi = new THREE.HemisphereLight(0xdfeaf4, 0x8d8570, 0.42 * LIGHT_SCALE);
     scene.add(hemi);
-    const sun = new THREE.DirectionalLight(0xfff4de, 2.4);
+    const sun = new THREE.DirectionalLight(0xfff4de, 2.4 * LIGHT_SCALE);
     sun.position.set(200, 660, 260);
     sun.castShadow = true;
     sun.shadow.mapSize.set(C.quality.shadowMapSize, C.quality.shadowMapSize);
@@ -253,15 +291,15 @@
 
       _c1.copy(cSunLow).lerp(cSunHigh, k);
       sun.color.copy(_c1).lerp(cMoon, night * 0.9);
-      sun.intensity = ((S.intensityBase + k * S.intensityGain) * wxMul * (1 - night * 0.94) *
-        (GG.debug.sunMul || 1)) + D.moonI * night;
+      sun.intensity = LIGHT_SCALE * (((S.intensityBase + k * S.intensityGain) * wxMul *
+        (1 - night * 0.94) * (GG.debug.sunMul || 1)) + D.moonI * night);
 
       const dayAmb = S.ambientBase + (1 - k) * S.ambientFall;
-      amb.intensity = dayAmb * (1 - night) + D.ambientI * night;
+      amb.intensity = LIGHT_SCALE * (dayAmb * (1 - night) + D.ambientI * night);
       amb.color.copy(_c2.copy(cAmbLow).lerp(cAmbHigh, k)).lerp(cNightAmb, night);
 
       const dayHemi = S.hemiBase + (1 - k) * S.hemiFall;
-      hemi.intensity = dayHemi * (1 - night) + D.hemiI * night;
+      hemi.intensity = LIGHT_SCALE * (dayHemi * (1 - night) + D.hemiI * night);
       hemi.color.copy(_c1.copy(cSkyBotLow).lerp(cSkyBotHigh, k)).lerp(cNightHemi, night);
 
       const u = sky.material.uniforms;
@@ -312,6 +350,15 @@
       else wantEnv = 4;
       if (wantEnv !== envIdx && ENV_LIST[wantEnv]) {
         scene.environment = ENV_LIST[wantEnv];
+        /* 材质持有自己的 envMap（见 normalizeEnvIntensity），换档时必须
+           同步，否则昼夜六档只有 scene.environment 变了、材质还举着旧贴图。 */
+        scene.traverse((o) => {
+          if (!o.isMesh) return;
+          const ms = Array.isArray(o.material) ? o.material : [o.material];
+          for (const m of ms) {
+            if (m && m.isMeshStandardMaterial && m.envMap) m.envMap = scene.environment;
+          }
+        });
         envIdx = wantEnv;
       }
 
@@ -378,7 +425,14 @@
       if (!o.isMesh) return;
       const list = Array.isArray(o.material) ? o.material : [o.material];
       for (const m of list) {
-        if (m && m.isMeshStandardMaterial && m.envMapIntensity === 1) m.envMapIntensity = v;
+        if (m && m.isMeshStandardMaterial) {
+          if (m.envMapIntensity === 1) m.envMapIntensity = v;
+          /* r152 之前 scene.environment 会读材质自己的 envMapIntensity；
+             r187 改读 scene.environmentIntensity（全局），会把本项目按材质
+             调好的反射强度（金瓦 0.75 / 青铜 0.8 / 铺装 0.15 …）全部抹平。
+             显式挂上 envMap 后，r187 才回到逐材质的语义。换档同步见 setSun。 */
+          m.envMap = this.scene.environment;
+        }
       }
     });
   };

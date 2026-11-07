@@ -59,6 +59,18 @@
       s = (s * 1664525 + 1013904223) >>> 0;
       return s / 4294967296;
     };
+
+    /* 随机流对齐（r149 → r187）。Three.js 的 generateUUID() 每次消耗
+       4 次 Math.random，引擎在初始化与构造对象时发出的 uuid 数量随版本变。
+       r187 在进入 GG.getTextures() 之前比 r149 少消耗 128 次，于是 ?seed=1
+       下的程序化贴图、树位与散布整体错位，v3.0 基线不再可复现（garden
+       结构 RMSE 一度到 5.49%）。这里把差额补回去：用 __mark('textures-start')
+       量得 r149=564 / r187=436，Δ=128；补齐后 layout-start 到 post-merge
+       的所有检查点 Δ=0。
+       再升级 vendor 时重测一次：在 getTextures() 入口打 __mark，把新差值
+       填进这个常量即可 —— 不要改种子 20261018，否则全部历史基线作废。 */
+    const LEGACY_RNG_LEAD = 128;
+    for (let i = 0; i < LEGACY_RNG_LEAD; i++) Math.random();
   }
 
   GG.debug = {

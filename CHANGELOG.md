@@ -5,6 +5,89 @@
 
 ---
 
+## 引擎升级 r187 · 2026-11-07 · Three.js r149 → r187（不改内容，v3.0 基线继续有效）
+
+**主题**：npm `three` 当前稳定版 `0.187.0`（r187，2026-10-30），本项目停在 r149。
+只换渲染引擎，不动几何、词条、机位与界面。硬约束是「双击 `index.html` 就能跑」：
+three.js 自 r160 起不再发布 UMD / 全局单文件，只剩 ESM，因此把官方 ESM **离线**打成一份
+IIFE 挂到全局 `THREE`，产物入库；运行时仍然没有 Node、打包器、`fetch` 或 `<script type="module">`。
+**状态**：十机位回归通过（最大结构 RMSE **1.117%**，阈值 2.0%），`file://` 直开无错误浮层。
+`tools/baseline/v3.0/` 仍是有效对照基准，**不需要重拍基线**。这是引擎维护条目，不占内容版本号、不打 tag。
+
+### vendor：UMD → 离线 IIFE
+
+- `js/vendor/three.min.js` 由 r149 UMD（608 081 B）换成 r187 IIFE（751 353 B，含 MIT 许可证头）。
+  r187 的 `build/` 只有 `three.module.js` / `three.core.js` / 一个转出口的 `three.cjs`，没有可用全局文件。
+- 校验：`THREE.REVISION === 187`、导出 443 个符号，`WebGLRenderer` / `PMREMGenerator` /
+  `SRGBColorSpace` / `ColorManagement` / `Timer` / `InstancedMesh` 等关键类与常量齐全。
+- 重建命令与三项硬约束（`--global-name=THREE`、`--format=iife`、许可证头）见 `AGENTS.md` 第二节。
+  ⚠️ 第一次打包用了 `--legal-comments=none`，把官方版权头弄丢了；后来用 `--banner:js` 注入
+  LICENSE 全文，并校验「去掉 banner 后的正文与旧产物逐字节一致」才替换入库。
+
+### 破坏性 API 与语义迁移
+
+| r149 | r187 | 落点 |
+| --- | --- | --- |
+| `ColorManagement.legacyMode = false` | `ColorManagement.enabled = true` | `renderer.js` |
+| `renderer.outputEncoding = sRGBEncoding` | `renderer.outputColorSpace = SRGBColorSpace` | `renderer.js` |
+| `Texture.encoding = sRGBEncoding` | `Texture.colorSpace = SRGBColorSpace` | `textures.js` |
+| `new THREE.Clock()`（已弃用） | `THREE.Timer` | `app.js` |
+| legacy lights：强度隐式乘 π | 物理光照单位 | `LIGHT_SCALE = Math.PI` 统一乘回 |
+| `scene.environment` 读材质自己的 `envMapIntensity`（r163 起改） | 只读全局 `scene.environmentIntensity` | 每个 Standard 材质显式挂 `envMap`，`setSun()` 换档同步 |
+| `bumpScale` 随纹理坐标尺度变化（r158 修正） | 与 UV 尺度无关 | 运行时改写 `ShaderChunk.bumpmap_pars_fragment` 补回旧公式 |
+| `generateUUID()` 消耗随机数数量 | 初始化阶段少 128 次 | `debug.js` 的 `LEGACY_RNG_LEAD = 128` |
+| `ColorManagement.legacyMode` 默认 `true` | `enabled` 默认 `true` | `water.js` 用 `rawColor()` 保留 shader uniform 原值 |
+
+### 四个把画面拉回来的坑
+
+- **整体变暗、金瓦几乎消失**：r155 移除 legacy 光照的 π 缩放，CONFIG 里每个亮度都是旧语义调的。
+  `LIGHT_SCALE = Math.PI` 乘回所有光源与 `setSun()` 的每帧强度。
+- **环境反射把逐材质差异抹平**：r163 起 `scene.environment` 用全局 `environmentIntensity` 覆盖
+  shader uniform，金瓦 0.75 / 青铜 0.8 / 铺装 0.15 全部失效。给 Standard 材质显式挂 `envMap`
+  才回到逐材质语义；换昼夜六档时必须同步，否则材质还举着旧贴图。
+- **`?seed=1` 随机流整体错位**：`generateUUID()` 每次消耗 4 次 `Math.random`，r187 在进入
+  `GG.getTextures()` 前比 r149 少 128 次，树位与散布全挪，garden 结构 RMSE 一度 **5.490%**。
+  用 `window.__mark('textures-start')` 量得 r149=564 / r187=436，补 128 次后 layout 到
+  post-merge 的所有检查点 Δ=0。
+- **屋面成片竖条纹 / 护城河整体变暗**：
+  - r158 给 bump 着色器的屏幕空间导数加了 `normalize()`，瓦垄法线扰动强度变了。关掉两版的 bump
+    后差异从 2.335% 降到 0.775%，确认根因；把 `vSigmaX/vSigmaY` 的旧公式补回 ShaderChunk 后
+    回到 0.779%（即底噪）。
+  - `index.html` 里 `water.js` 排在 `renderer.js` **之前**：r149 此时 `legacyMode` 仍为 true，
+    水面 uniform 的 `new THREE.Color(hex)` 拿的是未转换的 sRGB 原值；r187 一创建就线性化，
+    而自定义 ShaderMaterial 直接写 `gl_FragColor`、没有 colorspace 编码那一步，深水色被压暗约
+    10/255。`rawColor()` 显式按 `LinearSRGBColorSpace` 解释 hex（= 不做转换），`top` 从
+    **2.370% → 0.487%**、`corner` 从 **2.027% → 1.117%**。天空的 Color 在 `renderer.js`
+    之后才创建，两版本来就一致，不要顺手改。
+
+### 验收
+
+- 十机位 Metal 同口径（`ANGLE=metal STILL=1 BUDGET=4000 NOSANDBOX=1 WATCHDOG=120`，
+  `seed=1` / `nofade=1` / `time=noon`）→ `tools/after/r187-final/`；
+  `tools/diff.py tools/baseline/v3.0 tools/after/r187-final` **通过**，最大结构 RMSE **1.117%**：
+  九张 0.254%–0.487%，`corner` 1.117%（残留集中在水面掠射角与标注文字边缘）。
+- 同口径 r149 重拍与 v3.0 基线最大差 0.849%（多数机位 0.000%），说明差异确实来自引擎而非基线噪声。
+- `file://` 直开：无错误浮层，canvas 正常，加载层已退出。`node --check` 全量 JS 通过；
+  `tools/search-check.js` **83/83**；`tools/stats.js` 词条 98 / 挂载 97 / 匾额 85 **不变**，
+  JS 15111 → **15197** 行。
+- 规模对照（headless `fps-bench.js`，1600×1000 / Metal / `still=1`）：`capital`
+  r149 1918 call / 2.92 M 三角形 → r187 **1904 / 2.74 M**，`overview` 3207 / 3.83 M →
+  **3205 / 3.64 M**；帧率 42.4→44.1、35.7→36.7 fps，差在采样噪声内，**不作为性能结论**。
+  三角形计数少约 6% 是 `renderer.info` 统计口径差异，十机位画面与拾取都一致，未发现几何丢失。
+
+### 取舍与遗留
+
+- **主动保留 r149 的 bump 旧语义**（r158 的改动在引擎侧是修正）。这样 v3.0 基线不用作废；
+  若将来按新语义重调 `bumpScale`，应删掉 `restoreLegacyBumpScale()` 并重拍十机位基线。
+- `LEGACY_RNG_LEAD = 128` 是相对 r149 的**差额**，不是普适常数。再升级 vendor 时重测一次
+  `textures-start` 检查点即可；不要改种子 `20261018`，否则全部历史基线作废。
+- 兼容性补丁都集中在 `renderer.js` 顶部、`debug.js` 与 `water.js`，带失配告警与注释，
+  没有散进业务代码；vendor 仍是官方源码的纯打包产物，没有手改。
+- 没有顺带做 WebGPU / 后处理 / 新光照模型的重构：这一版的目标是「引擎换新、画面不变」。
+- 可见窗口的帧率复核（A5）与真人可用性测试（A1）仍未做，与引擎升级无关。
+
+---
+
 ## v3.0 · 2026-11-07 · 南轴收口：外金水河 520 m、千步廊 288 间、T 字外郛、下马碑刻字
 
 **主题**：v2.9 把天安门一带按实测重排之后，验收列出四条没做完的地方（B31–B34）。

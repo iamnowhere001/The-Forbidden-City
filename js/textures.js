@@ -28,7 +28,9 @@
     const t = new THREE.CanvasTexture(canvas);
     t.wrapS = t.wrapT = THREE.RepeatWrapping;
     t.repeat.set(rx || 1, ry || 1);
-    t.encoding = THREE.sRGBEncoding;
+    /* r152 起 Texture.encoding 由 Texture.colorSpace 取代。漏改不会报错，
+       但贴图会被当成线性值，整座宫城的琉璃与彩画会集体发白发灰。 */
+    t.colorSpace = THREE.SRGBColorSpace;
     t.anisotropy = 16;
     return t;
   }

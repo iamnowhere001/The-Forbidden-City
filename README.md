@@ -167,14 +167,15 @@ http://localhost:8931/?weather=rain&stats=1
 | 天候 | `clear` / `snow` / `rain` / `autumn` 四套 |
 | 四合院 | 1878 座完整院落（近景）+ 7904 段连排（远景，约 2.4 万间），共 6 个 `InstancedMesh` |
 | 胡同 | 597 段街巷铺装，合并为 1 个 mesh |
-| 规模 | `capital` 1918 draw call / 2.92 M 三角形（远景 LOD 生效），`overview` 3207 / 3.83 M（全精度） |
-| 帧率基线 | `capital` 49.7 fps / `overview` 41.2 fps（v2.6 实测；M4 / Chrome 156 / ANGLE Metal / 1600×1000 / res 1.0） |
+| 规模 | `capital` 1904 draw call / 2.74 M 三角形（远景 LOD 生效），`overview` 3205 / 3.64 M（全精度）；r187 headless 读数，见 `CHANGELOG.md` |
+| 帧率基线 | `capital` 49.7 fps / `overview` 41.2 fps（v2.6 实测存档 `tools/baseline/fps-v2.6.json`；M4 / Chrome 156 / ANGLE Metal / 1600×1000 / res 1.0） |
 | 远景 LOD | 101 个建筑分 29 块，远机位换 58 个体量代理；`?lod=0` 关闭 |
-| 代码规模 | 15111 行原生 JS（不含 vendored Three.js） |
-| 运行依赖 | Three.js r149 本地副本，无其他依赖 |
+| 代码规模 | 15197 行原生 JS（不含 vendored Three.js） |
+| 运行依赖 | Three.js **r187**（官方 ESM 离线打成 IIFE 的本地副本，含 MIT 许可证头），无其他依赖；打开 `index.html` 不需要 Node 或构建步骤 |
+| 引擎回归 | r149 → r187 十机位 Metal 同口径比对 `tools/baseline/v3.0`，最大结构 RMSE **1.117%**（阈值 2.0%，`corner` 最高），**通过**；v3.0 基线继续有效、不需重拍。详见 `CHANGELOG.md` 与 `docs/dev-tooling.md` 第十节 |
 | 自测 | `tools/search-check.js` 83 条断言 / `tools/probe.sh v24` 27 项 + `v25` 27 项 + `deepLink` 5 项 + `lod` / `pick` 101 条全命中，均全绿 |
 
-以上数字由 `node tools/stats.js` 从 `js/data/info.js`、`js/palace.js`、`js/city.js` 与 `js/data/tour.js` / `quests.js` / `eras.js` 直接统计，不手工维护。改完建筑或词条后跑一次，再同步本节。`四合院` / `胡同` 两行取自 `tools/probe.sh city` 的运行时 `GG.city.stats`（探针默认 `view=capital`、`seed=1`、`still=1`，2026-11-07 实测；v3.0 给外金水河带补了 `blocked()` 留空，近景院落少 20 座、胡同铺装多 5 段），`规模` 与 `帧率基线` 两行取自 `node tools/fps-bench.js`（口径见 `docs/dev-tooling.md` 第九节）。
+以上数字由 `node tools/stats.js` 从 `js/data/info.js`、`js/palace.js`、`js/city.js` 与 `js/data/tour.js` / `quests.js` / `eras.js` 直接统计，不手工维护。改完建筑或词条后跑一次，再同步本节。`四合院` / `胡同` 两行取自 `tools/probe.sh city` 的运行时 `GG.city.stats`（探针默认 `view=capital`、`seed=1`、`still=1`，2026-11-07 实测；v3.0 给外金水河带补了 `blocked()` 留空，近景院落少 20 座、胡同铺装多 5 段），`规模` 与 `帧率基线` 两行取自 `node tools/fps-bench.js`（口径见 `docs/dev-tooling.md` 第九节）。引擎升级 r187 时同环境复测过一次（`capital` 42.4→44.1 fps、`overview` 35.7→36.7 fps，r149 / r187 同场次对照），headless 差在采样噪声内，**不覆盖** v2.6 存档基线；对照数据与 `renderer.info` 三角形计数约 6% 的口径差异见 `CHANGELOG.md`。
 
 ---
 
@@ -224,6 +225,8 @@ http://localhost:8931/?weather=rain&stats=1
 
 ## 八、版权
 
-- 渲染引擎：[Three.js](https://threejs.org/) r149，MIT License，版权归 Three.js Authors。
+- 渲染引擎：[Three.js](https://threejs.org/) r187（npm `three@0.187.0`），MIT License，
+  Copyright © 2010-2026 three.js authors。官方自 r160 起不再发布 UMD 单文件，本项目把其 ESM 产物
+  离线打成 IIFE 以保留 `file://` 直开能力；完整许可证与重建命令见 `js/vendor/three.min.js` 文件头与 `AGENTS.md` 第二节。
 - 建筑名称、年代与简介参考公开史料整理，用于科普示意，不是测绘级复原。
 - 本项目未附 `LICENSE`，默认保留所有权利；欢迎提问题与修正建议，暂不接受代码贡献。

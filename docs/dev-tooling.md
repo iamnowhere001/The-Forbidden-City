@@ -1,6 +1,6 @@
 # 开发工具与截图回归
 
-> 适用版本：v3.0。只讲“怎么验”，不讲架构与产品。
+> 适用版本：v3.0（引擎 Three.js r187）。只讲“怎么验”，不讲架构与产品。
 > 架构见 [architecture.md](architecture.md)。
 
 ---
@@ -22,10 +22,11 @@
 
 ```bash
 # 1. 给当前代码出图（务必带 seed，脚本默认已加）
-tools/shot.sh tools/after/head
+#    当前基线口径是 Metal；SwiftShader 旧基线不能跨后端逐像素比
+ANGLE=metal STILL=1 BUDGET=4000 NOSANDBOX=1 WATCHDOG=120 tools/shot.sh tools/after/head
 
-# 2. 与基线比
-tools/diff.py tools/baseline/v2.1 tools/after/head --map /tmp/diffmap
+# 2. 与当前对照基准比（tools/baseline/v3.0/，十张）
+tools/diff.py tools/baseline/v3.0 tools/after/head --map /tmp/diffmap
 
 # 3. 看差异图，确认只出现在预期位置
 open /tmp/diffmap
@@ -141,7 +142,7 @@ ANGLE=metal NOSANDBOX=1 tools/shot.sh tools/after/head "overview:view=overview&s
 ```bash
 python3 -m venv /tmp/venv-pillow
 /tmp/venv-pillow/bin/pip install pillow
-/tmp/venv-pillow/bin/python tools/diff.py tools/baseline/v2.1 tools/after/head --map /tmp/diffmap
+/tmp/venv-pillow/bin/python tools/diff.py tools/baseline/v3.0 tools/after/head --map /tmp/diffmap
 ```
 
 pillow 不进项目依赖，用临时虚拟环境即可。
@@ -150,17 +151,24 @@ pillow 不进项目依赖，用临时虚拟环境即可。
 | --- | --- |
 | 位置参数 1 | 基线目录 |
 | 位置参数 2 | 待测目录 |
+| `--max-rmse 2.0` | 结构 RMSE 上限（%，默认 **2.0**），超过即判失败 |
+| `--scale 8` | 结构 RMSE 的降采样倍数（默认 8，即 1/8） |
 | `--map DIR` | 输出差异放大 8 倍的图，用于定位 |
 
-输出为每张图的 RMSE（全分辨率，0–100%）。经验判据：
+每张图输出**两个数值**：全分辨率 RMSE（参考用）与降采样 1/8 后的**结构 RMSE（判定用）**。
+场景贴图是运行时程序化生成的，同版本连拍全分辨率也有 3%–4% 噪声；降到 1/8 后纹理颗粒被平均掉、
+结构与明暗关系仍保留，噪声约 0.8%，所以判定只卡结构值。任一机位超过 `--max-rmse` 即打印「未通过」
+并以退出码 1 结束，可直接挂进提交前检查。经验判据：
 
-| 改动类型 | 预期 RMSE |
+| 改动类型 | 预期结构 RMSE |
 | --- | --- |
 | 纯重构、无视觉变化 | ≤ 0.01% |
 | 只改局部（水面、某个界面元素） | 差异集中在固定区域，diff map 可解释 |
 | 改了光照、雾、色调映射 | 全图变化，必须逐张人眼确认 |
+| 引擎升级这类「画面不该变」的改动 | 全部 < 2.0%，且最大项能解释（r187 实测最大 1.117%） |
 
-**diff.py 不设自动阈值**。这是有意的：阈值会让“看起来变了但数值很小”的回归溜过去，也会把“预期内的大改”误判为失败。数值只用来排序，结论靠差异图。
+**数值不是唯一标准**：阈值会放过“看起来变了但数值很小”的回归，也会把“预期内的大改”误判为失败。
+`--map` 的差异图必须人眼确认差异只落在预期位置；需要更大容差时临时调 `--max-rmse`，不要改默认值。
 
 ---
 
@@ -168,7 +176,7 @@ pillow 不进项目依赖，用临时虚拟环境即可。
 
 - 目录命名与 tag 一致：`tools/baseline/<tag>/`。
 - 文件命名与机位 id 一致：`overview.png`、`corner.png`……
-- 每个基线必须**九张齐全**才可用于回归。缺图的基线只能做单机位对照。
+- 每个基线必须与当时默认机位数一致、**一张不缺**才可用于回归（v2.4 起是十张；v2.1 及以前是九张）。缺图的基线只能做单机位对照。
 - 截图必须带 `?seed=1`；给旧代码截图时通过 `ROOT=` 指向对应快照目录。
 
 ### 当前基线状态
@@ -188,6 +196,11 @@ pillow 不进项目依赖，用临时虚拟环境即可。
 | `v2.8` | 10 | 完整，历史对照。Metal，`seed=1` / `nofade=1` / `still=1` / `time=noon` / `BUDGET=4000`。与 v2.7 的差异包含工字形三台、午门南移后的南轴、雁翅楼长庑、四角与坛庙院落，不能逐像素比 |
 | `v2.7` | 10 | 完整，历史对照。Metal，`seed=1` / `nofade=1` / `still=1` / `time=noon` / `BUDGET=4000`。与 v2.6 的差异包含城墙厚度与垛口、端门南移后的南轴、内金水河石渠、朝房与文华/武英院墙，不能逐像素比 |
 | `v2.6` | 10 | 完整，历史对照。Metal，口径同 v2.4（`seed=1`、`nofade=1`、`still=1`、`time=noon`、`BUDGET=4000`、`CHECK=1`）。与 v2.4 的差异包含远景 LOD、天候色调与近景斗拱，不能逐像素比 |
+
+**引擎升级的验收产物**：`tools/after/r187-final/` 十张（2026-11-07，Three.js r149 → r187），
+用与 v3.0 完全相同的口径出图、再对 v3.0 比对，最大结构 RMSE **1.117%**、**通过**。
+它是 `after` 验收快照，**不是新基线**：不新建 `tools/baseline/r187/`，v3.0 继续是当前对照基准。
+命令、逐机位数值与兼容补丁见第十节。
 
 > **重要**：v2.2 把 `t` 的语义从“日出到日落”改成“深夜到深夜”，同一 `?time=0.5` 仍是正午，但 `time=0.9` 从“接近日落”变成“入夜”。跨 v2.1 / v2.2 对比截图时必须显式写 `time=noon`，不要用默认值碰运气。
 >
@@ -322,11 +335,102 @@ overview 41.1 / 2731 / 3.33 M）。两版的差别来自远景 LOD（capital 走
   （capital 38.3 / overview 41.3 fps）与 v2.4 表吻合，但可见窗口在本环境会被系统回收，
   连续运行经常失败，单视图分别跑更稳。
 - 建新基线不要覆盖旧文件：`OUT=tools/baseline/fps-v2.7.json node tools/fps-bench.js`。
+- **引擎升级 r187 的 A/B（2026-11-07）**：同场次对照 `capital` r149 42.4 → r187 44.1 fps、
+  1918 → 1904 draw call；`overview` 35.7 → 36.7 fps、3207 → 3205。三角形计数少约 6% 是
+  `renderer.info` 统计口径差异，十机位画面与拾取一致，未发现几何丢失。**headless 帧率差在采样噪声内，
+  不覆盖 v2.6 存档基线、不作为性能结论**；详见 `CHANGELOG.md`「引擎升级 r187」。
 - rAF 被 vsync 量化到约 16.7 / 33.3 ms，`p50` 常在 33.3、`p90` 33.4，属正常现象。
 - **B16 原判据无法追溯**：ROADMAP 原写「T7.3 开工前记录、完成后同机位复测，降幅 ≤15%」，
   开工前那次没测。这份是 v2.4 完成后的基线，用于后续版本对照；不要拿 `v2.3` tag 的帧率跟它比
   ——两者相差五轮场景内容，差异无法归因给 T7.3。
 - 改渲染 / 布局后重跑脚本，比较 `fps` 与 `calls` / `tris`；出现数百 draw call 或数十万三角形回退，
   按 AGENTS 第九节的性能预算处理。
+
+---
+
+## 十、引擎 vendor 重建与升级回归（r187）
+
+这一节只讲「换 Three.js 版本时怎么验」，是 r149 → r187 那次升级留下的口径。
+引擎升级的目标是**画面不变**：`tools/baseline/v3.0/` 拍在 r149 上，升级后仍拿它当基准，
+不重拍、不新建 r187 基线。
+
+### 重建 vendor（维护者离线执行，产物入库）
+
+three.js 自 r160 起不再发布 UMD / 全局单文件，`build/` 只剩 `three.module.js` + `three.core.js`
+（以及一个转出口的 `three.cjs`）。项目又必须 `file://` 双击 `index.html` 直开，不能用
+`<script type="module">`（CORS），所以把官方 ESM **离线**打成一份 IIFE 挂到全局 `THREE`：
+
+```bash
+npm pack three@0.187.0 && tar xzf three-0.187.0.tgz          # 得到 package/
+npx esbuild package/build/three.module.js --bundle --format=iife \
+  --global-name=THREE --minify --target=es2019 \
+  --banner:js='/** three.js r187 (0.187.0) | MIT | Copyright 2010-2026 three.js authors */' \
+  --outfile=js/vendor/three.min.js
+node --check js/vendor/three.min.js
+```
+
+三个硬约束：`--global-name=THREE`、`--format=iife`、**MIT 许可证头必须保留**（官方 LICENSE 全文嵌在文件头）。
+⚠️ 曾用 `--legal-comments=none` 打包，把官方版权头弄丢了；改用 `--banner:js` 注入 LICENSE 全文，
+并校验「去掉 banner 后的正文与旧产物逐字节一致」才替换入库。运行时不需要 esbuild / Node，
+这是维护者离线重建 vendor 的动作，不是运行时构建链。
+
+校验：`THREE.REVISION === 187`、导出 443 个符号；`WebGLRenderer` / `PMREMGenerator` /
+`SRGBColorSpace` / `ColorManagement` / `Timer` / `InstancedMesh` / `ShaderChunk` 齐全。
+升级版本前先读官方 Migration Guide，逐条对照 `js/renderer.js` 顶部注释。
+
+### `?seed=1` 的随机流对齐
+
+`js/debug.js` 用 LCG（种子 `20261018`）替换 `Math.random`，截图靠它复现贴图、树位与散布。
+Three.js 的 `generateUUID()` 每次消耗 4 次 `Math.random`，引擎在初始化与构造对象时发出的 UUID
+数量随版本变化，于是同种子下随机流会整体错位（r187 的 `garden` 结构 RMSE 一度到 5.490%）。
+
+- 在 `GG.getTextures()` 入口打 `window.__mark('textures-start')`，分别量 r149 与新版
+  的 `window.__rng`（`textures-start` 检查点）：r149 = 564、r187 = 436，Δ = **128**。
+- 把差额填进 `debug.js` 的 `LEGACY_RNG_LEAD`，在 LCG 生效后先消耗这么多次
+  `Math.random()`；用 `window.__marks` 复核 `layout-start` 到 `post-merge` 的所有检查点 Δ = 0。
+- **不要改种子 `20261018`**，否则全部历史基线作废。`LEGACY_RNG_LEAD` 是相对旧版的差额，
+  不是普适常数；再升级 vendor 时重测一次即可。
+
+### r187 升级验收（2026-11-07）
+
+```bash
+ANGLE=metal STILL=1 BUDGET=4000 NOSANDBOX=1 WATCHDOG=120 tools/shot.sh tools/after/r187-final
+python3 tools/diff.py tools/baseline/v3.0 tools/after/r187-final --map /tmp/diffmap-r187
+```
+
+口径：`seed=1` / `nofade=1` / `still=1` / `time=noon`，十机位，与 v3.0 完全一致。
+
+| 机位 | 全分辨率 | 结构 RMSE |
+| --- | --- | --- |
+| `axis` | 0.437% | 0.350% |
+| `capital` | 0.328% | 0.254% |
+| `close` | 0.570% | 0.430% |
+| `corner` | 1.305% | **1.117%** |
+| `garden` | 0.503% | 0.441% |
+| `inner` | 0.587% | 0.462% |
+| `overview` | 0.342% | 0.295% |
+| `shenwu` | 0.453% | 0.375% |
+| `taihe` | 0.512% | 0.406% |
+| `top` | 0.667% | 0.487% |
+
+最大结构 RMSE **1.117%** < 2.0%，`diff.py` 退出码 0、**通过**；九张在 0.254%–0.487%，
+`corner` 的残留集中在水面掠射角与标注文字边缘。同口径 r149 重拍与 v3.0 最大差 0.849%
+（多数机位 0.000%），说明差异确实来自引擎而非基线噪声。
+
+配套检查：`file://` 直开无错误浮层、`node --check js/*.js` 全过、`tools/search-check.js` 83/83、
+`tools/stats.js` 词条 98 / 挂载 97 / 匾额 85 不变（JS 15111 → 15197 行）。
+
+### 三条「保留 r149 语义」的补丁，删之前先读这里
+
+| 补丁 | 抵消的变化 | 移除条件 |
+| --- | --- | --- |
+| `renderer.js` `restoreLegacyBumpScale()` | r158 给 bump 着色器导数加 `normalize()`，`bumpScale` 不再随 UV 尺度变化，瓦垄出现成片竖条纹 | 按新语义重调 `bumpScale` 后删除，并重拍十机位基线 |
+| `debug.js` `LEGACY_RNG_LEAD = 128` | `generateUUID()` 随机数消耗差额 | 换 vendor 时重测 `textures-start`，填新差值（不是删掉） |
+| `water.js` `rawColor()` | 颜色管理默认值变化 + 自定义 shader 不做输出编码，护城河压暗约 10/255 | 给水面 shader 补 `colorspace_fragment` 编码并按线性值重调 uniform 后删除 |
+
+另外 `renderer.js` 的 `LIGHT_SCALE = Math.PI`、逐材质显式 `envMap` 是 r155 / r163 的语义迁移，
+同样属于「画面不变」的一部分。所有补丁集中在 `renderer.js` 顶部、`debug.js`、`water.js`，
+带失配告警，没有散进业务代码；vendor 本身是官方源码的纯打包产物，没有手改。
+迁移清单与取舍见 `CHANGELOG.md`「引擎升级 r187」、`AGENTS.md` 第二 / 八节。
 
 ---

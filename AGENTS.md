@@ -12,7 +12,7 @@
 | --- | --- |
 | 桌面 Chrome 优先的离线建筑科普展示 | 移动端产品、测绘级复原 |
 | 打开 `index.html` 即运行 | 需要 `npm install` / 构建链的项目 |
-| 原生 JS + 本地 Three.js r149 | TypeScript、ES Module、打包器 |
+| 原生 JS + 本地 Three.js r187（自打 IIFE） | TypeScript、ES Module、运行时打包器 |
 
 当前内容量（`node tools/stats.js`，2026-11-07）：98 条词条，97 条挂载到场景实体（`御花园` 为区域词条），85 块匾额（73 显式 + 六宫 12 自动），5 条导览线 / 59 站、6 组清单 / 59 项，引导覆盖 97 / 98，15111 行 JS。已打的最新 tag 是 `v2.3`；工作区为 v3.0 内容（M7 玩法 + 实用优先 + 精美优先 + 南半部补厚度 + 形制收口 + 天安门一带 + 南轴收口），见 [CHANGELOG.md](./CHANGELOG.md)。
 
@@ -32,12 +32,37 @@ python3 -m http.server 8931 --protocol HTTP/1.1
 - 新模块禁用 ES Module 与 `fetch`：`file://` 下会因 CORS 失效。继续用 IIFE 挂 `window.GG`。
 - 新增任何运行时依赖前先回答“断网还能不能打开”。
 
+### vendor 里的 Three.js 是怎么来的
+
+`js/vendor/three.min.js` **不是官方 UMD**：three.js 从 r160 起不再发布 UMD / 全局单文件，
+只剩 ESM（`build/three.module.js` + `build/three.core.js`）。本项目的 `file://` 直开模式又不能
+用 `<script type="module">`（CORS），所以把官方 ESM 产物离线打成一份 IIFE，挂到全局 `THREE`。
+这是**维护者离线重建 vendor 文件**的动作，不是运行时构建链——项目运行仍然不需要 Node。
+
+```bash
+npm pack three@0.187.0 && tar xzf three-0.187.0.tgz          # 得到 package/
+npx esbuild package/build/three.module.js --bundle --format=iife \
+  --global-name=THREE --minify --target=es2019 \
+  --banner:js='/** three.js r187 (0.187.0) | MIT | Copyright 2010-2026 three.js authors */' \
+  --outfile=js/vendor/three.min.js
+```
+
+三个硬约束：`--global-name=THREE` 不能改（`index.html` 同步 `<script>` 加载）、
+`--format=iife` 不能改成 ESM、**MIT 许可证头必须保留**（官方 LICENSE 全文已嵌在文件头）。
+重建后先跑 `node --check js/vendor/three.min.js`，再按第十一节出一张 `capital` 确认没白屏。
+升级版本时先读官方 Migration Guide。r149→r187 实际踩到的迁移点有六类，改完都要重跑十机位：
+色彩管理（`legacyMode` → `enabled`）、输出/贴图色彩空间（`outputEncoding` / `Texture.encoding`
+→ `outputColorSpace` / `Texture.colorSpace`）、legacy 光照的 π 缩放、`scene.environment`
+强度语义、`Clock` → `Timer`，以及两项**不写在 Migration Guide 主表里但会毁掉回归**的变化：
+r158 的 `bumpScale` 语义与 `generateUUID()` 消耗的随机数数量。
+详见 `js/renderer.js` 顶部注释与 `CHANGELOG.md` 的「引擎升级 r187」条目。
+
 ## 三、目录与模块职责
 
 ```text
 index.html               页面骨架与脚本加载顺序
 css/style.css            唯一样式文件（CSS 变量 + 分区注释 + 媒体查询）
-js/vendor/three.min.js   Three.js r149 本地副本，不要改
+js/vendor/three.min.js   Three.js r187 本地 IIFE 副本，不要手改（重建见第二节）
 js/debug.js              错误浮层、URL 参数、?seed=1 固定随机数
 js/config.js             GG.CONFIG：颜色、光照、雾、标签阈值、机位表、屋顶参数
 js/i18n.js               中英界面文案、分类/字段翻译、localStorage 语言记忆
@@ -198,7 +223,22 @@ bakeDawnEnvs()
 - 水面、天空是自定义 ShaderMaterial，各自单独成模块（`js/water.js`、`js/sky.js`），只建一份。
 - 颜色、曝光、光照、雾、标签阈值、机位、屋顶参数都进 `GG.CONFIG`，不要在业务代码里散落常量。
 - 屋顶参数是长期调出来的：`GG.CONFIG.roof` 当前为 `curv: 1.55`、`liftRatio: 0.042`、`hipTopFactor: 0.76`。改任何一项都必须附前后截图。
-- Three.js r149 与 r150+ 有 API 差异；`renderer.js` 已显式设置 `ColorManagement.legacyMode = false`，不要删。
+- 当前是 **Three.js r187**。以下兼容代码都是为了「引擎换新、画面不变」，删之前先看
+  `CHANGELOG.md` 的「引擎升级 r187」条目，并准备重拍十机位基线：
+  - `renderer.js` 顶部：`ColorManagement.enabled = true`（取代 `legacyMode`）、
+    `outputColorSpace = SRGBColorSpace`（取代 `outputEncoding`）、`LIGHT_SCALE = Math.PI`
+    （r155 移除 legacy 光照，CONFIG 的亮度全按旧语义调过）、`restoreLegacyBumpScale()`
+    （r158 给 bump 导数加了 `normalize()`，把旧公式补回 `ShaderChunk`；关掉它屋面会多出成片竖条纹）。
+  - `textures.js` 的 `t.colorSpace = SRGBColorSpace`（取代 `t.encoding`）；漏改不报错，但整座宫城会发白发灰。
+  - `debug.js` 的 `LEGACY_RNG_LEAD = 128`：r187 的 `generateUUID()` 在进入 `GG.getTextures()`
+    前比 r149 少消耗 128 次 `Math.random`，不补回树位与散布会整体漂移。
+  - `water.js` 的 `rawColor()`：`water.js` 排在 `renderer.js` 之前，r149 那时颜色管理还没开，
+    自定义 shader 的 uniform 拿的是未转换的 sRGB 原值；r187 默认开启，直接写 `gl_FragColor`
+    的水面会被压暗。天空的 Color 创建在 `renderer.js` 之后，两版一致，不要一起改。
+- 环境贴图强度按材质逐项调过（金瓦 0.75 / 青铜 0.8 / 铺装 0.15 …）。r163 起 `scene.environment`
+  只读 `scene.environmentIntensity`，**忽略材质的 `envMapIntensity`**；因此 `normalizeEnvIntensity()`
+  会给每个 Standard 材质显式挂 `envMap`，`setSun()` 换昼夜档时必须同步这些 `envMap`。
+  删掉任一半，画面就会整体被环境光打亮发蓝（实测结构 RMSE 从 0.7% 涨到 3.4%）。
 
 ## 九、性能预算
 
@@ -273,8 +313,13 @@ open /tmp/diffmap
 - 默认十机位：`capital overview axis taihe close inner garden shenwu top corner`，自动带 `?seed=1&nofade=1`。
 - 重机位 `corner` 加 `still=1` 和 `#1500`：`tools/shot.sh out "corner:view=corner&still=1#1500"`。
 - 本机快速回归：`ANGLE=metal tools/shot.sh ...`。Metal 与 SwiftShader 基线不能跨后端逐像素比。
-- 当前基线只有 `tools/baseline/v0.9`、`v1.2`、`v2.1`；没有完整的 v2.2+ 基线。不要拿 v2.1 直接判 v2.3/天坛改动“通过”。
-- `diff.py` 不设自动阈值。纯重构应 ≤0.01% RMSE；预期内改动应表现为差异集中在固定区域。
+- **当前对照基准是 `tools/baseline/v3.0/`（十张，Metal + `seed=1` + `nofade=1` + `still=1` +
+  `time=noon` + `BUDGET=4000`）**。v2.4 / v2.6 – v3.0 也是 Metal 十张；`v0.9` / `v1.2` / `v2.1`
+  是 SwiftShader 历史基线，不要跨后端直接判“通过”。
+- r187 引擎升级后仍用 v3.0 作基准：`ANGLE=metal STILL=1 BUDGET=4000 NOSANDBOX=1 WATCHDOG=120
+  tools/shot.sh tools/after/r187-final`，再 `python3 tools/diff.py tools/baseline/v3.0 tools/after/r187-final`
+  → 最大结构 RMSE **1.117%**（阈值 2.0%），**通过**。兼容性补丁清单见第八节。
+- `diff.py` **默认有阈值**：降采样 1/8 的结构 RMSE > 2.0% 判失败并退出码 1（`--max-rmse` / `--scale` 可调），全分辨率数值仅作参考。纯重构应 ≤0.01%；预期内改动应表现为差异集中在固定区域，结论仍以差异图为准。
 
 ### 真机与控制台
 
@@ -326,21 +371,31 @@ http://localhost:8931/?nofade=1         # 隐藏加载层，截图专用
 - 单一数据源：机位进 `CONFIG.views`，配置进 `CONFIG`（漫游参数进 `CONFIG.fps`、标注分组进 `CONFIG.label.groups`），词条进 `info.js`，路线进 `tour.js`，清单进 `quests.js`，朝代差异进 `eras.js`，搜索命中进 `search.js`，材质进 `MAT`，贴图进 `getTextures()`，已阅进度只认 `ui.visited`。不要在第二个地方复制一份。
 - 新界面文案必须双语：静态节点写 `data-zh` / `data-en`（标题类再加 `data-title-zh` / `data-title-en`），JS 用 `GG.i18n.t(zh, en)`；新增控件补 `aria-label` / `aria-pressed`，并同步 `docs/accessibility.md`。
 - 不引入 UI 框架、CSS 预处理器、构建链或第二份 Three.js；优先用现有 `GG.geo` / `GG.build` / `MAT` / `InstancedMesh`。
+  「无构建链」指**运行时**：vendor 文件的离线重建（第二节）是唯一的例外，产物入库、使用者无需执行。
 - 改渲染相关代码，按 [docs/dev-tooling.md](docs/dev-tooling.md) 跑截图回归；改内容数据，跑 `search-check.js` 与 `stats.js`。
 
 ## 十三、待确认
 
 以下为仍未闭合的口径；已校准项见 README 与 docs/architecture.md。
 
-- **帧率**：`tools/baseline/fps-v2.6.json` 是当前基线（`capital` 49.7 / `overview` 41.2 fps，
-  1600×1000、res 1.0、`still=1`、headless ANGLE Metal、M4 / Chrome 156）。v2.4 旧基线保留对照。
-  60fps 只是交接口径，没有达到；**前台窗口复核（A5）仍未做**。
+- **帧率**：`tools/baseline/fps-v2.6.json` 仍是存档基线（`capital` 49.7 / `overview` 41.2 fps，
+  1600×1000、res 1.0、`still=1`、headless ANGLE Metal、M4 / Chrome 156），v2.4 旧基线保留对照。
+  引擎升级 r187 时做过 r149 / r187 同场次 A/B（42.4→44.1、35.7→36.7 fps），差在采样噪声内，
+  **不覆盖存档基线**，也不作为性能结论；60fps 只是交接口径，没有达到。
   不要拿 `tools/probe.sh fps` 的 fps 数字当基线（虚拟时钟），详见 `docs/dev-tooling.md` 第九节。
-- **2830 draw call / 2.97 M 三角形**：与当前实测（`capital` 1465 / 2.64 M，`overview` 2743 / 3.55 M）不符；来源机位待确认。
-- **截图基线**：`v0.9` / `v1.2` / `v2.1`（SwiftShader）与 **`v2.4` / `v2.6` 各十张**（Metal + `still=1`）并存；
-  `v2.2` 只有 1 张自查图、`v2.3` / `v2.5` 未归档。两套后端不能逐像素比。
-- **版本号**：已打的最新 tag 是 `v2.3`；工作区是 v2.6 内容（M7 玩法 + 实用优先 + 精美优先），
-  **tag 待打**。以 CHANGELOG 的 v2.4 / v2.5 / v2.6 三条为准，发版时一次打 `v2.6`。
+- **前台窗口帧率复核（A5）仍未做**：headless 数字不等于前台读数；可见窗口在本环境会被系统回收，
+  用 `WINDOWED=1 VIEWS=capital node tools/fps-bench.js` 单视图复核，见 ROADMAP A5。
+- **`2830 draw call / 2.97 M 三角形`**：早期记录，来源机位已无法确认。当前 r187 headless 实测
+  `capital` 1904 / 2.74 M、`overview` 3205 / 3.64 M（`renderer.info` 口径，比 r149 少约 6% 属统计口径差异）；
+  以 `node tools/stats.js` / `tools/probe.sh stats` 与 README 状态表为准。
+- **截图基线**：当前对照基准是 **`tools/baseline/v3.0/` 十张**（Metal + `seed=1` + `nofade=1` +
+  `still=1` + `time=noon` + `BUDGET=4000`）；v2.4 / v2.6 – v3.0 各十张同为 Metal 历史对照，
+  `v0.9` / `v1.2` / `v2.1` 是 SwiftShader 历史基线，`v2.2` 只有 1 张自查图、`v2.3` / `v2.5` 未归档。
+  两套后端不能逐像素比。r187 升级验收产物在 `tools/after/r187-final/`（十张，对 v3.0 最大结构 RMSE
+  1.117%，阈值 2.0%，通过），**不新建 r187 基线**、v3.0 继续有效。
+- **版本号**：已打的最新 tag 仍是 `v2.3`；工作区是 **v3.0 内容**，另叠加一次不占内容版本号的
+  Three.js r149 → r187 引擎升级（见 CHANGELOG 开头条目）。v2.4 – v3.0 七段的 **tag 待打**，
+  发版时一次打 `v3.0`。
 - **M7 人工动作**：5 分钟可用性测试（A1）与前台窗口帧率复核（A5）未做；A2 / A3 基线已补齐，见 ROADMAP 第二节。
   自动化部分（83 条纯函数 / 数据断言 + `v24` 27 项 + `v25` 27 项 + `deepLink` 5 项 + `pick` 101 条）已全绿。
 

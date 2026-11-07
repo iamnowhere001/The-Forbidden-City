@@ -11,7 +11,7 @@
   let stage, orbit, views, labels, picker, ui, tour, quests, eras, fps, lod;
   let registry = [];
   let selected = null;
-  let clock;
+  let timer;
   let labelFrame = 0;
   let toastTimer = null;
   let dayPlay = false;                 // 昼夜流转开关
@@ -533,7 +533,11 @@
     syncLabelGroupBtn();
     syncCanvasAltLabel();
 
-    clock = new THREE.Clock();
+    /* Clock 自 r183 起标记弃用，替代品是 Timer。Timer 必须每帧 update()
+       才推进内部计时，connect(document) 顺带用 Page Visibility API 把
+       切后台再回来那一跳吃掉，省掉一次 0.05 s 的截断。 */
+    timer = new THREE.Timer();
+    timer.connect(document);
     bindEvents(canvas);
     initStats();
     readQuery();
@@ -852,7 +856,7 @@
      ============================================================ */
   function animate() {
     requestAnimationFrame(animate);
-    const dt = Math.min(clock.getDelta(), 0.05);
+    const dt = Math.min(timer.update().getDelta(), 0.05);
 
     if (!STILL) {
       if (fps.active) {

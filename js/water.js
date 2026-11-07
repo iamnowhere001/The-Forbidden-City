@@ -159,21 +159,35 @@
       gl_FragColor = vec4(c, a);
     }`;
 
+  /* 自定义 ShaderMaterial 的颜色 uniform 要按「原值」送进 shader。
+     index.html 里 water.js 排在 renderer.js 之前：r149 的
+     ColorManagement.legacyMode 默认为 true，这里的 new THREE.Color(hex)
+     拿到的是未经转换的 sRGB 数值，直到 renderer.js 才把 legacyMode 关掉；
+     r187 默认 enabled = true，这些 uniform 一创建就被线性化。
+     水面 shader 直接写 gl_FragColor，没有 colorspace_fragment 那一步，
+     于是深水色被压暗（护城河整体比 v3.0 基线暗约 10/255，top 机位
+     结构 RMSE 2.37%）。显式按 srgb-linear 解释 hex = 不做转换，
+     把 r149 的数值原样保留。renderer.js 之后创建的 Color（含天空）
+     两版都是线性值，不受影响，不要顺手改它们。 */
+  function rawColor(hex) {
+    return new THREE.Color().setHex(hex, THREE.LinearSRGBColorSpace);
+  }
+
   const UNIFORMS = {
     uTime: { value: 0 },
     uSunDir: { value: new THREE.Vector3(0.3, 0.9, 0.4) },
-    uSunColor: { value: new THREE.Color(0xfff4de) },
-    uSkyTop: { value: new THREE.Color(0x6fa8d8) },
-    uSkyBottom: { value: new THREE.Color(0xc3cdd8) },
-    uDeepColor: { value: new THREE.Color(0x152a2b) },
-    uFogColor: { value: new THREE.Color(0xc3cdd8) },
+    uSunColor: { value: rawColor(0xfff4de) },
+    uSkyTop: { value: rawColor(0x6fa8d8) },
+    uSkyBottom: { value: rawColor(0xc3cdd8) },
+    uDeepColor: { value: rawColor(0x152a2b) },
+    uFogColor: { value: rawColor(0xc3cdd8) },
     uFogDensity: { value: 0.00026 },
     uRain: { value: 0 },
     uNight: { value: 0 }
   };
 
   const SHORE_UNIFORMS = {
-    uShoreColor: { value: new THREE.Color(0x5d7f6d) },
+    uShoreColor: { value: rawColor(0x5d7f6d) },
     uNight: { value: 0 }
   };
 
