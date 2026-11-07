@@ -571,27 +571,55 @@
   /* ============================================================
      台基 / 须弥座
      ============================================================ */
-  function terraceGeometry(w, d, h, tiers, waist) {
+  /* 工字形台基的平面轮廓
+     返回逆时针闭合折线（局部坐标，+z 为南），供栏杆与螭首共用。
+     inset = 束腰两侧各收进多少，z0…z1 = 收进的那一段。
+     真实三台就是工字形：太和殿、保和殿两段宽出，中和殿一段收进。 */
+  function terracePath(hw, hd, inset, z0, z1) {
+    return [
+      [-hw, hd], [hw, hd],
+      [hw, z1], [hw - inset, z1],
+      [hw - inset, z0], [hw, z0],
+      [hw, -hd], [-hw, -hd],
+      [-hw, z0], [-hw + inset, z0],
+      [-hw + inset, z1], [-hw, z1]
+    ];
+  }
+
+  function terraceGeometry(w, d, h, tiers, waist, opts) {
     const parts = [];
     tiers = tiers || 1;
     let cw = w, cd = d, y = 0;
     const th = h / tiers;
+    const cut = opts && opts.waistCut;
     for (let i = 0; i < tiers; i++) {
-      if (waist) {
-        /* 须弥座：下枋、束腰、上枋三段。三台这种大体量台基如果只做成
-           一块斜收的方盒，近看只有几条白线；束腰退进去 0.55 m 之后，
-           阳光才能在台基上压出一道真正的水平阴影。 */
-        const bh = th * 0.22, wh = th * 0.52, uh = th * 0.26;
-        parts.push(box(cw + 0.4, bh, cd + 0.4, { y: y + bh / 2 }));
-        parts.push(box(cw - 0.55, wh, cd - 0.55, { y: y + bh + wh / 2 }));
-        parts.push(box(cw + 0.35, uh, cd + 0.35, { y: y + bh + wh + uh / 2 }));
-        parts.push(box(cw + 0.55, th * 0.045, cd + 0.55, { y: y + bh }));
-        parts.push(box(cw + 0.55, th * 0.045, cd + 0.55, { y: y + bh + wh }));
-      } else {
-        parts.push(box(cw, th, cd, { y: y + th / 2 }));
-        // 上下枭混线脚
-        parts.push(box(cw + 0.35, th * 0.16, cd + 0.35, { y: y + th * 0.08 }));
-        parts.push(box(cw + 0.35, th * 0.16, cd + 0.35, { y: y + th * 0.92 }));
+      /* 有 waistCut 时把一层台基拆成"南段 / 束腰段 / 北段"三块，
+         每块各自做须弥座；三段在交界面上背靠背，看不出接缝。
+         收进量按本层宽度等比缩放，上层台基收分后束腰也跟着收。 */
+      const segs = cut ? [
+        { w: cw, z0: -cd / 2, z1: cut.z0 * (cd / d) },
+        { w: cw - 2 * cut.inset * (cw / w), z0: cut.z0 * (cd / d), z1: cut.z1 * (cd / d) },
+        { w: cw, z0: cut.z1 * (cd / d), z1: cd / 2 }
+      ] : [{ w: cw, z0: -cd / 2, z1: cd / 2 }];
+      for (const s of segs) {
+        const sw = s.w, sd = s.z1 - s.z0 + (cut ? 0.12 : 0);
+        const cz = (s.z0 + s.z1) / 2;
+        if (waist) {
+          /* 须弥座：下枋、束腰、上枋三段。三台这种大体量台基如果只做成
+             一块斜收的方盒，近看只有几条白线；束腰退进去 0.55 m 之后，
+             阳光才能在台基上压出一道真正的水平阴影。 */
+          const bh = th * 0.22, wh = th * 0.52, uh = th * 0.26;
+          parts.push(box(sw + 0.4, bh, sd + 0.4, { y: y + bh / 2, z: cz }));
+          parts.push(box(sw - 0.55, wh, sd - 0.55, { y: y + bh + wh / 2, z: cz }));
+          parts.push(box(sw + 0.35, uh, sd + 0.35, { y: y + bh + wh + uh / 2, z: cz }));
+          parts.push(box(sw + 0.55, th * 0.045, sd + 0.55, { y: y + bh, z: cz }));
+          parts.push(box(sw + 0.55, th * 0.045, sd + 0.55, { y: y + bh + wh, z: cz }));
+        } else {
+          parts.push(box(sw, th, sd, { y: y + th / 2, z: cz }));
+          // 上下枭混线脚
+          parts.push(box(sw + 0.35, th * 0.16, sd + 0.35, { y: y + th * 0.08, z: cz }));
+          parts.push(box(sw + 0.35, th * 0.16, sd + 0.35, { y: y + th * 0.92, z: cz }));
+        }
       }
       y += th;
       cw -= i === tiers - 1 ? 0 : Math.min(2.6, w * 0.045);
@@ -602,8 +630,11 @@
 
   /* 望柱 + 栏板
      gaps: { s: 南面缺口中宽, n: 北面缺口中宽 }，给三台大台阶让出上口。
-     旧版一整条栏板横跨台阶，人还没上台阶就先被一道栏杆挡住。 */
-  function railingGeometry(w, d, h, weight, gaps) {
+     旧版一整条栏板横跨台阶，人还没上台阶就先被一道栏杆挡住。
+     poly: { runs: [[[x,z],…], …], posts: [[x,z], …] }
+     给了 poly 就按折线铺，不再走矩形那一套 —— 工字形台基的栏板
+     必须跟着轮廓拐进拐出，矩形栏板会在束腰处悬空。 */
+  function railingGeometry(w, d, h, weight, gaps, poly) {
     const parts = [];
     const step = 2.6;
     const postW = 0.32 * (weight || 1);
@@ -639,6 +670,16 @@
         parts.push(box(seg, postH * 0.54, postW * 0.62, { x, y: postH * 0.47, z, ry: -ang }));
         parts.push(box(seg, postH * 0.1, postW * 0.9, { x, y: postH * 0.88, z, ry: -ang }));
       }
+    }
+
+    if (poly) {
+      for (const r of poly.runs) {
+        for (let i = 0; i < r.length - 1; i++) {
+          run(r[i][0], r[i][1], r[i + 1][0], r[i + 1][1]);
+        }
+      }
+      for (const p of (poly.posts || [])) post(p[0], p[1], true);
+      return merge(parts);
     }
 
     const hw = w / 2, hd = d / 2;
@@ -904,7 +945,7 @@
 
   GG.geo = {
     merge, xform, box, fitUV, uvScale, roofGeometry, gableGeometry, ridgeGeometry,
-    terraceGeometry, railingGeometry, stairsGeometry, columnRing, columnBases, dougongRing,
+    terraceGeometry, terracePath, railingGeometry, stairsGeometry, columnRing, columnBases, dougongRing,
     dougongRingDetailed, eaveEdgeGeometry,
     mergeGroup, optimizeStatics, mergeWorldStatics, lerp
   };

@@ -1009,47 +1009,101 @@
     /* 宫城城门是红城台，京师城门是灰砖城台：由调用方指定 */
     const baseMat = cfg.baseMat || M.wall;
 
+    /* 汉白玉须弥座：天安门的城台不是直接落地，底下有一层 1.59 m 的
+       须弥座（实测数据）。可选项，不给就还是旧行为。 */
+    const plinthH = cfg.plinthH || 0;
+    if (plinthH > 0) {
+      const p = G.terraceGeometry(baseW + 1.6, baseD + 1.6, plinthH, 1, true);
+      const pm = new THREE.Mesh(p.geo, M.marble);
+      pm.castShadow = true;
+      pm.receiveShadow = true;
+      group.add(pm);
+    }
+
     // 城台
     const baseGeo = G.fitUV(new THREE.BoxGeometry(baseW, baseH, baseD), 0.2, baseH);
     const base = new THREE.Mesh(baseGeo, baseMat);
-    base.position.y = baseH / 2;
+    base.position.y = plinthH + baseH / 2;
     base.castShadow = true;
     base.receiveShadow = true;
     group.add(base);
 
     // 城台压顶
     const cap = new THREE.Mesh(new THREE.BoxGeometry(baseW + 1.2, 0.9, baseD + 1.2), M.stone);
-    cap.position.y = baseH + 0.4;
+    cap.position.y = plinthH + baseH + 0.4;
     cap.castShadow = true;
     group.add(cap);
 
-    // 女墙
-    const para = new THREE.Mesh(G.fitUV(new THREE.BoxGeometry(baseW, 1.5, baseD), 0.3, 1.5), baseMat);
-    para.position.y = baseH + 1.5;
-    group.add(para);
-    const paraTop = new THREE.Mesh(new THREE.BoxGeometry(baseW + 0.6, 0.45, baseD + 0.6), M.ridge);
-    paraTop.position.y = baseH + 2.2;
-    group.add(paraTop);
+    /* 女墙：围着城台顶做一圈，不能是一块实心板。
+       旧版是一整块 baseW × baseD 的红盒子，结果城台顶上多出一条
+       通红的厚板，把城楼"抬"在一个墩子上，五凤楼、端门、神武门
+       全都带着这个毛病。 */
+    {
+      const t = 1.1, ph = 1.5, py = plinthH + baseH + 0.85;
+      const ring = [
+        { w: baseW, d: t, x: 0, z: (baseD - t) / 2 },
+        { w: baseW, d: t, x: 0, z: -(baseD - t) / 2 },
+        { w: t, d: baseD - t * 2, x: (baseW - t) / 2, z: 0 },
+        { w: t, d: baseD - t * 2, x: -(baseW - t) / 2, z: 0 }
+      ];
+      // 分块建，UV 按各自尺寸算完再合并
+      const parts = [];
+      for (const r of ring) {
+        parts.push(G.xform(G.fitUV(new THREE.BoxGeometry(r.w, ph, r.d), 0.3, ph), {
+          x: r.x, y: py, z: r.z
+        }));
+      }
+      const pm2 = new THREE.Mesh(G.merge(parts), baseMat);
+      pm2.castShadow = true;
+      pm2.receiveShadow = true;
+      group.add(pm2);
+      const caps = [];
+      for (const r of ring) {
+        caps.push(G.xform(new THREE.BoxGeometry(r.w + 0.5, 0.45, r.d + 0.5), {
+          x: r.x, y: py + ph / 2 + 0.2, z: r.z
+        }));
+      }
+      group.add(new THREE.Mesh(G.merge(caps), M.ridge));
+    }
 
-    // 门洞（南面三个）
-    const nDoor = cfg.doors || 3;
+    /* 门洞。cfg.doorSpec 给的是实测尺寸（天安门中门 8.82 × 5.25），
+       不给就按城台宽度推一个旧口径。 */
+    const doorSpec = cfg.doorSpec;
+    const nDoor = doorSpec ? doorSpec.length : (cfg.doors || 3);
     for (let i = 0; i < nDoor; i++) {
-      const dw = i === Math.floor(nDoor / 2) ? baseW * 0.13 : baseW * 0.1;
-      const dh = baseH * 0.62;
-      const x = (i - (nDoor - 1) / 2) * baseW * 0.22;
+      const spec = doorSpec ? doorSpec[i] : null;
+      const dw = spec ? spec.w : (i === Math.floor(nDoor / 2) ? baseW * 0.13 : baseW * 0.1);
+      const dh = spec ? spec.h : baseH * 0.62;
+      const x = spec ? spec.x : (i - (nDoor - 1) / 2) * baseW * 0.22;
       const door = new THREE.Mesh(
         new THREE.PlaneGeometry(dw, dh),
         new THREE.MeshStandardMaterial({ color: 0x1a0f0a, roughness: 1 })
       );
-      door.position.set(x, dh / 2, baseD / 2 + 0.06);
+      door.position.set(x, plinthH + dh / 2, baseD / 2 + 0.06);
       group.add(door);
       // 门洞券脸
       const arch = new THREE.Mesh(
         new THREE.RingGeometry(dw * 0.5, dw * 0.62, 12, 1, 0, Math.PI),
         M.stone
       );
-      arch.position.set(x, dh, baseD / 2 + 0.08);
+      arch.position.set(x, plinthH + dh, baseD / 2 + 0.08);
       group.add(arch);
+    }
+
+    /* 马道：城台东西两侧的登城梯道，俗称百级。
+       天安门城台"长 120 米"是把两侧马道算进去的 —— 城台本体约 72 m，
+       加两侧各 24 m 才是 120 m。没有马道的城台从侧面看就是一口箱子。 */
+    if (cfg.ramps) {
+      const rw = cfg.ramps.w || 9;
+      const rl = cfg.ramps.len || baseD;
+      for (const sx of [-1, 1]) {
+        const st = G.stairsGeometry(rw, baseH + plinthH, 34, rl, 's');
+        const sm = new THREE.Mesh(st, cfg.rampMat || M.brick);
+        sm.position.set(sx * (baseW / 2 + rw / 2 + 0.2), 0, -baseD / 2);
+        sm.castShadow = true;
+        sm.receiveShadow = true;
+        group.add(sm);
+      }
     }
 
     // 主楼
@@ -1069,7 +1123,7 @@
       plaque: cfg.plaque,
       dimWin: cfg.dimWin
     });
-    hall.position.y = baseH + 2.2;
+    hall.position.y = plinthH + baseH + 2.2;
     group.add(hall);
 
     // 两侧阙亭
@@ -1084,12 +1138,12 @@
           eave: 1.8,
           info: null
         });
-        wing.position.set(sx * (baseW * 0.36), baseH + 2.2, 0);
+        wing.position.set(sx * (baseW * 0.36), plinthH + baseH + 2.2, 0);
         group.add(wing);
       }
     }
 
-    const totalH = baseH + 2.2 + mainH + roofH * 1.5;
+    const totalH = plinthH + baseH + 2.2 + mainH + roofH * 1.5;
     group.userData.info = cfg.info || {};
     group.userData.isBuilding = true;
     group.userData.labelY = totalH + 3.5;
@@ -1167,6 +1221,10 @@
     const group = new THREE.Group();
     const L = cfg.length, D = cfg.depth || 8, H = cfg.h || 4.6;
     const seg = Math.max(2, Math.round(L / 12));
+    /* B32：bays = 实际间数。传了就按「间」立檐柱、加间枋，
+       柱距 = L / bays，近看能数出间数；不传的调用点保持旧柱距，
+       免得所有连房的截图基线一起变。千步廊 110 间 / 34 间用的是这一路。 */
+    const nBay = cfg.bays || seg * 2;
 
     // 台基
     const t = G.terraceGeometry(L + 2, D + 2, cfg.tierH || 0.8, 1);
@@ -1181,13 +1239,30 @@
     wm.receiveShadow = true;
     group.add(wm);
 
-    // 前檐柱
+    // 前檐柱：按间数立，柱距 = L / nBay
     const cols = [];
-    for (let i = 0; i <= seg * 2; i++) {
-      const x = -L / 2 + (L * i) / (seg * 2);
+    for (let i = 0; i <= nBay; i++) {
+      const x = -L / 2 + (L * i) / nBay;
       cols.push(G.xform(new THREE.CylinderGeometry(0.34, 0.38, H, 8), { x, y: bot + H / 2, z: D / 2 - 0.6 }));
     }
     addMesh(group, G.merge(cols), M.column, true, true);
+
+    /* 分间构件：每间一道竖框 + 下槛，檐下一道通长额枋。
+       缺了这三样，一整条菱花格心贴图会把 110 间糊成一条带子（B32）。 */
+    if (cfg.bays) {
+      const frames = [];
+      const pitch = L / nBay;
+      frames.push(G.box(L + 0.4, 0.26, 0.34, { y: bot + H * 0.87, z: D / 2 - 0.82 }));
+      for (let i = 0; i <= nBay; i++) {
+        const x = -L / 2 + pitch * i;
+        frames.push(G.box(0.2, H * 0.82, 0.22, { x, y: bot + H * 0.41, z: D / 2 - 0.92 }));
+      }
+      for (let i = 0; i < nBay; i++) {
+        const x = -L / 2 + pitch * (i + 0.5);
+        frames.push(G.box(pitch - 0.3, H * 0.22, 0.2, { x, y: bot + H * 0.11, z: D / 2 - 0.92 }));
+      }
+      addMesh(group, G.merge(frames), M.column, true, true);
+    }
 
     // 门窗条带
     const latMat = cfg.noGlow ? M.latticeOff : (cfg.dimWin ? M.latticeDim : M.lattice);

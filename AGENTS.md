@@ -2,7 +2,7 @@
 
 > 面向接手本项目的 AI 编码代理。先读 [README.md](./README.md)、[docs/architecture.md](docs/architecture.md)、[docs/dev-tooling.md](docs/dev-tooling.md)。
 > 本文件只写“是什么、改哪里、怎么验、哪里会炸”。事实以当前工作区为准；所有计数先跑脚本，不要手抄旧文档。
-> 已打的最新 tag 是 `v2.3`；工作区已叠到 v2.5（v2.4 的 M7 三块玩法 + 五轮场景内容收口，v2.5 的实用优先五项），两段 CHANGELOG 都已完成代码与回归，**tag 待打**。
+> 已打的最新 tag 是 `v2.3`；工作区已叠到 v3.0（v2.4 – v3.0 七段内容与回归都已完成），**tag 待打**，一次发版。
 
 ## 一、项目是什么
 
@@ -14,7 +14,7 @@
 | 打开 `index.html` 即运行 | 需要 `npm install` / 构建链的项目 |
 | 原生 JS + 本地 Three.js r149 | TypeScript、ES Module、打包器 |
 
-当前内容量（`node tools/stats.js`，2026-11-07）：98 条词条，97 条挂载到场景实体（`御花园` 为区域词条），81 块匾额（69 显式 + 六宫 12 自动），5 条导览线 / 59 站、6 组清单 / 59 项，引导覆盖 97 / 98，14230 行 JS。已打的最新 tag 是 `v2.3`；工作区为 v2.7 内容（M7 玩法 + 实用优先 + 精美优先 + 南半部补厚度），见 [CHANGELOG.md](./CHANGELOG.md)。
+当前内容量（`node tools/stats.js`，2026-11-07）：98 条词条，97 条挂载到场景实体（`御花园` 为区域词条），85 块匾额（73 显式 + 六宫 12 自动），5 条导览线 / 59 站、6 组清单 / 59 项，引导覆盖 97 / 98，15111 行 JS。已打的最新 tag 是 `v2.3`；工作区为 v3.0 内容（M7 玩法 + 实用优先 + 精美优先 + 南半部补厚度 + 形制收口 + 天安门一带 + 南轴收口），见 [CHANGELOG.md](./CHANGELOG.md)。
 
 ## 二、运行与版本
 
@@ -96,7 +96,7 @@ body:  three.min.js → sky → water → weather → orbit → renderer
 })();
 ```
 
-外部调试入口：`GG.CONFIG`（漫游参数在 `CONFIG.fps`、标注分组在 `CONFIG.label.groups`、LOD 在 `CONFIG.lod`）、`GG.build.MAT`、`GG.getTextures()`、`GG.geo`、`GG.water`、`GG.city`、`GG.tiantan`、`GG.REGISTRY`、`GG.QUESTS`、`GG.ERAS`、`GG.Quests`、`GG.Eras`、`GG.FPS`、`GG.search`、`GG.a11y`；`app.js` 在布局完成后挂 `window.__dbg`（`stage` / `orbit` / `registry` / `picker` / `labels` / `views` / `ui` / `quests` / `eras` / `fps` / `lod` / `viewLink` / `setLabelGroup` / `updateSceneAlt` / `GG` / `THREE`）。`window.__mark` / `window.__cap` 只在 `?seed=1` 下存在，用于定位随机数消耗。
+外部调试入口：`GG.CONFIG`（漫游参数在 `CONFIG.fps`、标注分组在 `CONFIG.label.groups`、LOD 在 `CONFIG.lod`）、`GG.build.MAT`、`GG.getTextures()`、`GG.geo`、`GG.water`、`GG.city`、`GG.tiantan`、`GG.REGISTRY`、`GG.QUESTS`、`GG.ERAS`、`GG.Quests`、`GG.Eras`、`GG.FPS`、`GG.search`、`GG.a11y`、`GG.getPlaque()` / `GG.getStele()`（后者给下马碑刻字）；`app.js` 在布局完成后挂 `window.__dbg`（`stage` / `orbit` / `registry` / `picker` / `labels` / `views` / `ui` / `quests` / `eras` / `fps` / `lod` / `viewLink` / `setLabelGroup` / `updateSceneAlt` / `GG` / `THREE`）。`window.__mark` / `window.__cap` 只在 `?seed=1` 下存在，用于定位随机数消耗。
 
 ## 五、坐标与内容约定
 
@@ -105,11 +105,15 @@ body:  three.min.js → sky → water → weather → orbit → renderer
 3. **不要注册没有名字的亭、廊、值房**：会变成“点得到、打开是空卡”的幽灵条目，也会拖慢射线检测。
 4. **拾取取最外层**：`Picker.pickAt` 从命中点向上爬到最外层 `isBuilding` 祖先。城门楼的正楼自己带 `isBuilding`，不能在第一个命中祖先停下。
 5. **机位只有一份**：`GG.CONFIG.views`。按钮、键盘、`?view=` 全部从它推导，不要在 `app.js` 或 `index.html` 另写一套。
-6. **形制分档**：和玺彩画 `MAT.caihuaHexi` 与 `cfg.hexi`；旋子 `MAT.caihua`。三段墙是三套参数，别混：院墙 `createWall({ crenel: false })`（两坡墙帽）；宫城城墙 `createWall({ rampart: true, t: 8, h: 9.9 })`（外侧堞墙带品字垛口 + 内侧宇墙 + 顶面海墁，墙厚 8 m）；内城 / 外城防御墙 `createWall({ crenel: true })`（通长压顶 + 垛口）。v2.6 及以前把宫城城墙做成 `doubleCap` 的薄红墙、并声称「紫禁城城墙没有垛口」，是错的——故宫博物院《紫禁城的城垣》明载外墙堞墙通高 1.34 m、厚 0.37 m，内侧另有女儿墙。
-7. **屋顶只支持四种**：`hip` / `xieshan` / `gable` / `pyramid`。角楼的十字歇山是两个 `roofGeometry` 正交拼合，不是 `style`；盝顶未实现，词条里不要写。
-8. **日照时间轴**：`t = 0 / 1` 深夜，`0.25` 日出，`0.5` 正午，`0.75` 日落。这是 v2.2 之后的语义，旧基线不可直接比。**别和朝代对比混淆**：`?era=ming|qing` 只切说明文字，不改几何、不动日照。
-9. **玩法边界**：完成条件是「看到即完成」，判定统一复用 `ui.hasVisited()`，不另存进度、不引入积分 / 排行 / 连续打卡。清单第三组是「五处点景」——日晷、嘉量、铜鼎没有词条，硬做会出现点开是空卡的幽灵条目。
-10. **两套相机互斥**：`FPS.enter()` 置 `orbit.enabled=false` 并取消镜头飞行，主循环只让 `fps.update(dt)` 写相机；`FPS.exit()` 从当前相机反算 `orbit.target / theta / phi / radius`。`Orbit` 的 `move` / `wheel` / `down` 都检查 `enabled`，加新输入路径时别漏。
+6. **平面几何三个坑**：① 护城河 `Shape` 绕 X 轴转 −90°，形状 y = 世界 −z，南北不对称时符号写反会把南河翻到北边；② 三台走 `terraceGeometry(..., { waistCut })` 后，栏杆与螭首必须用 `GG.geo.terracePath()` 的折线，矩形那套会让束腰处的望柱悬空；③ 用 `GG.geo.box(w,h,d,{z,y,rx})` 拼多个同类构件时 **忘写 x 会把它们全叠在中轴上** —— 七座金水桥第一版就是这么错成一座的，症状是"只有中间那座桥有桥面"。
+7. **城门工厂的四个可选参数**（`createGateTower`）：`plinthH` 汉白玉须弥座高、`doorSpec[{x,w,h}]` 实测门洞、`ramps{w,len}` 两侧马道、`rampMat` 马道材质。天安门用全套，端门、长安左右门按等级递减。`doors: n` 是旧口径（按城台宽度推），有 `doorSpec` 时以它为准。城台顶的女墙是**一圈环形**，不是一块实心板。
+8. **形制分档**：和玺彩画 `MAT.caihuaHexi` 与 `cfg.hexi`；旋子 `MAT.caihua`。三段墙是三套参数，别混：院墙 `createWall({ crenel: false })`（两坡墙帽）；宫城城墙 `createWall({ rampart: true, t: 8, h: 9.9 })`（外侧堞墙带品字垛口 + 内侧宇墙 + 顶面海墁，墙厚 8 m）；内城 / 外城防御墙 `createWall({ crenel: true })`（通长压顶 + 垛口）。v2.6 及以前把宫城城墙做成 `doubleCap` 的薄红墙、并声称「紫禁城城墙没有垛口」，是错的——故宫博物院《紫禁城的城垣》明载外墙堞墙通高 1.34 m、厚 0.37 m，内侧另有女儿墙。
+9. **屋顶只支持四种**：`hip` / `xieshan` / `gable` / `pyramid`。角楼的十字歇山是两个 `roofGeometry` 正交拼合，不是 `style`；盝顶未实现，词条里不要写。
+10. **日照时间轴**：`t = 0 / 1` 深夜，`0.25` 日出，`0.5` 正午，`0.75` 日落。这是 v2.2 之后的语义，旧基线不可直接比。**别和朝代对比混淆**：`?era=ming|qing` 只切说明文字，不改几何、不动日照。
+11. **玩法边界**：完成条件是「看到即完成」，判定统一复用 `ui.hasVisited()`，不另存进度、不引入积分 / 排行 / 连续打卡。清单第三组是「五处点景」——日晷、嘉量、铜鼎没有词条，硬做会出现点开是空卡的幽灵条目。
+12. **两套相机互斥**：`FPS.enter()` 置 `orbit.enabled=false` 并取消镜头飞行，主循环只让 `fps.update(dt)` 写相机；`FPS.exit()` 从当前相机反算 `orbit.target / theta / phi / radius`。`Orbit` 的 `move` / `wheel` / `down` 都检查 `enabled`，加新输入路径时别漏。
+13. **布局阶段的随机数流不能改**：`textures.js` 的 `plaqueCanvas()` 里那段 1400 次 `Math.random` 噪点循环是懒生成、在布置建筑时才跑，删掉或改次数都会让 `?seed=1` 之后的树位、散布整体漂移。新增按需生成的贴图（如 `GG.getStele()`）必须**零 `Math.random`**，用确定性纹路；`city.js` / `tiantan.js` 本来就不碰 `Math.random`，胡同用独立 LCG，改 `blocked()` 只会重排那一带院落，不影响宫城散布。
+14. **南轴（v3.0）**：外金水河 `x=±260`（全长 520 m）、穿过 `x=±196` 皇城折返墙的三孔水关（`z 862…882`）；千步廊 `createCorridor({ bays })` 每侧 110 + 34 间、柱距 3.76 m，不传 `bays` 的连房保持旧柱距；长安左右门与 T 字广场外墙用 **皇城规格**（h 7.5 / t 3.2）而非院墙。改这几个数要同步 `city.js` 的 `blocked()` 与 `docs/architecture.md` 的南轴表。
 
 ## 六、新增建筑构件的挂载位置
 

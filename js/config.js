@@ -190,7 +190,7 @@
       ],
       /* 出生点按当前 orbit.target 的 XZ 就近选，撞上建筑就顺延下一个 */
       spawns: [
-        { p: [0, 0, 430], yaw: 0 },
+        { p: [0, 0, 400], yaw: 0 },
         { p: [0, 0, 250], yaw: 0 },
         { p: [0, 0, -160], yaw: Math.PI },
         { p: [-42, 0, -330], yaw: 0 },
@@ -208,7 +208,7 @@
     views: [
       { id: 'capital', label: '京师', labelEn: 'Capital', name: '京师', key: '0', p: [3600, 1500, 5200], t: [0, 0, 400] },
       { id: 'overview', label: '全景', labelEn: 'Overview', name: '全景', key: '1', p: [0, 1300, 2600], t: [0, 0, 200] },
-      { id: 'axis', label: '中轴', labelEn: 'Axis', name: '中轴', key: '2', p: [0, 88, 596], t: [0, 44, 120] },
+      { id: 'axis', label: '中轴', labelEn: 'Axis', name: '中轴', key: '2', p: [0, 88, 648], t: [0, 44, 120] },
       { id: 'taihe', label: '广场', labelEn: 'Square', name: '太和殿广场', key: '3', p: [0, 78, 452], t: [0, 18, 150] },
       { id: 'close', label: '太和殿', labelEn: 'Hall', name: '太和殿', key: '4', p: [0, 48, 254], t: [0, 30, 148] },
       { id: 'detail', label: '细部', labelEn: 'Detail', name: '细部', p: [26, 26, 214], t: [0, 22, 152], hidden: true },

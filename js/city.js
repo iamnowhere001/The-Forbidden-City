@@ -661,9 +661,17 @@
     function blocked(x, z) {
       /* 宫城 + 护城河 */
       if (Math.abs(x) < 470 && Math.abs(z) < 590) return true;
-      /* 午门—端门—天安门—大清门之间的中轴院落两侧留空：
-         这一段是朝房、太庙街门、千步廊的地盘，不能长四合院 */
-      if (Math.abs(x) < 150 && z > 540 && z < 900) return true;
+      /* 午门—端门—天安门—外金水河—千步廊—大清门，整条南轴都留空：
+         这一段是朝房、太庙街门、T 字广场的地盘，不能长四合院。
+         上界从 900 推到 1400：v2.9 把大清门移到 1372，千步廊拉到 410 m，
+         只留到 900 会让胡同长进千步廊里。 */
+      if (Math.abs(x) < 200 && z > 540 && z < 1400) return true;
+      /* B31：外金水河延到 ±260 之后，太庙 / 社稷坛门外的河带与公生桥
+         落在 x 200…285、z 856…900。这里原来只留到 |x|<200，
+         不改会让四合院贴着河岸长出来，河像被房子切断。 */
+      if (Math.abs(x) < 285 && z > 856 && z < 900) return true;
+      /* 大清门前的棋盘街（石栏围合的方场）也要留空：四合院不能长到门脸上 */
+      if (Math.abs(x) < 120 && z >= 1400 && z < 1690) return true;
       /* 景山与寿皇殿 */
       if (Math.hypot(x, z + 880) < 235) return true;
       if (Math.abs(x) < 80 && z < -1000 && z > -1160) return true;
@@ -673,16 +681,16 @@
       /* 坛庙：天坛外坛 1703 × 1657，先农坛 700 见方 */
       if (x > 1470 && x < 3230 && z > 2270 && z < 3990) return true;
       if (Math.abs(x + 2350) < 350 && Math.abs(z - 3300) < 350) return true;
-      if (Math.abs(x - 295) < 105 && Math.abs(z - 720) < 85) return true;
-      if (Math.abs(x + 295) < 105 && Math.abs(z - 720) < 85) return true;
+      if (Math.abs(x - 300) < 110 && Math.abs(z - 762) < 110) return true;
+      if (Math.abs(x + 300) < 110 && Math.abs(z - 762) < 110) return true;
       /* 正阳门瓮城 */
       if (Math.abs(x) < 90 && Math.abs(z - 1700) < 130) return true;
       /* 城墙内侧留出马道 */
       if (Math.abs(x) > 3230 && z < 1600) return true;
       if (Math.abs(x) > 3820) return true;
       /* 主街：前门大街、长安街、崇文门—宣武门大街 */
-      if (Math.abs(x) < 30 && z > 860) return true;
-      if (Math.abs(z - 880) < 34) return true;
+      if (Math.abs(x) < 30 && z > 1390) return true;
+      if (Math.abs(z - 908) < 30) return true;
       if (Math.abs(Math.abs(x) - 1150) < 22) return true;
       return false;
     }
@@ -935,18 +943,20 @@
       streetMat.polygonOffset = true;
       streetMat.polygonOffsetFactor = -2;
       streetMat.polygonOffsetUnits = -4;
+      /* 前门大街从大清门以南起 —— 大街不能横穿千步廊与大清门 */
       const avenue = new THREE.Mesh(
-        GG.geo.uvScale(new THREE.PlaneGeometry(46, 3580), 5, 360), streetMat
+        GG.geo.uvScale(new THREE.PlaneGeometry(30, 3020), 4, 300), streetMat
       );
       avenue.rotation.x = -Math.PI / 2;
-      avenue.position.set(0, 0.08, 2620);
+      avenue.position.set(0, 0.08, 2900);
       avenue.receiveShadow = true;
       scene.add(avenue);
+      /* 长安街压在 T 字横杠上：外金水河 872 在其北，千步廊 946 在其南 */
       const changan = new THREE.Mesh(
-        GG.geo.uvScale(new THREE.PlaneGeometry(6800, 52), 680, 6), streetMat
+        GG.geo.uvScale(new THREE.PlaneGeometry(6800, 46), 680, 6), streetMat
       );
       changan.rotation.x = -Math.PI / 2;
-      changan.position.set(0, 0.08, 880);
+      changan.position.set(0, 0.08, 908);
       changan.receiveShadow = true;
       scene.add(changan);
 
@@ -955,9 +965,10 @@
         h: HC.h, t: HC.t, crenel: false, capRise: 0.95, capOver: 0.85,
         capMat: M.tileCapYellow, ridgeMat: M.ridge
       };
-      /* 南墙在千步廊两侧断开；大清门在墙外收口 */
-      wallLine(scene, 'x', HC.s, -HC.x, -118, [], hcWall);
-      wallLine(scene, 'x', HC.s, 118, HC.x, [], hcWall);
+      /* 南墙在天安门两侧断开：城台本体 72 m 宽（±36），墙从城台侧壁接出去。
+         v2.8 及以前留的是 ±118，天安门两侧各有 80 m 的豁口，红墙像是断在半空。 */
+      wallLine(scene, 'x', HC.s, -HC.x, -36, [], hcWall);
+      wallLine(scene, 'x', HC.s, 36, HC.x, [], hcWall);
       wallLine(scene, 'x', HC.n, -HC.x, HC.x, gapsFor(HC_GATES, HC.n, 'x'), hcWall);
       wallLine(scene, 'z', HC.x, HC.n, HC.s, gapsFor(HC_GATES, HC.x, 'z'), hcWall);
       wallLine(scene, 'z', -HC.x, HC.n, HC.s, gapsFor(HC_GATES, -HC.x, 'z'), hcWall);
@@ -1038,17 +1049,18 @@
       treeLine(-3720, 4260, 3720, 4260, 42, 0.72, 0.45);
       treeLine(3720, 1720, 3720, 4260, 22, 0.66, 0.4);
       treeLine(-3720, 1720, -3720, 4260, 22, 0.66, 0.4);
-      /* 前门大街两侧 */
-      treeLine(-26, 900, -26, 4300, 26, 0.56, 0.55);
-      treeLine(26, 900, 26, 4300, 26, 0.56, 0.55);
+      /* 前门大街两侧：从大清门（1372）以南起 —— 千步廊里不能有行道树 */
+      treeLine(-26, 1400, -26, 4300, 24, 0.56, 0.55);
+      treeLine(26, 1400, 26, 4300, 24, 0.56, 0.55);
       /* 天坛与先农坛 */
       /* 天坛的柏林由 js/tiantan.js 自己铺，这里只留先农坛一环 */
       for (let i = 0; i < 26; i++) {
         const a = (i / 26) * Math.PI * 2;
         treeSpots.pine.push([-2350 + Math.cos(a) * 280, 3300 + Math.sin(a) * 280, 0.85 + (i % 3) * 0.1, 0]);
       }
-      /* 长安街林荫 */
-      treeLine(-3000, 906, 3000, 906, 56, 0.5, 0.5);
+      /* 长安街林荫：T 字广场（|x| < 210）里不种树，分东西两段 */
+      treeLine(-3000, 908, -230, 908, 26, 0.5, 0.5);
+      treeLine(230, 908, 3000, 908, 26, 0.5, 0.5);
 
       return city;
     }

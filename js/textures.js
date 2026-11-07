@@ -162,27 +162,38 @@
     const W = 660, H = 200;
     const c = cv(W, H);
     const ctx = c.getContext('2d');
+    /* B34：大清门用的是横式石匾（青金石镶琢成字、嵌在石板中），
+       不是殿宇那种蓝底金字的木匾。民国换匾时才发现背面还刻着「大明门」。
+       这里只换外观，不改调用点 —— 去掉 plaque 会少消耗一批随机数。 */
+    const stone = text === '大清门';
 
-    // 底：靛蓝
+    // 底：靛蓝木匾 / 青白石匾
     const g = ctx.createLinearGradient(0, 0, 0, H);
-    g.addColorStop(0, '#1d3f61');
-    g.addColorStop(0.55, '#152f49');
-    g.addColorStop(1, '#0f2236');
+    if (stone) {
+      g.addColorStop(0, '#d2ccbc');
+      g.addColorStop(0.55, '#bdb6a5');
+      g.addColorStop(1, '#a49c8b');
+    } else {
+      g.addColorStop(0, '#1d3f61');
+      g.addColorStop(0.55, '#152f49');
+      g.addColorStop(1, '#0f2236');
+    }
     ctx.fillStyle = g;
     ctx.fillRect(0, 0, W, H);
 
-    // 木纹噪点
+    /* 噪点循环必须留着：它消耗 1400×4 次 Math.random，而匾是布局阶段
+       现画的，删掉会把 ?seed=1 之后树位与散布的随机流整体挪走。 */
     for (let i = 0; i < 1400; i++) {
       ctx.fillStyle = `rgba(${Math.random() > 0.5 ? 90 : 10},${Math.random() > 0.5 ? 120 : 20},${Math.random() > 0.5 ? 150 : 30},0.05)`;
       ctx.fillRect(Math.random() * W, Math.random() * H, 2, 1);
     }
 
-    // 外金边
-    ctx.strokeStyle = '#d8b25c';
-    ctx.lineWidth = 10;
+    // 外边框：木匾沥粉贴金 / 石匾浅刻线
+    ctx.strokeStyle = stone ? 'rgba(78,74,64,0.55)' : '#d8b25c';
+    ctx.lineWidth = stone ? 5 : 10;
     ctx.strokeRect(5, 5, W - 10, H - 10);
     // 内细边
-    ctx.strokeStyle = 'rgba(232,198,120,0.75)';
+    ctx.strokeStyle = stone ? 'rgba(78,74,64,0.35)' : 'rgba(232,198,120,0.75)';
     ctx.lineWidth = 2.5;
     ctx.strokeRect(22, 22, W - 44, H - 44);
     // 四角回纹扣
@@ -198,10 +209,12 @@
       ctx.closePath();
       ctx.fill();
     };
-    corner(22, 22, 1, 1);
-    corner(W - 22, 22, -1, 1);
-    corner(22, H - 22, 1, -1);
-    corner(W - 22, H - 22, -1, -1);
+    if (!stone) {
+      corner(22, 22, 1, 1);
+      corner(W - 22, 22, -1, 1);
+      corner(22, H - 22, 1, -1);
+      corner(W - 22, H - 22, -1, -1);
+    }
 
     // 文字：金字，带浮雕感
     const chars = text.split('');
@@ -220,13 +233,20 @@
       ctx.fillText(chars[i], x + 2, y + 3);
       // 主体
       const tg = ctx.createLinearGradient(0, y - fs / 2, 0, y + fs / 2);
-      tg.addColorStop(0, '#f6e3a6');
-      tg.addColorStop(0.5, '#d3a83f');
-      tg.addColorStop(1, '#a87f24');
+      if (stone) {
+        // 青金石镶字：冷蓝，配白石板
+        tg.addColorStop(0, '#45699a');
+        tg.addColorStop(0.5, '#24426f');
+        tg.addColorStop(1, '#162c50');
+      } else {
+        tg.addColorStop(0, '#f6e3a6');
+        tg.addColorStop(0.5, '#d3a83f');
+        tg.addColorStop(1, '#a87f24');
+      }
       ctx.fillStyle = tg;
       ctx.fillText(chars[i], x, y);
       // 高光描边
-      ctx.strokeStyle = 'rgba(255,240,190,0.35)';
+      ctx.strokeStyle = stone ? 'rgba(245,240,228,0.4)' : 'rgba(255,240,190,0.35)';
       ctx.lineWidth = 1.2;
       ctx.strokeText(chars[i], x, y);
     }
@@ -1122,11 +1142,68 @@
     return c;
   }
 
+  /* ---------- 下马碑：青白石 + 竖排阴刻（B34）----------
+     故宫博物院《下马碑》：「碑正反两面均刻『官员人等至此下马』八字」，
+     清代陵区与宫门前的碑另有满、蒙文合璧，这里只做汉文，不编造满文。
+     整张图零 Math.random：它在布局阶段现画，多消耗一次随机数就会把
+     ?seed=1 之后的树位、散布整体挪走。石纹用固定斜线，不用 grain()。 */
+  const steleCache = {};
+  function steleCanvas(text) {
+    const W = 256, H = 640;
+    const c = cv(W, H);
+    const ctx = c.getContext('2d');
+    const g = ctx.createLinearGradient(0, 0, W, H);
+    g.addColorStop(0, '#d0cab9');
+    g.addColorStop(0.55, '#bcb5a4');
+    g.addColorStop(1, '#a49d8d');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, W, H);
+    ctx.strokeStyle = 'rgba(88,84,72,0.10)';
+    ctx.lineWidth = 2;
+    for (let i = -H; i < W + H; i += 37) {
+      ctx.beginPath();
+      ctx.moveTo(i, 0);
+      ctx.lineTo(i + H * 0.35, H);
+      ctx.stroke();
+    }
+    ctx.strokeStyle = 'rgba(72,68,58,0.5)';
+    ctx.lineWidth = 7;
+    ctx.strokeRect(14, 14, W - 28, H - 28);
+    // 碑额云纹：两道弧线示意，不假冒具体纹样
+    ctx.lineWidth = 4;
+    for (let k = 0; k < 2; k++) {
+      ctx.beginPath();
+      ctx.arc(W / 2, 64 + k * 14, 48 - k * 12, Math.PI * 1.05, Math.PI * 1.95);
+      ctx.stroke();
+    }
+    // 竖排阴刻：先垫一层浅色凿痕，再压深字
+    const chars = text.split('');
+    const top = 118, step = (H - top - 52) / chars.length;
+    const fs = Math.min(58, step * 0.82);
+    ctx.font = `600 ${fs}px "Songti SC", "STSong", "SimSun", serif`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    for (let i = 0; i < chars.length; i++) {
+      const y = top + step * (i + 0.5);
+      ctx.fillStyle = 'rgba(238,232,216,0.65)';
+      ctx.fillText(chars[i], W / 2 + 2, y + 2);
+      ctx.fillStyle = '#39342b';
+      ctx.fillText(chars[i], W / 2, y);
+    }
+    return c;
+  }
+
   let cache = null;
   GG.getPlaque = function (text) {
     if (plaqueCache[text]) return plaqueCache[text];
     const t = tex(plaqueCanvas(text), 1, 1);
     plaqueCache[text] = t;
+    return t;
+  };
+  GG.getStele = function (text) {
+    if (steleCache[text]) return steleCache[text];
+    const t = tex(steleCanvas(text), 1, 1);
+    steleCache[text] = t;
     return t;
   };
 
