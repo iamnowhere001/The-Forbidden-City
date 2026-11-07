@@ -2,7 +2,8 @@
 
 > 面向接手本项目的 AI 编码代理。先读 [README.md](./README.md)、[docs/architecture.md](docs/architecture.md)、[docs/dev-tooling.md](docs/dev-tooling.md)。
 > 本文件只写“是什么、改哪里、怎么验、哪里会炸”。事实以当前工作区为准；所有计数先跑脚本，不要手抄旧文档。
-> 已打的最新 tag 是 `v2.3`；工作区已叠到 v3.0（v2.4 – v3.0 七段内容与回归都已完成），**tag 待打**，一次发版。
+> 已打的最新 tag 是 `v3.0`（v2.4 – v3.0 七段内容一次发版，2026-11-07）。
+> 发版流程见 `tools/release.sh`，人工验收清单见 `docs/release-checklist.md`。
 
 ## 一、项目是什么
 
@@ -14,7 +15,7 @@
 | 打开 `index.html` 即运行 | 需要 `npm install` / 构建链的项目 |
 | 原生 JS + 本地 Three.js r187（自打 IIFE） | TypeScript、ES Module、运行时打包器 |
 
-当前内容量（`node tools/stats.js`，2026-11-07）：98 条词条，97 条挂载到场景实体（`御花园` 为区域词条），85 块匾额（73 显式 + 六宫 12 自动），5 条导览线 / 59 站、6 组清单 / 59 项，引导覆盖 97 / 98，15111 行 JS。已打的最新 tag 是 `v2.3`；工作区为 v3.0 内容（M7 玩法 + 实用优先 + 精美优先 + 南半部补厚度 + 形制收口 + 天安门一带 + 南轴收口），见 [CHANGELOG.md](./CHANGELOG.md)。
+当前内容量（`node tools/stats.js`，2026-11-07）：98 条词条，97 条挂载到场景实体（`御花园` 为区域词条），85 块匾额（73 显式 + 六宫 12 自动），5 条导览线 / 59 站、6 组清单 / 59 项，引导覆盖 97 / 98，15197 行 JS。已打的最新 tag 是 `v3.0`（v2.4 – v3.0 七段内容一次发版）；A1 / A5 / `file://` 直开按 [人工验收清单](docs/release-checklist.md) 以人工检查处理，其余验收由 `tools/verify.sh` 闭环，见 [CHANGELOG.md](./CHANGELOG.md)。
 
 ## 二、运行与版本
 
@@ -40,16 +41,17 @@ python3 -m http.server 8931 --protocol HTTP/1.1
 这是**维护者离线重建 vendor 文件**的动作，不是运行时构建链——项目运行仍然不需要 Node。
 
 ```bash
-npm pack three@0.187.0 && tar xzf three-0.187.0.tgz          # 得到 package/
-npx esbuild package/build/three.module.js --bundle --format=iife \
-  --global-name=THREE --minify --target=es2019 \
-  --banner:js='/** three.js r187 (0.187.0) | MIT | Copyright 2010-2026 three.js authors */' \
-  --outfile=js/vendor/three.min.js
+tools/vendor-build.sh --check                   # 离线校验：LICENSE / REVISION / sha256 / IIFE
+tools/vendor-build.sh --build                  # dry-run：重建到临时目录并比对正文，不改仓库
+tools/vendor-build.sh --build 0.188.0 --apply  # 换版本：替换产物并更新 tools/vendor.json
 ```
 
-三个硬约束：`--global-name=THREE` 不能改（`index.html` 同步 `<script>` 加载）、
-`--format=iife` 不能改成 ESM、**MIT 许可证头必须保留**（官方 LICENSE 全文已嵌在文件头）。
-重建后先跑 `node --check js/vendor/three.min.js`，再按第十一节出一张 `capital` 确认没白屏。
+版本、esbuild 版本、LICENSE banner 与 sha256 都记在 **`tools/vendor.json`**（引擎版本唯一来源）；
+banner 全文在 `tools/three-banner.txt`，由 `--banner:js` 注入，避免重演
+`--legal-comments=none` 丢版权头的事故。三个硬约束：`--global-name=THREE` 不能改
+（`index.html` 同步 `<script>` 加载）、`--format=iife` 不能改成 ESM、**MIT 许可证头必须保留**。
+重建后跑 `tools/verify.sh --visual`，再按第十一节出一张 `capital` 确认没白屏；
+换版本还要重测 `LEGACY_RNG_LEAD`（见 `docs/dev-tooling.md` 第十节）。
 升级版本时先读官方 Migration Guide。r149→r187 实际踩到的迁移点有六类，改完都要重跑十机位：
 色彩管理（`legacyMode` → `enabled`）、输出/贴图色彩空间（`outputEncoding` / `Texture.encoding`
 → `outputColorSpace` / `Texture.colorSpace`）、legacy 光照的 π 缩放、`scene.environment`
@@ -94,7 +96,7 @@ js/fps.js                第一人称：WASD / 碰撞 / 抬头看匾 / 退出反
 js/palace.js             总平面布置，内部五段函数；GG.layout 与 GG.REGISTRY
 js/app.js                初始化编排、交互绑定、主循环，自执行
 docs/                    架构、天坛、内容规范、开发工具、无障碍
-tools/                   统计、断言、截图、探针
+tools/                   统计、断言、截图、探针、一键验证与发版
 ```
 
 ## 四、加载顺序与全局对象
@@ -268,6 +270,20 @@ bakeDawnEnvs()
 
 ## 十、验证方式
 
+### 一键验证（发版前先跑这个）
+
+```bash
+tools/verify.sh                # 静态档：语法 / 加载顺序 / 统计 / 断言 / 文档 / vendor
+tools/verify.sh --browser      # 追加运行时探针（pick / v24 / v25 / deepLink / lod）
+tools/verify.sh --visual       # 再追加十机位截图 + 结构 RMSE 回归
+tools/release.sh v3.0          # 验证 → 人工检查关卡 → 分发包 → 打 tag
+```
+
+`verify.sh` 把 `ROADMAP.md` 变更控制第 3 条的清单变成一条命令；静态档不需要浏览器与 GPU。
+加载顺序契约在 `tools/load-order.json`，改 `index.html` 的 `<script>` 顺序或新增模块必须同步它，
+否则 `check-load-order.js` 直接失败。文档数字由 `check-docs.js` 对 `stats.js --json` 校验，
+不再靠手工同步。
+
 ### 先跑数据脚本
 
 ```bash
@@ -372,6 +388,7 @@ http://localhost:8931/?nofade=1         # 隐藏加载层，截图专用
 - 新界面文案必须双语：静态节点写 `data-zh` / `data-en`（标题类再加 `data-title-zh` / `data-title-en`），JS 用 `GG.i18n.t(zh, en)`；新增控件补 `aria-label` / `aria-pressed`，并同步 `docs/accessibility.md`。
 - 不引入 UI 框架、CSS 预处理器、构建链或第二份 Three.js；优先用现有 `GG.geo` / `GG.build` / `MAT` / `InstancedMesh`。
   「无构建链」指**运行时**：vendor 文件的离线重建（第二节）是唯一的例外，产物入库、使用者无需执行。
+  `tools/` 下的验证、打包、发版脚本只由维护者执行，不参与运行时，也不引入项目依赖。
 - 改渲染相关代码，按 [docs/dev-tooling.md](docs/dev-tooling.md) 跑截图回归；改内容数据，跑 `search-check.js` 与 `stats.js`。
 
 ## 十三、待确认
@@ -393,10 +410,10 @@ http://localhost:8931/?nofade=1         # 隐藏加载层，截图专用
   `v0.9` / `v1.2` / `v2.1` 是 SwiftShader 历史基线，`v2.2` 只有 1 张自查图、`v2.3` / `v2.5` 未归档。
   两套后端不能逐像素比。r187 升级验收产物在 `tools/after/r187-final/`（十张，对 v3.0 最大结构 RMSE
   1.117%，阈值 2.0%，通过），**不新建 r187 基线**、v3.0 继续有效。
-- **版本号**：已打的最新 tag 仍是 `v2.3`；工作区是 **v3.0 内容**，另叠加一次不占内容版本号的
-  Three.js r149 → r187 引擎升级（见 CHANGELOG 开头条目）。v2.4 – v3.0 七段的 **tag 待打**，
-  发版时一次打 `v3.0`。
-- **M7 人工动作**：5 分钟可用性测试（A1）与前台窗口帧率复核（A5）未做；A2 / A3 基线已补齐，见 ROADMAP 第二节。
-  自动化部分（83 条纯函数 / 数据断言 + `v24` 27 项 + `v25` 27 项 + `deepLink` 5 项 + `pick` 101 条）已全绿。
+- **版本号**：已打 `v3.0`（v2.4 – v3.0 七段内容一次发版），另叠加一次不占内容版本号的
+  Three.js r149 → r187 引擎升级（见 CHANGELOG 开头条目）。`tools/vendor.json` 是引擎版本的唯一来源。
+- **M7 人工动作**：A1 / A5 与 `file://` 直开按 `docs/release-checklist.md` **以人工检查处理**，
+  未由自动化闭环，结果以清单记录栏为准；A2 / A3 基线已补齐。自动化部分由 `tools/verify.sh` 闭环
+  （83 条纯函数 / 数据断言 + `v24` 27 项 + `v25` 27 项 + `deepLink` 5 项 + `pick` 101 条 + 十机位 RMSE）。
 
 CHANGELOG 的历史条目仍保留当时的 1928 / 8364 / 577 与 1600+ 行，是版本记录，不是现状；引用现状以 README、`tools/probe.sh city` 与 `node tools/stats.js` 为准。

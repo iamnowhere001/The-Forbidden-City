@@ -1,0 +1,21 @@
+{
+  "_note": "Three.js vendor 的唯一版本来源。tools/vendor-build.sh --check 离线校验，--build 按此重建。改 version 后必须重跑十机位回归，并按 docs/dev-tooling.md 第十节重测 LEGACY_RNG_LEAD。",
+  "package": "three",
+  "version": "0.187.0",
+  "revision": 187,
+  "license": "MIT",
+  "source": "build/three.module.js",
+  "output": "js/vendor/three.min.js",
+  "banner": "tools/three-banner.txt",
+  "esbuildVersion": "0.25.0",
+  "_esbuildNote": "首次产物入库时未记录 esbuild 版本；此后固定用 esbuildVersion 重建以保证可复现。同版本重建若正文逐字节不同，先怀疑 esbuild 版本差异，不要直接覆盖。",
+  "esbuild": {
+    "format": "iife",
+    "globalName": "THREE",
+    "target": "es2019",
+    "minify": true
+  },
+  "bytes": 751354,
+  "sha256": "9e8f899773ecc82721210faa5e906c7546fc8241c37f1e82c8aa0bea430bbb6e",
+  "verifiedAt": "2026-11-07"
+}

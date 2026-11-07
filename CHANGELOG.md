@@ -1,7 +1,41 @@
 # 变更记录
 
-> 基线条目各对应一个 git tag；v2.4 / v2.5 是内容完成、tag 待打的汇总条目。记录“做了什么、放弃了什么、留下了什么”。
+> 基线条目各对应一个 git tag；v2.4 – v3.0 七段内容于 2026-11-07 一次发版为 `v3.0`。记录“做了什么、放弃了什么、留下了什么”。
 > 未完成计划见 [ROADMAP.md](./ROADMAP.md)，当前数字见 [README.md](./README.md) 的状态表。
+
+---
+
+## v3.0 发版 · 2026-11-07 · 流程收口（tag v3.0）
+
+**主题**：v2.4 – v3.0 七段内容与 r187 引擎升级完成后的**一次发版**，同时把工程化评估里指出的
+四笔流程债还掉。只动 `tools/` 与文档，**没有改任何运行时代码**（`js/` 一行未动），
+画面、交互与随机流都不受影响，因此 v3.0 十机位基线继续有效、不需重拍。
+
+### 新增工具（全部只在维护者侧执行，运行时零依赖）
+
+| 脚本 | 解决什么 |
+| --- | --- |
+| `tools/verify.sh` | 把变更控制第 3 条的发版清单变成一条命令，分静态 / 浏览器 / 视觉三档 |
+| `tools/check-load-order.js` + `load-order.json` | 把 `index.html` 31 个 `<script>` 的硬顺序变成可执行契约，防「调换顺序白屏」与新增模块漏挂 |
+| `tools/check-docs.js` | 文档数字对 `stats.js --json` 校验；本次实测抓出 `AGENTS.md` 仍写 15111 行（实为 15197）并已修正 |
+| `tools/vendor-build.sh` + `vendor.json` + `three-banner.txt` | Three.js 版本、esbuild 版本、MIT banner、sha256 单一来源；`--check` 离线校验，`--build` 默认 dry-run |
+| `tools/dist.sh` | 产出离线 zip + MANIFEST + sha256，自检不带 `tools/` 基线 PNG |
+| `tools/release.sh` | 验证 → 人工检查关卡 → 分发包 → 本地 annotated tag |
+
+### 人工验收的处理
+
+A1（真人可用性测试）、A5（前台帧率复核）与 `file://` 直开抽查**按维护者指令以人工检查处理**，
+清单与记录栏见 `docs/release-checklist.md`。脚本不会替这三项打勾，tag message 与本条目
+都不自称它们已通过；自动化部分由 `tools/verify.sh` 闭环。
+
+### 验收
+
+- `tools/verify.sh` 自动验收：静态档 6/6、浏览器探针 5/5（`pick` 101/101 命中、`v24` 27 项、
+  `v25` 27 项、`deepLink` 5 项、`lod` 29 块代理且 `close farBlocks=0`）、视觉档 2/2
+  （十机位出图 + 对 `v3.0` 基线结构 RMSE 最大 **1.066%**，阈值 2.0%，十张全部 >1.2 MB）。
+- `tools/vendor-build.sh --check`：LICENSE 头逐字一致、REVISION=187、全局 THREE（IIFE）、
+  sha256 与字节数均与 `vendor.json` 一致。
+- `tools/dist.sh v3.0`：包内不含 `tools/` 与基线 PNG，`index.html` 在包根，附 MANIFEST 与 sha256。
 
 ---
 
@@ -84,7 +118,7 @@ IIFE 挂到全局 `THREE`，产物入库；运行时仍然没有 Node、打包�
 - 兼容性补丁都集中在 `renderer.js` 顶部、`debug.js` 与 `water.js`，带失配告警与注释，
   没有散进业务代码；vendor 仍是官方源码的纯打包产物，没有手改。
 - 没有顺带做 WebGPU / 后处理 / 新光照模型的重构：这一版的目标是「引擎换新、画面不变」。
-- 可见窗口的帧率复核（A5）与真人可用性测试（A1）仍未做，与引擎升级无关。
+- 可见窗口的帧率复核（A5）与真人可用性测试（A1）转人工检查，见 `docs/release-checklist.md`，与引擎升级无关。
 
 ---
 
@@ -92,7 +126,7 @@ IIFE 挂到全局 `THREE`，产物入库；运行时仍然没有 Node、打包�
 
 **主题**：v2.9 把天安门一带按实测重排之后，验收列出四条没做完的地方（B31–B34）。
 这一版逐条关闭，四条的共性是「体量到位、关系与可读性没到位」，不新增词条、不改机位、不动随机流。
-**状态**：已实现并跑完回归，**tag 仍待打**（v2.4 – v3.0 一次发版）。
+**状态**：已实现并跑完回归，**2026-11-07 已随 `v3.0` tag 发版**（v2.4 – v3.0 一次发版）。
 
 ### B31 外金水河延到实测 520 m
 

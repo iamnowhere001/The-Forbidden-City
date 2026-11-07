@@ -50,6 +50,7 @@ python3 -m http.server 8931 --protocol HTTP/1.1
 浏览器访问 <http://localhost:8931>。`--protocol HTTP/1.1` 不能省：python 默认用 HTTP/1.0 应答，Chrome 复用连接时会被单方面关闭，页面卡在加载层而服务端日志全是 200。需要 Python 3.7+。
 
 **运行前提**：现代浏览器 + 开启硬件加速。直接运行不需要 Node.js、Python 或包管理器；本地服务器与截图回归才需要 `python3`。
+维护者另需 `node` / `python3` / 本机 Chrome 才能跑 `tools/verify.sh` 与 `tools/release.sh`；这些只用于验证与发版，不参与运行。
 
 ---
 
@@ -152,7 +153,7 @@ http://localhost:8931/?weather=rain&stats=1
 
 | 项 | 值 |
 | --- | --- |
-| 当前版本 | **v3.0**（v2.4 – v3.0 七段都已完成但 tag 未打；已打的最新 tag 仍是 `v2.3`；截图基线见 `docs/dev-tooling.md`） |
+| 当前版本 | **v3.0**（2026-11-07 已打 tag；v2.4 – v3.0 七段内容一次发版；截图基线见 `docs/dev-tooling.md`） |
 | 最后更新 | 2026-11-07 |
 | 建筑词条 | 98 条，其中 97 条挂载到场景实体（`御花园` 为区域词条，无独立实体） |
 | 已阅分母 | 97（按场景中不重名的词条计） |
@@ -173,7 +174,7 @@ http://localhost:8931/?weather=rain&stats=1
 | 代码规模 | 15197 行原生 JS（不含 vendored Three.js） |
 | 运行依赖 | Three.js **r187**（官方 ESM 离线打成 IIFE 的本地副本，含 MIT 许可证头），无其他依赖；打开 `index.html` 不需要 Node 或构建步骤 |
 | 引擎回归 | r149 → r187 十机位 Metal 同口径比对 `tools/baseline/v3.0`，最大结构 RMSE **1.117%**（阈值 2.0%，`corner` 最高），**通过**；v3.0 基线继续有效、不需重拍。详见 `CHANGELOG.md` 与 `docs/dev-tooling.md` 第十节 |
-| 自测 | `tools/search-check.js` 83 条断言 / `tools/probe.sh v24` 27 项 + `v25` 27 项 + `deepLink` 5 项 + `lod` / `pick` 101 条全命中，均全绿 |
+| 自测 | `tools/verify.sh` 一键跑：静态 6 项 + 运行时探针（`v24` 27 项 / `v25` 27 项 / `deepLink` 5 项 / `pick` 101 条）+ 十机位 RMSE，均全绿 |
 
 以上数字由 `node tools/stats.js` 从 `js/data/info.js`、`js/palace.js`、`js/city.js` 与 `js/data/tour.js` / `quests.js` / `eras.js` 直接统计，不手工维护。改完建筑或词条后跑一次，再同步本节。`四合院` / `胡同` 两行取自 `tools/probe.sh city` 的运行时 `GG.city.stats`（探针默认 `view=capital`、`seed=1`、`still=1`，2026-11-07 实测；v3.0 给外金水河带补了 `blocked()` 留空，近景院落少 20 座、胡同铺装多 5 段），`规模` 与 `帧率基线` 两行取自 `node tools/fps-bench.js`（口径见 `docs/dev-tooling.md` 第九节）。引擎升级 r187 时同环境复测过一次（`capital` 42.4→44.1 fps、`overview` 35.7→36.7 fps，r149 / r187 同场次对照），headless 差在采样噪声内，**不覆盖** v2.6 存档基线；对照数据与 `renderer.info` 三角形计数约 6% 的口径差异见 `CHANGELOG.md`。
 
@@ -185,7 +186,7 @@ http://localhost:8931/?weather=rain&stats=1
 | --- | --- |
 | 布局逻辑拆成五段函数（`palace.js` 仍是最大的单文件，行数以 `node tools/stats.js` 为准） | 分段后可局部阅读，但共享量仍靠闭包传递 |
 | 旧截图基线跑在 SwiftShader、v2.4 / v2.6 – v3.0 跑在 Metal | 两套后端不能逐像素比；v3.0 十张见 `tools/baseline/v3.0/`，v2.9 / v2.8 / v2.7 / v2.6 / v2.4 保留作历史 |
-| 无单元测试 | 纯函数改动靠人眼与截图；渲染靠十机位基线 |
+| 无单元测试框架 | 纯函数改动靠 `tools/search-check.js` 83 条断言与 `tools/probe.sh` 端到端探针；渲染靠十机位基线，全部由 `tools/verify.sh` 编排 |
 | 远景 LOD 是体量代理 | 6 km 外的 `capital` 机位，宫城被换成「墙盒 + 坡顶」，看不到檐口、院落与殿宇等级；`?lod=0` 可对照 |
 | 水面为着色器示意 | 无真实倒影与水位；近景靠高频波纹补细节，岸线用浅滩带与条石驳岸补过渡，不做镜面 pass |
 | 环境贴图为 PMREM 程序化烘焙六档 | 只在档位边界换贴图，晨昏仍有轻微跳变；不是逐帧重烘，也没做双贴图混合 |
@@ -205,7 +206,7 @@ http://localhost:8931/?weather=rain&stats=1
 | 清单第三组是「五处点景」而非「五处陈设」 | 日晷、嘉量、铜鼎没有独立词条，硬做会变成点开是空卡的幽灵条目 |
 | 清单完成提示只弹一次 | 记在 `localStorage`，换浏览器或清缓存后会重新出现 |
 | 帧率基线是 headless 口径 | 49.7 / 41.2 fps 用于同环境前后对照，不等同前台窗口读数；前台复核见 `ROADMAP.md` A5 |
-| M7 的人工动作未完成 | 5 分钟可用性测试（A1）需真人，前台窗口复核（A5）需在普通终端执行；见 `ROADMAP.md` 第二节 |
+| M7 的人工动作按人工检查处理 | A1 需真人、A5 需在普通终端执行，脚本不代做；清单与记录栏见 `docs/release-checklist.md` |
 
 ---
 
@@ -220,6 +221,7 @@ http://localhost:8931/?weather=rain&stats=1
 | [docs/dev-tooling.md](docs/dev-tooling.md) | 截图回归流程、`shot.sh` / `diff.py` / `fps-bench.js` 用法、帧率与截图基线口径、踩坑清单 |
 | [docs/content-guide.md](docs/content-guide.md) | 词条字段、术语表、匾额校核规则 |
 | [docs/accessibility.md](docs/accessibility.md) | 无障碍自查报告 |
+| [docs/release-checklist.md](docs/release-checklist.md) | 人工验收清单：A1 / A5 / `file://` 直开 |
 
 ---
 

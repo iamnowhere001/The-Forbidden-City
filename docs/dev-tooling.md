@@ -434,3 +434,37 @@ python3 tools/diff.py tools/baseline/v3.0 tools/after/r187-final --map /tmp/diff
 迁移清单与取舍见 `CHANGELOG.md`「引擎升级 r187」、`AGENTS.md` 第二 / 八节。
 
 ---
+
+## 十一、一键验证与发版（v3.0 起）
+
+前面的章节讲单个脚本怎么调；本节讲**发版时按什么顺序调**。入口是 `tools/verify.sh`，
+它把 `ROADMAP.md` 变更控制第 3 条的清单变成一条命令，分层执行：
+
+```bash
+tools/verify.sh                # 静态档：node --check / 加载顺序 / stats / search-check / 文档 / vendor
+tools/verify.sh --browser      # 追加探针 pick / v24 / v25 / deepLink / lod
+tools/verify.sh --visual       # 再追加十机位出图 + 对 v3.0 基线做结构 RMSE 回归
+tools/verify.sh --verbose      # 打印每项完整输出
+```
+
+静态档不需要浏览器与 GPU，任何环境都能秒级跑通；浏览器档依赖本机 Chrome；
+视觉档还依赖 ANGLE Metal 与 pillow（缺了会标 `[SKIP]` 并写明原因，不静默放过）。
+任一项失败即以非零码退出，可直接挂进提交前检查。
+
+| 脚本 | 作用 | 失败时 |
+| --- | --- | --- |
+| `check-load-order.js` + `load-order.json` | 逐项比对 `index.html` 的 31 个 `<script>`；检查 14 条依赖顺序规则；`js/` 下不得有没登记的模块 | 调换顺序或漏挂模块时直接失败，不用等白屏 |
+| `check-docs.js` | 用 `stats.js --json` 校验 AGENTS.md / README.md 里的关键数字 | 文档数字漂移时指出文件与行号 |
+| `vendor-build.sh --check` | 离线校验 MIT banner / REVISION / IIFE / sha256 / 字节数 | vendor 被手改或版权头丢失时失败 |
+| `vendor-build.sh --build [版本] [--apply]` | 重建 vendor，默认 dry-run 不动仓库；`--apply` 才替换并更新 `vendor.json` | 同版本重建正文不一致时提示检查 esbuild 版本 |
+| `dist.sh <tag>` | 白名单打离线 zip，附 MANIFEST 与 sha256 | 混入 `tools/` 或基线 PNG 时失败 |
+| `release.sh <tag>` | 验证 → 人工检查关卡 → 打包 → 本地 annotated tag | 工作区不干净、tag 已存在或验证失败时中止 |
+
+**人工验收不会被自动通过**：`release.sh` 在验证之后停下，列出 A1 / A5 / `file://` 直开三项，
+要求交互确认（或显式 `--confirm-manual`），并在 tag message 里如实记录「按人工检查处理，
+未由自动化闭环」。清单与记录栏见 [release-checklist.md](release-checklist.md)。
+脚本只打本地 tag，不 push、不发布。
+
+发版顺序：改完代码 → `tools/verify.sh --visual` → 提交 → `tools/release.sh v3.0` →
+由维护者决定是否 `git push origin main --tags`。`dist/` 已在 `.gitignore` 中，
+打包不会污染工作区。

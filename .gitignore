@@ -5,3 +5,4 @@ node_modules/
 tools/shots/
 tools/after/
 .workbuddy-ai/
+dist/

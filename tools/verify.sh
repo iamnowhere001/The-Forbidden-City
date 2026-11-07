@@ -1,0 +1,158 @@
+#!/usr/bin/env bash
+# ============================================================
+# 一键验证 —— 把 ROADMAP 变更控制第 3 条的发版检查变成一条命令
+#
+#   tools/verify.sh                # 静态档：语法 / 顺序 / 统计 / 断言 / 文档 / vendor
+#   tools/verify.sh --browser      # 追加无头 Chrome 运行时探针
+#   tools/verify.sh --visual       # 再追加十机位截图 + 结构 RMSE 回归
+#   tools/verify.sh --verbose      # 打印每项完整输出（也可 VERBOSE=1）
+#
+# 分层原因：静态档不需要浏览器与 GPU，任何环境都能秒级跑通；
+# 探针依赖本机 Chrome，视觉档还依赖 ANGLE Metal 与 pillow。
+# 失败以非零码退出；环境不具备的检查标 SKIP 并写明原因，不静默放过。
+# 运行时零依赖：只调用 node / bash / python3 与仓库里已有的 tools/ 脚本。
+# ============================================================
+set -uo pipefail
+SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
+ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
+cd "$ROOT" || exit 2
+
+BROWSER=0
+VISUAL=0
+VERBOSE="${VERBOSE:-0}"
+for a in "$@"; do
+  case "$a" in
+    --browser) BROWSER=1 ;;
+    --visual)  BROWSER=1; VISUAL=1 ;;
+    --verbose) VERBOSE=1 ;;
+    -h|--help) sed -n '2,16p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    *) echo "未知参数：$a（用 --help 看用法）" >&2; exit 2 ;;
+  esac
+done
+
+PASS=0; FAIL=0; SKIP=0
+TMPWORK=""
+cleanup() {
+  case "$TMPWORK" in /tmp/palace-verify-*) [ -d "$TMPWORK" ] && rm -rf "$TMPWORK" ;; esac
+}
+trap cleanup EXIT
+
+show_out() {
+  if [ "$VERBOSE" = "1" ] && [ -n "$1" ]; then
+    printf '%s\n' "$1" | tail -30 | sed 's/^/         /'
+  fi
+}
+pass() { printf '  [PASS] %s\n' "$1"; PASS=$((PASS + 1)); }
+skip() { printf '  [SKIP] %s (%s)\n' "$1" "$2"; SKIP=$((SKIP + 1)); }
+run() {
+  local label="$1"; shift
+  local out rc=0
+  out="$("$@" 2>&1)" || rc=$?
+  if [ "$rc" -eq 0 ]; then
+    pass "$label"; show_out "$out"
+  else
+    printf '  [FAIL] %s\n' "$label"; FAIL=$((FAIL + 1))
+    printf '%s\n' "$out" | tail -25 | sed 's/^/         /'
+  fi
+}
+
+syntax_all() {
+  local bad=0 f
+  while IFS= read -r f; do
+    node --check "$f" >/dev/null 2>&1 || { echo "  语法错误: $f"; bad=1; }
+  done < <(find js -type f -name '*.js' | sort)
+  return "$bad"
+}
+
+chrome_available() {
+  [ -x "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" ] ||
+  [ -x "/Applications/Chrome.app/Contents/MacOS/Google Chrome" ] ||
+  [ -x "/Applications/Chromium.app/Contents/MacOS/Chromium" ]
+}
+
+probe_ok() {
+  python3 -c '
+import sys, re
+s = sys.stdin.read()
+expect = sys.argv[1]
+if "__PROBE_DONE__" not in s or "没抓到输出" in s: sys.exit(1)
+if re.search(r"\bFAIL\b", s): sys.exit(1)
+if any(int(x) > 0 for x in re.findall(r"(\d+)\s*失败", s)): sys.exit(1)
+if any(int(x) > 0 for x in re.findall(r"(\d+)\s*未命中", s)): sys.exit(1)
+if any(int(x) > 0 for x in re.findall(r"miss=(\d+)", s)): sys.exit(1)
+if re.search(r"无脚本异常=false|enabled=false|在场景中=false|仍含太和殿=false", s): sys.exit(1)
+if expect and expect not in s: sys.exit(1)
+sys.exit(0)
+' "$1"
+}
+
+run_probe() {
+  local label="$1" case="$2" extra="${3:-}" expect="${4:-}"
+  local out rc=0 bad=0
+  if [ -n "$extra" ]; then
+    out="$(WATCHDOG="${PROBE_WATCHDOG:-90}" perl -e 'alarm shift; exec @ARGV' 200 \
+      tools/probe.sh "$case" "$extra" 2>&1)" || rc=1
+  else
+    out="$(WATCHDOG="${PROBE_WATCHDOG:-90}" perl -e 'alarm shift; exec @ARGV' 200 \
+      tools/probe.sh "$case" 2>&1)" || rc=1
+  fi
+  [ "$rc" -ne 0 ] && bad=1
+  printf '%s' "$out" | probe_ok "$expect" >/dev/null 2>&1 || bad=1
+  if [ "$bad" -eq 0 ]; then
+    pass "$label"; show_out "$out"
+  else
+    printf '  [FAIL] %s\n' "$label"; FAIL=$((FAIL + 1))
+    printf '%s\n' "$out" | tail -25 | sed 's/^/         /'
+  fi
+}
+
+printf '验证（ROOT=%s）\n\n' "$ROOT"
+printf '静态档\n'
+run "JS 语法：node --check 全量"           syntax_all
+run "加载顺序契约：31 个 script + 依赖规则" node tools/check-load-order.js
+run "事实统计：stats.js"                  node tools/stats.js
+run "纯函数断言：search-check.js"          node tools/search-check.js
+run "文档数字一致性：check-docs.js"        node tools/check-docs.js
+run "vendor 完整性（离线）"                tools/vendor-build.sh --check
+
+if [ "$BROWSER" = "1" ]; then
+  printf '\n浏览器档\n'
+  if chrome_available; then
+    run_probe "拾取：pick"        pick      '' 'miss=0'
+    run_probe "玩法端到端：v24"    v24       '' 'V24 结果：'
+    run_probe "搜索 / 深链：v25"   v25       '' 'V25 结果：'
+    run_probe "深链参数回读"       deepLink  'q=weather%3Dsnow%26era%3Dming%26quest%3D1%26labelgroup%3D%E4%B8%9C%E8%B7%AF' 'DEEPLINK 结果：'
+    run_probe "远景 LOD"           lod       '' 'close farBlocks=0'
+  else
+    skip "全部运行时探针" "找不到本机 Chrome"
+  fi
+fi
+
+if [ "$VISUAL" = "1" ]; then
+  printf '\n视觉档\n'
+  if ! python3 -c 'import PIL' >/dev/null 2>&1; then
+    skip "十机位截图 + 结构 RMSE 回归" "缺 pillow；见 docs/dev-tooling.md 第五节的临时 venv"
+  elif ! chrome_available; then
+    skip "十机位截图 + 结构 RMSE 回归" "找不到本机 Chrome"
+  else
+    TMPWORK="$(mktemp -d /tmp/palace-verify-XXXXXX)"
+    run "十机位出图（Metal / seed=1 / still=1）" \
+      env ANGLE=metal STILL=1 BUDGET=4000 NOSANDBOX=1 WATCHDOG=120 \
+      tools/shot.sh "$TMPWORK/visual"
+    run "结构 RMSE ≤ 2.0%（对 v3.0 基线）" \
+      python3 tools/diff.py tools/baseline/v3.0 "$TMPWORK/visual" --map "$TMPWORK/diffmap"
+    printf '         差异图：%s（如已清理，重跑时加 --verbose 保留路径）\n' "$TMPWORK/diffmap"
+  fi
+fi
+
+printf '\n汇总：%d 通过 / %d 失败 / %d 跳过\n' "$PASS" "$FAIL" "$SKIP"
+if [ "$FAIL" -ne 0 ]; then
+  echo "验证未通过。"
+  exit 1
+fi
+if [ "$SKIP" -ne 0 ]; then
+  echo "验证通过（有跳过的可选项，不能替代完整发版验收）。"
+  exit 0
+fi
+echo "验证通过。"
+exit 0
