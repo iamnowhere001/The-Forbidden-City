@@ -501,39 +501,88 @@
       scene.add(sm);
     }
 
-    /* ---------- 内金水河 & 金水桥 ---------- */
+    /* ---------- 内金水河 & 金水桥 ----------
+       真实的内金水河不是一条平滑曲线：它由若干直段与折角勾成，两帮是
+       条石砌的河岸，水面低于地面。旧版用一根压扁的 TubeGeometry 直接
+       铺在地面上，远看是一条蓝带子，走近既没有岸也没有深度 —— 太和门
+       广场的"平"有一半是这条河造成的。
+       改成"直段 + 折角 + 双帮条石河岸"：水面 0.3 m，河帮 0.92 m，
+       从人视高度能看见两道石岸夹着一道水。 */
     const riverPts = [
-      new THREE.Vector3(-108, 0, 352),
-      new THREE.Vector3(-64, 0, 342),
-      new THREE.Vector3(-24, 0, 336),
-      new THREE.Vector3(24, 0, 336),
-      new THREE.Vector3(64, 0, 342),
-      new THREE.Vector3(108, 0, 352)
+      [-112, 355], [-100, 352], [-52, 339], [52, 339], [100, 352], [112, 355]
     ];
-    const riverCurve = new THREE.CatmullRomCurve3(riverPts);
-    const riverGeo = new THREE.TubeGeometry(riverCurve, 48, 6.2, 10, false);
-    riverGeo.scale(1, 0.055, 1);
-    const river = new THREE.Mesh(riverGeo, M.water);
-    river.position.y = 0.35;
-    scene.add(river);
-
-    // 河岸石沿
-    for (const off of [-1, 1]) {
-      const bankPts = riverPts.map((p) => new THREE.Vector3(p.x, 0, p.z + off * 6.8));
-      const bc = new THREE.CatmullRomCurve3(bankPts);
-      const bg = new THREE.TubeGeometry(bc, 40, 0.55, 4, false);
-      bg.scale(1, 0.55, 1);
-      const bm = new THREE.Mesh(bg, M.marble);
-      bm.position.y = 0.55;
+    const RIVER_HW = 6.4;                 // 河身半宽（真实约 6~7 m）
+    const BANK_W = 1.1, BANK_H = 0.62;
+    const riverSegs = [];
+    for (let i = 0; i < riverPts.length - 1; i++) {
+      const [x0, z0] = riverPts[i];
+      const [x1, z1] = riverPts[i + 1];
+      const dx = x1 - x0, dz = z1 - z0;
+      riverSegs.push({
+        x0, z0, dx, dz,
+        mx: (x0 + x1) / 2, mz: (z0 + z1) / 2,
+        len: Math.hypot(dx, dz), ang: Math.atan2(dx, dz)
+      });
+    }
+    /* 桥要落在河心上：按机位给出给定 x 处的河心 z */
+    const riverZAt = (x) => {
+      for (const s of riverSegs) {
+        const lo = Math.min(s.x0, s.x0 + s.dx), hi = Math.max(s.x0, s.x0 + s.dx);
+        if (Math.abs(s.dx) > 0.001 && x >= lo - 0.01 && x <= hi + 0.01) {
+          return s.z0 + ((x - s.x0) / s.dx) * s.dz;
+        }
+      }
+      return 348;
+    };
+    {
+      const waterParts = [], bankParts = [], floorParts = [];
+      for (const s of riverSegs) {
+        waterParts.push(GG.geo.box(RIVER_HW * 2, 0.16, s.len + 0.6, {
+          x: s.mx, y: 0.22, z: s.mz, ry: s.ang
+        }));
+        floorParts.push(GG.geo.box(RIVER_HW * 2 + BANK_W * 2, 0.12, s.len + 0.6, {
+          x: s.mx, y: 0.06, z: s.mz, ry: s.ang
+        }));
+        for (const sx of [-1, 1]) {
+          const off = sx * (RIVER_HW + BANK_W / 2);
+          bankParts.push(GG.geo.box(BANK_W, BANK_H, s.len + 0.6, {
+            x: s.mx + Math.cos(s.ang) * off,
+            y: BANK_H / 2,
+            z: s.mz - Math.sin(s.ang) * off,
+            ry: s.ang
+          }));
+        }
+      }
+      const fm = new THREE.Mesh(GG.geo.merge(floorParts), M.darkStone);
+      fm.receiveShadow = true;
+      scene.add(fm);
+      const wm = new THREE.Mesh(GG.geo.merge(waterParts), M.water);
+      wm.receiveShadow = true;
+      scene.add(wm);
+      const bm = new THREE.Mesh(GG.geo.merge(bankParts), M.stone);
+      bm.castShadow = true;
       bm.receiveShadow = true;
       scene.add(bm);
+      /* 折角处的角石：两段河帮相交会留一个楔形缺口，压一块方石补上 */
+      const cornerParts = [];
+      for (let i = 1; i < riverPts.length - 1; i++) {
+        const [cx, cz] = riverPts[i];
+        cornerParts.push(GG.geo.box(BANK_W + 0.5, BANK_H, BANK_W + 0.5, {
+          x: cx, y: BANK_H / 2, z: cz
+        }));
+      }
+      const cm = new THREE.Mesh(GG.geo.merge(cornerParts), M.stone);
+      cm.castShadow = true;
+      scene.add(cm);
     }
 
-    // 五座金水桥
+    // 五座金水桥（中为御路桥，两侧王公桥、品级桥，宽度依次递减）
     /* 桥栏：望柱 + 栏板。旧版是两道实心方块，凑近像两块挡板；
-       金水桥的汉白玉栏杆是这片广场唯一能走近看细部的石活。 */
-    const bridgeRail = (bx, bz, bw) => {
-      const len = 17, cz = bz + 1, y0 = 1.8;
+       金水桥的汉白玉栏杆是这片广场唯一能走近看细部的石活。
+       桥面同时也压薄了：1.5 m 厚的整块白板横在河上，读起来像挡水墙。 */
+    const DECK_Y = 1.15, DECK_H = 0.6;
+    const bridgeRail = (bx, cz, bw) => {
+      const len = 17, y0 = DECK_Y + DECK_H / 2;
       const posts = [], panels = [];
       const n = 7;
       for (const sx of [-1, 1]) {
@@ -567,9 +616,9 @@
     const bridgeW = [7, 9.5, 13, 9.5, 7];
     bridgeX.forEach((bx, i) => {
       const bw = bridgeW[i];
-      const bz = i < 3 ? (i === 0 ? 346 : i === 1 ? 339 : 337) : (i === 3 ? 339 : 346);
-      const deck = new THREE.Mesh(new THREE.BoxGeometry(bw, 1.5, 17), M.marble);
-      deck.position.set(bx, 1.05, bz + 1);
+      const bz = riverZAt(bx);
+      const deck = new THREE.Mesh(new THREE.BoxGeometry(bw, DECK_H, 17), M.marble);
+      deck.position.set(bx, DECK_Y, bz);
       deck.castShadow = true;
       deck.receiveShadow = true;
       scene.add(deck);
@@ -939,14 +988,31 @@
       }
 
       /* ---------- 内廷门阙：把各段广场与两路的边界立起来 ---------- */
-      // 贞度门 / 昭德门：太和门两翼，前朝正门的东西侧门
+      // 昭德门 / 贞度门：太和门两翼，前朝正门的东西侧门
+      /* 《古今图书集成·职方典》："太和门之左曰昭德门，右曰贞度门。"
+         左为东、右为西 —— 旧版把两座门做反了，东边挂了贞度门的匾。 */
       for (const sx of [-1, 1]) {
         HALL({
           x: sx * 56, z: 306, info: null,
-          plaque: sx > 0 ? '贞度门' : '昭德门',
+          plaque: sx > 0 ? '昭德门' : '贞度门',
           w: 16, d: 10, h: 7, roofH: 5.4, style: 'xieshan',
           tiers: 1, tierH: 1.2, eave: 1.6
         });
+      }
+      /* 中左门 / 中右门：太和殿广场北口、三台东西两侧的侧门
+         （"太和殿之左曰中左门，右曰中右门"）。
+         缺这两道门，广场的东北、西北两个角是敞的，从丹陛上望出去
+         能一直看到奉先殿，围合感就散了。 */
+      for (const sx of [-1, 1]) {
+        HALL({
+          x: sx * 80, z: 186, info: null,
+          plaque: sx > 0 ? '中左门' : '中右门',
+          w: 16, d: 10, h: 7, roofH: 5.4, style: 'xieshan',
+          tiers: 1, tierH: 1.2, eave: 1.6
+        });
+        for (const [a, b] of [[62, 72], [88, 99]]) {
+          wallRun(scene, b - a, (sx * (a + b)) / 2, 186, 0, 5.5);
+        }
       }
       // 后左门 / 后右门：三台东西两阙，乾清门广场的南口
       for (const sx of [-1, 1]) {
@@ -1100,6 +1166,26 @@
         w: 26, d: 14, h: 7.5, roofH: 6, style: 'xieshan',
         tiers: 1, tierH: 1.4, eave: 1.8
       });
+
+      /* ---------- 文华殿 / 武英殿 的院墙与配殿 ----------
+         这两区在南三所与内金水河之间，是外朝东西两路最靠南的一组院落。
+         旧版只有三座正殿浮在一片空地上，没有院墙、没有配殿，从东南角
+         看过去就是两块空地 —— 与真实的"三进四合院 + 东西配殿"差得远。
+         这里补的是院墙与配殿，不动正殿尺度。 */
+      for (const sx of [-1, 1]) {
+        wallBox(scene, sx * 186, 233, 92, 116, 5.6, 18);
+        yardPave(scene, 88, 112, sx * 186, 233, 0.0125);
+        for (const s2 of [-1, 1]) {
+          const side = GG.build.createHall({
+            w: 8, d: 16, h: 5.6, roofH: 4.2, style: 'gable',
+            tiers: 1, tierH: 0.9, railing: false, stairs: false,
+            eave: 1.3, info: null
+          });
+          side.position.set(sx * 186 + s2 * 34, 0, 250);
+          side.rotation.y = Math.PI / 2;
+          scene.add(side);
+        }
+      }
 
     }
 
@@ -1392,7 +1478,12 @@
     /* ===== 城墙、角楼与护城河 ===== */
     function defenses() {
       /* ================= 城墙 & 角楼 ================= */
-      const WALL_X = 376, WALL_Z = 480, WALL_H = 9.6;
+      /* 实测数据（故宫博物院《紫禁城的城垣》）：南北 961 m、东西 753 m，
+         墙高 9.90 m，底宽 8.62 m、顶宽 6.66 m，两侧收分 0.96 m。
+         旧版取 h=9.6 / t=2.6：墙比真实的薄了三分之二，从任何一个机位看
+         都只是一条立在护城河边上的红线，宫城因此"立"不起来。
+         这里取 t=8.0（收分用底/顶平均），外加外侧堞墙与内侧宇墙。 */
+      const WALL_X = 376, WALL_Z = 480, WALL_H = 9.9, WALL_T = 8.0;
       /* 四面城墙各依城门留缺口：午门、神武门居中，东西华门位于 z=196 偏南 */
       const wallRuns = [
         { axis: 'x', pos: WALL_Z, from: -WALL_X, to: WALL_X, gaps: [[-50, 50]] },   // 南墙 · 午门
@@ -1409,11 +1500,10 @@
         }
         if (cursor < run.to) spans.push([cursor, run.to]);
         for (const [a, b] of spans) {
-          /* 紫禁城城墙是平滑红墙 + 黄琉璃瓦双道压顶，没有垛口。
-             垛口是内城 / 外城那种防御性城墙的做法，宫城不设。 */
           const w = GG.build.createWall({
-            length: b - a, h: WALL_H, t: 2.6, crenel: false,
-            doubleCap: true, capRise: 0.62, capOver: 0.34,
+            length: b - a, h: WALL_H, t: WALL_T,
+            rampart: true, crenelH: 1.34, crenelT: 0.37, pitch: 2.2,
+            parapetH: 1.0,
             capMat: M.tileCapYellow, ridgeMat: M.ridge
           });
           if (run.axis === 'x') {
@@ -1450,8 +1540,8 @@
         for (const sz of [-1, 1]) {
           const g = new THREE.Group();
           /* 台座 */
-          const base = new THREE.Mesh(new THREE.BoxGeometry(19, 2.6, 19), M.stone);
-          base.position.y = 1.3;
+          const base = new THREE.Mesh(new THREE.BoxGeometry(20, 1.4, 20), M.stone);
+          base.position.y = 0.7;
           base.castShadow = true;
           base.receiveShadow = true;
           g.add(base);
@@ -1461,7 +1551,7 @@
             { w: 11.5, h: 3.6, eave: 1.9, skirt: 2.7 },
             { w: 7.6, h: 3.2 }
           ];
-          let y = 2.6;
+          let y = 1.4;
           for (let i = 0; i < 2; i++) {
             const t = tiers[i];
             const body = new THREE.Mesh(new THREE.BoxGeometry(t.w, t.h, t.w), M.wall);
@@ -1525,11 +1615,13 @@
           rod.position.y = y + top.h + 4.3 + 1.1;
           g.add(rod);
 
-          g.position.set(sx * (WALL_X - 4), 0, sz * (WALL_Z - 4));
+          /* 角楼压在城墙转角上：本体从墙顶 9.9 m 起算。
+             旧版从地面起算，墙加厚之后整座楼会被埋进墙身里。 */
+          g.position.set(sx * (WALL_X - 3), WALL_H, sz * (WALL_Z - 3));
           g.userData.info = INFO.jiaolou;
           g.userData.isBuilding = true;
-          g.userData.labelY = 26;
-          g.userData.pickRadius = 15;
+          g.userData.labelY = WALL_H + 22;
+          g.userData.pickRadius = 17;
           REG.push(g);
           scene.add(g);
         }
@@ -1667,23 +1759,58 @@
         scene.add(side);
       }
 
-      /* ================= 宫城外 · 南面中轴（端门—天安门—大清门） ================= */
+      /* ================= 宫城外 · 南面中轴（端门—天安门—大清门） =================
+         旧版把端门放在 z=590：护城河南沿在 542，中间只剩 37 m 深的院子，
+         而《国朝宫史》记端门至午门之间的院落是 30680 m²，两侧朝房百余间
+         —— 平面比例差了一倍多，那一段因此只能是"空场"。
+         这一版把端门南移到 656、天安门 792、大清门 890，三进院落的进深
+         才和真实的前三门口对得上，朝房也才有地方排。 */
       // 前广场铺装：午门外到天安门（压在护城河外的城砖地上）
       {
         const m = new THREE.Mesh(
-          GG.geo.uvScale(new THREE.PlaneGeometry(360, 280), 38, 30),
+          GG.geo.uvScale(new THREE.PlaneGeometry(360, 340), 38, 36),
           GG.build.groundMaterial('paving', 0x9c968a, 0.96)
         );
         m.rotation.x = -Math.PI / 2;
-        m.position.set(0, 0.01, 688);
+        m.position.set(0, 0.01, 740);
         m.receiveShadow = true;
         scene.add(m);
       }
-      // 千步廊：天安门到大清门之间的长街，两侧连檐通脊的红墙
+      /* ---------- 端门内广场：御道两侧的朝房 ----------
+         《国朝宫史》："端门之内，东朝房五楹为礼科公署，西朝房五楹为工科
+         公署……左右朝房各四十二楹，为六部九卿朝房。"端门至午门之间的
+         院落 30680 m²，两侧合计百余间，是这些低矮连房把它围成一条街的。
+         旧版这里只有一条御道，从南往北看过去是一整片空场 —— 所谓
+         "前半部分空旷"，主要就是这一块。
+         不做逐间考订：每侧两段通脊连房，进深与檐口按真实朝房比例，
+         中间留一处豁口当公署门。 */
       for (const sx of [-1, 1]) {
-        wallRun(scene, 168, sx * 118, 734, Math.PI / 2, 6.2);
+        for (const cz of [584, 618]) {
+          const c = GG.build.createCorridor({
+            length: 26, depth: 10, h: 4.4, roofH: 3.6, info: null
+          });
+          add(scene, c, { x: sx * 100, z: cz, ry: sx > 0 ? -Math.PI / 2 : Math.PI / 2 });
+        }
+        /* 阙左门（东）/ 阙右门（西）：午门左右稍南，坐西朝东 / 坐东朝西，
+           面阔三间单檐歇山，出门东为太庙、西为社稷坛，门外有下马碑。 */
+        HALL({
+          x: sx * 100, z: 556, ry: sx > 0 ? Math.PI / 2 : -Math.PI / 2,
+          info: null, plaque: sx > 0 ? '阙左门' : '阙右门',
+          w: 15, d: 10, h: 7, roofH: 5.5, style: 'xieshan',
+          tiers: 1, tierH: 1.2, eave: 1.6
+        });
       }
-      wallRun(scene, 240, 0, 800, 0, 6.2);
+
+      // 千步廊：天安门到大清门之间的长街，两侧连檐通脊的敞廊
+      /* 《古今图书集成》："大清门在天安门正南，中为驰道，东西长廊，
+         名千步廊。"旧版是两道 6.2 m 高墙 —— 那是院墙，不是廊。
+         千步廊是带柱列的敞廊，长街上才有节奏，也才挡得住两侧的民居。 */
+      for (const sx of [-1, 1]) {
+        const c = GG.build.createCorridor({
+          length: 76, depth: 11, h: 5.0, roofH: 4.0, info: null
+        });
+        add(scene, c, { x: sx * 118, z: 838, ry: sx > 0 ? -Math.PI / 2 : Math.PI / 2 });
+      }
       // 大清门（明代大明门，清代大清门）
       const dqm = GG.build.createGateTower({
         w: 36, d: 13, h: 9.5,
@@ -1691,7 +1818,7 @@
         doors: 3, wings: false, style: 'xieshan',
         info: INFO.daqingmen, plaque: '大清门'
       });
-      add(scene, dqm, { x: 0, z: 818 });
+      add(scene, dqm, { x: 0, z: 890 });
       // 天安门：外城正门，重檐歇山顶，城台开五门
       const tam = GG.build.createGateTower({
         w: 66, d: 25, h: 12.5,
@@ -1699,14 +1826,14 @@
         doors: 5, wings: false, style: 'xieshan',
         info: INFO.tiananmen, plaque: '天安门'
       });
-      add(scene, tam, { x: 0, z: 700 });
+      add(scene, tam, { x: 0, z: 792 });
       // 天安门前的铜狮与华表
-      for (const sx of [-1, 1]) lion(scene, sx * 17, 726, sx > 0 ? -0.2 : 0.2);
+      for (const sx of [-1, 1]) lion(scene, sx * 17, 812, sx > 0 ? -0.2 : 0.2);
       {
         const orn2 = [];
         for (const sx of [-1, 1]) {
-          orn2.push(GG.geo.xform(new THREE.CylinderGeometry(0.7, 0.9, 9, 10), { x: sx * 30, y: 4.5, z: 744 }));
-          orn2.push(GG.geo.box(2.6, 0.6, 2.6, { x: sx * 30, y: 9, z: 744 }));
+          orn2.push(GG.geo.xform(new THREE.CylinderGeometry(0.7, 0.9, 9, 10), { x: sx * 30, y: 4.5, z: 824 }));
+          orn2.push(GG.geo.box(2.6, 0.6, 2.6, { x: sx * 30, y: 9, z: 824 }));
         }
         const om = new THREE.Mesh(GG.geo.merge(orn2), M.darkStone);
         om.castShadow = true;
@@ -1719,7 +1846,7 @@
         doors: 3, wings: false, style: 'xieshan',
         info: INFO.duanmen, plaque: '端门'
       });
-      add(scene, dm, { x: 0, z: 590 });
+      add(scene, dm, { x: 0, z: 656 });
 
       // 太庙（劳动人民文化宫）：午门东南、中轴东侧的皇家祖庙
       const TM = { x: 295, z: 720, w: 190, d: 148 };

@@ -1260,6 +1260,72 @@
     w.castShadow = true;
     w.receiveShadow = true;
     group.add(w);
+    /* ---------- 紫禁城城墙的做法 ----------
+       外沿一道堞墙（高 1.34 m、厚 0.37 m），顶上立"品"字形垛口；
+       内沿一道宇墙（低于堞墙），顶覆琉璃扣脊瓦；中间海墁城砖。
+       这与内城 / 外城"整圈通长压顶 + 垛口"不是一回事：宫城的两道矮墙
+       各自独立，垛口之间留瞭望口，人可以走在两道墙中间。
+       查故宫博物院《紫禁城的城垣》：外墙堞墙通高 1.34 m、厚 0.37 m，
+       内侧女儿墙略低 —— 旧版本按"红墙 + 双道琉璃压顶、没有垛口"做，
+       是把宫城当成了园墙，墙顶因此完全读不出"可以站人"的厚度。 */
+    if (cfg.rampart) {
+      const bh = cfg.crenelH || 1.34;       // 堞墙总高
+      const bt = cfg.crenelT || 0.37;       // 堞墙厚
+      const uw = cfg.parapetH || 1.0;       // 宇墙高（低于堞墙）
+      const pitch = cfg.pitch || 2.2;       // 垛距
+      const zo = -(T / 2 - bt / 2 - 0.06);  // 外侧（局部 -Z）
+      const zi = T / 2 - bt / 2 - 0.06;     // 内侧（局部 +Z）
+
+      // 堞墙下段通长、上段按垛距立垛，垛口自然成"品"字形
+      const solidH = bh * 0.42, merlonH = bh - solidH;
+      const merlonW = pitch * 0.56;
+      const parts = [G.box(L, solidH, bt, { y: H + solidH / 2, z: zo })];
+      const caps = [];
+      const n = Math.max(1, Math.floor(L / pitch));
+      for (let i = 0; i < n; i++) {
+        const x = -L / 2 + pitch * (i + 0.5);
+        parts.push(G.box(merlonW, merlonH, bt, {
+          x, y: H + solidH + merlonH / 2, z: zo
+        }));
+        caps.push(G.box(merlonW + 0.26, 0.14, bt + 0.44, {
+          x, y: H + bh + 0.07, z: zo
+        }));
+      }
+      const mm = new THREE.Mesh(G.merge(parts), bodyMat);
+      mm.castShadow = true;
+      mm.receiveShadow = true;
+      group.add(mm);
+      const cm = new THREE.Mesh(G.merge(caps), capMat);
+      cm.castShadow = true;
+      group.add(cm);
+
+      // 宇墙：内侧一道矮墙，压黄琉璃扣脊瓦
+      const uwall = new THREE.Mesh(
+        G.fitUV(new THREE.BoxGeometry(L, uw, bt), 0.3, uw), bodyMat
+      );
+      uwall.position.set(0, H + uw / 2, zi);
+      uwall.castShadow = true;
+      uwall.receiveShadow = true;
+      group.add(uwall);
+      const ucap = new THREE.Mesh(
+        new THREE.BoxGeometry(L + 0.2, 0.18, bt + 0.46), capMat
+      );
+      ucap.position.set(0, H + uw + 0.09, zi);
+      ucap.castShadow = true;
+      group.add(ucap);
+
+      // 两道墙之间的海墁城砖
+      const walk = new THREE.Mesh(
+        G.fitUV(new THREE.BoxGeometry(L, 0.14, T - bt * 2 - 0.24), 0.42, null), M.stone
+      );
+      walk.position.y = H + 0.07;
+      walk.receiveShadow = true;
+      group.add(walk);
+
+      group.userData.isBuilding = false;
+      return group;
+    }
+
     /* 压顶琉璃 */
     if (cfg.crenel) {
       const cap = new THREE.Mesh(new THREE.BoxGeometry(L + 0.5, 0.9, T + 1.1), capMat);
@@ -1273,8 +1339,9 @@
       /* 院墙压顶：两坡瓦顶比一块方盒子更像"墙帽"。
          两块斜板 + 一道脊，坡度按墙厚推，UV 按物理尺寸铺。
          厚墙（皇城）用 capRise / capOver 把帽顶做陡、做出檐。
-         doubleCap：宫城城墙的做法 —— 内外各一道琉璃瓦压顶，
-         中间留走道。紫禁城城墙是平滑红墙加黄琉璃瓦顶，没有垛口。 */
+         doubleCap：内外各一道琉璃瓦压顶、中间留走道的做法。
+         v2.7 起宫城城墙改走上面的 rampart 分支（真形制是外堞墙 + 内宇墙），
+         这里只剩历史实现，当前没有调用方 —— 新代码不要再用它做宫城城墙。 */
       if (cfg.doubleCap) {
         const rise = cfg.capRise || 0.5;
         const over = cfg.capOver == null ? 0.3 : cfg.capOver;

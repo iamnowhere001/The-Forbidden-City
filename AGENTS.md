@@ -14,7 +14,7 @@
 | 打开 `index.html` 即运行 | 需要 `npm install` / 构建链的项目 |
 | 原生 JS + 本地 Three.js r149 | TypeScript、ES Module、打包器 |
 
-当前内容量（`node tools/stats.js`，2026-11-05）：98 条词条，97 条挂载到场景实体（`御花园` 为区域词条），77 块匾额（65 显式 + 六宫 12 自动），5 条导览线 / 59 站、6 组清单 / 59 项，引导覆盖 97 / 98，14034 行 JS。已打的最新 tag 是 `v2.3`；工作区为 v2.6 内容（M7 玩法 + 实用优先 + 精美优先），见 [CHANGELOG.md](./CHANGELOG.md)。
+当前内容量（`node tools/stats.js`，2026-11-07）：98 条词条，97 条挂载到场景实体（`御花园` 为区域词条），81 块匾额（69 显式 + 六宫 12 自动），5 条导览线 / 59 站、6 组清单 / 59 项，引导覆盖 97 / 98，14230 行 JS。已打的最新 tag 是 `v2.3`；工作区为 v2.7 内容（M7 玩法 + 实用优先 + 精美优先 + 南半部补厚度），见 [CHANGELOG.md](./CHANGELOG.md)。
 
 ## 二、运行与版本
 
@@ -105,7 +105,7 @@ body:  three.min.js → sky → water → weather → orbit → renderer
 3. **不要注册没有名字的亭、廊、值房**：会变成“点得到、打开是空卡”的幽灵条目，也会拖慢射线检测。
 4. **拾取取最外层**：`Picker.pickAt` 从命中点向上爬到最外层 `isBuilding` 祖先。城门楼的正楼自己带 `isBuilding`，不能在第一个命中祖先停下。
 5. **机位只有一份**：`GG.CONFIG.views`。按钮、键盘、`?view=` 全部从它推导，不要在 `app.js` 或 `index.html` 另写一套。
-6. **形制分档**：和玺彩画 `MAT.caihuaHexi` 与 `cfg.hexi`；旋子 `MAT.caihua`。宫墙用 `createWall({ crenel: false, doubleCap: true })`；垛口只给内城/外城防御墙（`crenel: true`）。写反整圈宫墙会变成城墙。
+6. **形制分档**：和玺彩画 `MAT.caihuaHexi` 与 `cfg.hexi`；旋子 `MAT.caihua`。三段墙是三套参数，别混：院墙 `createWall({ crenel: false })`（两坡墙帽）；宫城城墙 `createWall({ rampart: true, t: 8, h: 9.9 })`（外侧堞墙带品字垛口 + 内侧宇墙 + 顶面海墁，墙厚 8 m）；内城 / 外城防御墙 `createWall({ crenel: true })`（通长压顶 + 垛口）。v2.6 及以前把宫城城墙做成 `doubleCap` 的薄红墙、并声称「紫禁城城墙没有垛口」，是错的——故宫博物院《紫禁城的城垣》明载外墙堞墙通高 1.34 m、厚 0.37 m，内侧另有女儿墙。
 7. **屋顶只支持四种**：`hip` / `xieshan` / `gable` / `pyramid`。角楼的十字歇山是两个 `roofGeometry` 正交拼合，不是 `style`；盝顶未实现，词条里不要写。
 8. **日照时间轴**：`t = 0 / 1` 深夜，`0.25` 日出，`0.5` 正午，`0.75` 日落。这是 v2.2 之后的语义，旧基线不可直接比。**别和朝代对比混淆**：`?era=ming|qing` 只切说明文字，不改几何、不动日照。
 9. **玩法边界**：完成条件是「看到即完成」，判定统一复用 `ui.hasVisited()`，不另存进度、不引入积分 / 排行 / 连续打卡。清单第三组是「五处点景」——日晷、嘉量、铜鼎没有词条，硬做会出现点开是空卡的幽灵条目。

@@ -164,7 +164,15 @@ debug → config → i18n → three → sky → water → weather → orbit → 
 | 墙顶 | 黄琉璃 `MAT.tileCapYellow` | 坛庙用绿 `MAT.tileCapGreen` | `createWall` 的 `capMat`，默认黄 |
 | 门窗 | 三交六椀菱花（全楼统一） | 同左，夜间自发光压到 55% | `latticeCanvas` / `MAT.latticeDim` |
 
-**宫城城墙与内城 / 外城城墙是两种东西**：宫城是平滑红墙 + 黄琉璃瓦双道压顶（`createWall({ crenel: false, doubleCap: true })`），不设垛口；垛口只属于内城、外城那种防御性城墙（`crenel: true`）。写反了整圈宫墙会变成城墙。
+**三段墙是三套做法，别混**：
+
+| 类别 | 调用 | 形制 |
+| --- | --- | --- |
+| 院墙 / 宫墙 | `createWall({ crenel: false })` | 两坡琉璃墙帽，不设垛口 |
+| 紫禁城城墙 | `createWall({ rampart: true })` | 墙身 h 9.9 / t 8.0（真实底宽 8.62、顶宽 6.66）；外侧堞墙 1.34 m 高、0.37 m 厚，按 2.2 m 垛距立品字垛口；内侧宇墙 1.0 m，压黄琉璃；顶面海墁城砖 |
+| 内城 / 外城防御墙 | `createWall({ crenel: true })` | 通长压顶 + 垛口，灰砖 |
+
+v2.6 及以前把紫禁城城墙当成「平滑红墙 + 双道压顶、没有垛口」（`doubleCap`），墙厚只给 2.6 m。这是把宫城当成了园墙：真实城垣高 9.90 m、底宽 8.62 m，顶部外侧砌堞墙与品字形垛口（通高 1.34 m、厚 0.37 m），内侧砌女儿墙。参数依据见故宫博物院《紫禁城的城垣》。
 
 ---
 

@@ -661,8 +661,9 @@
     function blocked(x, z) {
       /* 宫城 + 护城河 */
       if (Math.abs(x) < 470 && Math.abs(z) < 590) return true;
-      /* 千步廊（大清门—天安门之间的御道）两侧留空 */
-      if (Math.abs(x) < 150 && z > 640 && z < 840) return true;
+      /* 午门—端门—天安门—大清门之间的中轴院落两侧留空：
+         这一段是朝房、太庙街门、千步廊的地盘，不能长四合院 */
+      if (Math.abs(x) < 150 && z > 540 && z < 900) return true;
       /* 景山与寿皇殿 */
       if (Math.hypot(x, z + 880) < 235) return true;
       if (Math.abs(x) < 80 && z < -1000 && z > -1160) return true;
