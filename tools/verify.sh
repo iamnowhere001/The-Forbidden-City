@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # ============================================================
-# 一键验证 —— 把 ROADMAP 变更控制第 3 条的发版检查变成一条命令
+# 一键验证 —— 把 ROADMAP 变更控制章节的发版检查变成一条命令
 #
 #   tools/verify.sh                # 静态档：语法 / 顺序 / 统计 / 断言 / 文档 / vendor
 #   tools/verify.sh --browser      # 追加无头 Chrome 运行时探针
@@ -131,7 +131,7 @@ fi
 if [ "$VISUAL" = "1" ]; then
   printf '\n视觉档\n'
   if ! python3 -c 'import PIL' >/dev/null 2>&1; then
-    skip "十机位截图 + 结构 RMSE 回归" "缺 pillow；见 docs/dev-tooling.md 第五节的临时 venv"
+    skip "十机位截图 + 结构 RMSE 回归" "缺 pillow；见 docs/dev-tooling.md 第三节的临时 venv"
   elif ! chrome_available; then
     skip "十机位截图 + 结构 RMSE 回归" "找不到本机 Chrome"
   else
