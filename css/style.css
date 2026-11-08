@@ -292,6 +292,24 @@ canvas#scene {
   background: rgba(217, 182, 97, 0.08);
   color: var(--paper);
 }
+/* v3.2 E10：命中原因小标签，空值由 :empty 收起，不占搜索前的空间 */
+.li-name {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.li-why {
+  flex: none;
+  font-size: 9.5px;
+  letter-spacing: 0.06em;
+  color: rgba(217, 182, 97, 0.92);
+  border: 1px solid rgba(217, 182, 97, 0.3);
+  border-radius: 2px;
+  padding: 1px 5px;
+}
+.li-why:empty { display: none; }
 .li:hover .dot { background: var(--gold); }
 .li.active {
   color: var(--gold);
@@ -664,6 +682,16 @@ body.hide-ui #info {
   color: #f0d692;
 }
 .tour-notice[hidden] { display: none; }
+/* v3.2 E8：跨区域抬升转场期间的提示，落地后隐藏 */
+.tour-transit {
+  margin-top: 8px;
+  padding-left: 8px;
+  border-left: 2px solid var(--gold);
+  font-size: 10.5px;
+  letter-spacing: 0.06em;
+  color: #f0d692;
+}
+.tour-transit[hidden] { display: none; }
 
 /* 导览路线切换 */
 .tour-routes {
@@ -966,6 +994,19 @@ body.hide-ui #stats { display: none; }
   padding: 0 2px;
 }
 #quest-toast button:hover { color: #fff; }
+/* v3.2 E9：完成提示里的「接下来」，与 × 关闭键区分开 */
+#quest-toast #quest-toast-next {
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  white-space: nowrap;
+  color: #f0d692;
+  background: rgba(217, 182, 97, 0.1);
+  border: 1px solid rgba(217, 182, 97, 0.5);
+  border-radius: 2px;
+  padding: 4px 9px;
+}
+#quest-toast #quest-toast-next:hover { background: rgba(217, 182, 97, 0.2); color: #fff; }
+#quest-toast-next[hidden] { display: none; }
 
 /* 朝代 tab 与差异清单 */
 #era-tabs { display: flex; gap: 6px; margin-top: 14px; }
@@ -1134,26 +1175,49 @@ body.eras-on #sidebar {
   }
 }
 
-/* 结构化字段：形制 / 尺度 / 现状 */
+/* ---------------- v3.2 E7：结构化字段与形制示意图 ----------------
+   两组字段 + 一张程序化生成的 inline SVG（ui.js 的 formDiagram），
+   没有外部图片，也不进截图基线的信息卡以外的区域。 */
 .info-meta {
   margin: 14px 0 0;
   padding-top: 12px;
   border-top: 1px solid rgba(217, 182, 97, 0.14);
+}
+.fact-group { margin-top: 12px; }
+.fact-group:first-child { margin-top: 0; }
+.fact-cap {
+  font-size: 10px;
+  letter-spacing: 0.18em;
+  color: rgba(217, 182, 97, 0.72);
+  margin-bottom: 6px;
+}
+.fact-group dl {
   display: grid;
   grid-template-columns: 3.4em 1fr;
   gap: 7px 10px;
   font-size: 11.5px;
   line-height: 1.75;
 }
-.info-meta dt {
-  color: rgba(217, 182, 97, 0.85);
-  letter-spacing: 0.1em;
+.fact-group dt { color: rgba(217, 182, 97, 0.85); letter-spacing: 0.1em; }
+.fact-group dd { margin: 0; color: rgba(242, 234, 217, 0.6); }
+.info-diagram {
+  height: 84px;
+  margin: 0 0 8px;
+  padding: 2px 4px;
+  border: 1px solid rgba(217, 182, 97, 0.16);
+  border-radius: 2px;
+  background: rgba(217, 182, 97, 0.035);
 }
-.info-meta dd {
-  margin: 0;
-  color: rgba(242, 234, 217, 0.6);
-}
+.info-diagram svg { display: block; width: 100%; height: 100%; }
 .info-meta[hidden] { display: none; }
+.rel-tag {
+  margin-right: 5px;
+  font-size: 9px;
+  letter-spacing: 0.06em;
+  color: var(--gold);
+  opacity: 0.78;
+}
+.rel-item[data-tag="route"] { border-color: rgba(217, 182, 97, 0.55); }
 
 /* 史料与考据（可折叠） */
 .info-note {

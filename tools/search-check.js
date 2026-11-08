@@ -113,16 +113,45 @@ check('模糊音 score 2', !!zonghe && zonghe.score === 2);
 check('错字容错 score 3', !!typoZh && typoZh.score === 3);
 check('无意义串不误命中', run('xyzxyz').length === 0, run('xyzxyz').map((x) => x.name).join(','));
 
+console.log('\n命中原因（v3.2 E10）');
+/* field 只服务展示，score / kind 的四级语义必须一个字都没动 */
+check('中文名称命中 field=name', SEARCH.match(INFO.taihedian, '太和殿', '', '').field === 'name');
+check('拼音命中 field=py', SEARCH.match(INFO.taihedian, 'taihe', '', '').field === 'py',
+  SEARCH.match(INFO.taihedian, 'taihe', '', '').field);
+check('正文命中 field=desc', SEARCH.match(INFO.wenyuange, '四库全书', '', '').field === 'desc',
+  SEARCH.match(INFO.wenyuange, '四库全书', '', '').field);
+check('模糊音命中带拼音字段',
+  ['py', 'pyi', 'en'].includes(SEARCH.match(INFO.zhonghedian, 'zonghedian', '', '').field));
+check('中文错字命中 field=name', SEARCH.match(INFO.taihedian, '太和店', '', '').field === 'name');
+check('四级 score 仍是 0/1/2/3',
+  [
+    SEARCH.match(INFO.taihedian, 'taihe', '', '').score,
+    SEARCH.match(INFO.wenyuange, '四库全书', '', '').score,
+    SEARCH.match(INFO.zhonghedian, 'zonghedian', '', '').score,
+    SEARCH.match(INFO.taihedian, '太和店', '', '').score
+  ].join(',') === '0,1,2,3');
+const reasons = [['title', 'name'], ['title', 'py'], ['body', 'desc'], ['sound', 'py'], ['typo', 'name']]
+  .map(([k, f]) => SEARCH.reason(k, f));
+check('reason 覆盖名称 / 拼音 / 正文 / 模糊音 / 错字且双语齐全',
+  reasons.every((r) => r.zh && r.en) && new Set(reasons.map((r) => r.zh)).size === 5,
+  reasons.map((r) => r.zh).join('/'));
+
 console.log('\n导览路线');
 require(path.resolve(__dirname, '../js/data/tour.js'));
 const TOUR = window.GG.TOUR;
 const names = new Set(Object.values(INFO).map((v) => v.name));
+const byName = new Map(Object.values(INFO).map((v) => [v.name, v]));
 const routeIds = TOUR.routes.map((r) => r.id);
 check('路线 id 不重复', new Set(routeIds).size === routeIds.length, routeIds.join(','));
 for (const r of TOUR.routes) {
   const miss = r.stops.filter((s) => !names.has(s.target)).map((s) => s.target);
   check(`${r.id}：${r.stops.length} 站全部有词条`, miss.length === 0, '缺：' + miss.join(','));
-  check(`${r.id}：有中文与英文字幕`, r.stops.every((s) => s.zh && s.en), '缺字幕');
+  /* v3.2 E8：字幕只复述 info.js 已有正文，路线数据里不再另写一套史料 */
+  check(`${r.id}：站点不另写自撰字幕`, r.stops.every((s) => !s.zh && !s.en), '仍有自撰字幕');
+  check(`${r.id}：每站词条都有正文可复述`,
+    r.stops.every((s) => byName.has(s.target) && !!byName.get(s.target).desc), '缺正文');
+  check(`${r.id}：站点只写 target 与 dwell`,
+    r.stops.every((s) => s.target && s.dwell > 0), 'dwell 异常');
   check(`${r.id}：站数在 8–16 之间`, r.stops.length >= 8 && r.stops.length <= 16,
     String(r.stops.length));
   check(`${r.id}：只走有实体的词条`,

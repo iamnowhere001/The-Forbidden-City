@@ -72,25 +72,27 @@
     return false;
   }
 
-  /** 返回 null（不命中）或 { score, kind }。cat / era 与旧版语义一致 */
+  /** 返回 null（不命中）或 { score, kind, field }。cat / era 与旧版语义一致。
+      field 只服务于「为什么命中」的展示，score / kind 的四级语义一个字未改。 */
   function match(info, q, cat, era) {
     if (!info) return null;
     if (cat && info.cat !== cat) return null;
     if (era && !String(info.year || '').includes(era)) return null;
     const s = String(q || '').trim().toLowerCase();
-    if (!s) return { score: 0, kind: 'all' };
+    if (!s) return { score: 0, kind: 'all', field: '' };
 
     const head = HEAD.map((k) => String(info[k] || '').toLowerCase());
-    if (head.some((v) => v.includes(s))) return { score: 0, kind: 'title' };
+    const hi = head.findIndex((v) => v.includes(s));
+    if (hi >= 0) return { score: 0, kind: 'title', field: HEAD[hi] };
     const body = BODY.map((k) => String(info[k] || '').toLowerCase());
-    if (body.some((v) => v.includes(s))) return { score: 1, kind: 'body' };
+    const bi = body.findIndex((v) => v.includes(s));
+    if (bi >= 0) return { score: 1, kind: 'body', field: BODY[bi] };
 
     const latin = /^[a-z]+$/.test(s);
     if (latin) {
       const nq = norm(s);
-      if (['py', 'pyi', 'en'].some((k) => norm(info[k]).includes(nq))) {
-        return { score: 2, kind: 'sound' };
-      }
+      const nk = ['py', 'pyi', 'en'].find((k) => norm(info[k]).includes(nq));
+      if (nk) return { score: 2, kind: 'sound', field: nk };
       if (s.length >= 4) {
         for (const k of ['py', 'pyi', 'en']) {
           const raw = String(info[k] || '').toLowerCase();
@@ -98,18 +100,32 @@
           /* 英文名按单词比，避免跨词窗口把不相关的词凑成命中 */
           const parts = k === 'en' ? raw.split(/\s+/) : [raw];
           if (parts.some((p) => fuzzyIncludes(p, s, 1, true))) {
-            return { score: 3, kind: 'typo' };
+            return { score: 3, kind: 'typo', field: k };
           }
         }
       }
     } else if (s.length >= 3) {
       /* 中文只比名称：正文动辄百字，开容错会满屏误命中 */
       if (fuzzyIncludes(info.name, s, 1, false)) {
-        return { score: 3, kind: 'typo' };
+        return { score: 3, kind: 'typo', field: 'name' };
       }
     }
     return null;
   }
 
-  GG.search = { norm, near, fuzzyIncludes, match };
+  /** 命中原因的唯一口径：ui.js 的侧栏标签 / 搜索播报与 search-check.js 共用。
+      四类对应 ROADMAP E10：名称 / 正文 / 拼音 / 模糊音，另加错字容错。 */
+  function reason(kind, field) {
+    if (kind === 'sound') return { zh: '模糊音', en: 'sound-alike' };
+    if (kind === 'typo') return { zh: '错字', en: 'typo' };
+    if (kind === 'body') return { zh: '正文', en: 'text' };
+    if (kind === 'title') {
+      return field === 'py' || field === 'pyi'
+        ? { zh: '拼音', en: 'pinyin' }
+        : { zh: '名称', en: 'name' };
+    }
+    return { zh: '', en: '' };
+  }
+
+  GG.search = { norm, near, fuzzyIncludes, match, reason };
 })();

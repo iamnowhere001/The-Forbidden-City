@@ -16,7 +16,7 @@
 | 打开 `index.html` 即运行 | 需要 `npm install` / 构建链的项目 |
 | 原生 JS + 本地 Three.js r187（自打 IIFE） | TypeScript、ES Module、运行时打包器 |
 
-当前内容量（`node tools/stats.js`，2026-11-08）：98 条词条，97 条挂载到场景实体（`御花园` 为区域词条），85 块匾额（73 显式 + 六宫 12 自动），5 条导览线 / 59 站、6 组清单 / 59 项，引导覆盖 97 / 98，15464 行 JS。A1 / A5 / `file://` 直开的人工记录栏仍空：v3.1 按维护者指令以**模拟**代替，结果与「非人工验收」标注见 [人工验收清单](docs/release-checklist.md)，脚本不代打勾；其余验收由 `tools/verify.sh` 闭环。见 [CHANGELOG.md](./CHANGELOG.md)。
+当前内容量（`node tools/stats.js`，2026-11-08）：98 条词条，97 条挂载到场景实体（`御花园` 为区域词条），85 块匾额（73 显式 + 六宫 12 自动），5 条导览线 / 59 站、6 组清单 / 59 项，引导覆盖 97 / 98，15752 行 JS。工作区已完成 v3.1 + v3.2（均未打 tag）。A1 / A5 / `file://` 直开的人工记录栏仍空：v3.1 按维护者指令以**模拟**代替，结果与「非人工验收」标注见 [人工验收清单](docs/release-checklist.md)，脚本不代打勾；其余验收由 `tools/verify.sh` 闭环。见 [CHANGELOG.md](./CHANGELOG.md)。
 
 ## 二、运行与版本
 
@@ -108,6 +108,7 @@ body:  three.min.js → sky → water → weather → orbit → renderer
 13. **布局阶段的随机数流不能改**：`textures.js` 的 `plaqueCanvas()` 里那段 1400 次 `Math.random` 噪点循环是懒生成、在布置建筑时才跑，删掉或改次数都会让 `?seed=1` 之后的树位、散布整体漂移。新增按需生成的贴图（如 `GG.getStele()`）必须**零 `Math.random`**；`city.js` / `tiantan.js` 本来就不碰 `Math.random`（前者独立 LCG、后者整数哈希），改 `blocked()` 只会重排那一带院落。
 14. **南轴（v3.0）**：外金水河 `x=±260`（全长 520 m）、穿过 `x=±196` 皇城折返墙的三孔水关（`z 862…882`）；千步廊 `createCorridor({ bays })` 每侧 110 + 34 间、柱距 3.76 m，不传 `bays` 的连房保持旧柱距；长安左右门与 T 字广场外墙用**皇城规格**（h 7.5 / t 3.2）而非院墙。改这几个数要同步 `city.js` 的 `blocked()` 与 `docs/architecture.md` 的南轴表。
 15. **首次打开（v3.1）**：`CONFIG.start` 是推荐起点的唯一来源（`view` / `label` / `quest` / `tour`），`CONFIG.label.defaultGroup` 让「全部」不再是默认值；`startPath()` 是按钮与 `?start=1` 深链共用的唯一落位函数，推荐卡按钮的「开始 / 下一处 / 已走完」不另存进度，只复用 `ui.visited`。**`?labelgroup=` 空值必须继续表示「全部」**：`tools/shot.sh` 的 `QEXTRA` 与 `tools/fps-bench.js` 的 URL 都靠它保住 v3.0 十机位基线与 v2.6 帧率口径，删掉会让整批 RMSE 因标签数量变化失真。清单六组是折叠的 `<button>` 组头，新增组要跟着写 `aria-expanded` / `aria-controls`。
+16. **读得下去（v3.2）**：导览字幕**只**从 `info.desc` 取，`js/data/tour.js` 的站点只写 `target` / `dwell`，不要再加自撰史料；跨区域转场参数只在 `CONFIG.tour`，弧线由 `Views.transitPose()` 统一算（飞行与 `?transit=` 截图共用同一份控制点），切线先找同名站续播、落地后才 `_schedule()`。清单组内顺序由 `app.js` 的 `spatialOrder()` 按场景坐标算，数据文件只当集合；完成提示的「接下来」仍只认 `ui.hasVisited()`。命中原因只有 `GG.search.reason(kind, field)` 一份，`search.js` 的四级 `score` / `kind` 不许改。形制示意图是 `ui.js` 的 `formDiagram()` 生成的 inline SVG，零外部素材、零 `Math.random`（布局阶段随机流铁律见第 13 条）。
 
 ## 五、扩展要点（完整步骤见 architecture.md 第六节）
 
@@ -147,18 +148,18 @@ body:  three.min.js → sky → water → weather → orbit → renderer
 
 ```bash
 tools/verify.sh                # 静态档：语法 / 加载顺序 / 统计 / 断言 / 文档数字 / vendor
-tools/verify.sh --browser      # 追加运行时探针（pick / v24 / v25 / entry / deepLink / lod / file-check）
+tools/verify.sh --browser      # 追加运行时探针（pick / v24 / v25 / entry / cards / tour / deepLink / lod / file-check）
 tools/verify.sh --visual       # 再追加十机位截图 + 结构 RMSE 回归（pillow 可用 DIFF_PY= 指向临时 venv）
 tools/release.sh <tag>         # 验证 → 人工检查关卡 → 分发包 → 本地 annotated tag
 ```
 
 `verify.sh` 把 [ROADMAP.md](./ROADMAP.md) 变更控制章节的发版清单变成一条命令；静态档不需要浏览器与 GPU。加载顺序契约在 `tools/load-order.json`，改 `<script>` 顺序或新增模块必须同步它；文档数字由 `check-docs.js` 对 `stats.js --json` 校验。
 
-数据断言：`node tools/stats.js`（`--json` / `--plaques`）与 `node tools/search-check.js`（83 条）。改词条 / 挂载后跑前者并同步 README 状态表；改拼音、分类、导览站点、清单分组、`rel`、`js/search.js` 后跑后者。搜索断言直接 require `js/search.js`，**不要在测试里另写一套命中规则**。`stats.js` 靠正则扫挂载写法，新增写法要同步脚本，否则静默漏计。
+数据断言：`node tools/stats.js`（`--json` / `--plaques`）与 `node tools/search-check.js`（100 条）。改词条 / 挂载后跑前者并同步 README 状态表；改拼音、分类、导览站点、清单分组、`rel`、`js/search.js` 后跑后者。搜索断言直接 require `js/search.js`，**不要在测试里另写一套命中规则**；v3.2 起 `field` / `reason` 也在这里断言。`stats.js` 靠正则扫挂载写法，新增写法要同步脚本，否则静默漏计。
 
-运行时探针：`tools/probe.sh pick | layers | stats | water | city | fps | v24 | v25 | entry | deepLink <q> | lod`，另有 `node tools/file-check.js` 做 `file://` 直开模拟（**不是真人双击**）；逐项用途与 `q=` 的编码要求见 [dev-tooling.md](docs/dev-tooling.md) 第六节。`entry` 断言真实默认状态（前朝分组 / 中轴机位 / 折叠组头），`v25` 开头显式 `setLabelGroup('')` 回到「全部」以沿用 v2.5 口径，两者不要合并。截图回归：`tools/shot.sh <目录>` + `python3 tools/diff.py tools/baseline/v3.0 <目录>`，当前对照基准是 `tools/baseline/v3.0/`（Metal + `seed=1` + `still=1` + `time=noon`），结构 RMSE 阈值 2.0%；两套渲染后端不能跨后端逐像素比。
+运行时探针：`tools/probe.sh pick | layers | stats | water | city | fps | v24 | v25 | entry | cards | tour | deepLink <q> | lod`，另有 `node tools/file-check.js` 做 `file://` 直开模拟（**不是真人双击**）；逐项用途与 `q=` 的编码要求见 [dev-tooling.md](docs/dev-tooling.md) 第六节。`entry` 断言真实默认状态（前朝分组 / 中轴机位 / 折叠组头），`v25` 开头显式 `setLabelGroup('')` 回到「全部」以沿用 v2.5 口径，两者不要合并；`cards` 抽查 6 类信息卡，`tour` 逐站走完六宫线 / 京师线并核对转场弧线。转场出图用 `?transit=<路线>:<站号>:<进度>`（`tools/shot.sh "name:transit=outer:3:0.5"`），与 `start` / `tour` 互斥。截图回归：`tools/shot.sh <目录>` + `python3 tools/diff.py tools/baseline/v3.0 <目录>`，当前对照基准是 `tools/baseline/v3.0/`（Metal + `seed=1` + `still=1` + `time=noon`），结构 RMSE 阈值 2.0%；两套渲染后端不能跨后端逐像素比。
 
-最低门槛：控制台无报错、`probe.sh pick` 无未命中、`search-check.js` 全绿；改 v2.4 三块交互补 `v24`，改搜索 / 标注 / 深链 / 无障碍补 `v25` 与 `deepLink`，改默认状态 / 主路径 / 清单折叠补 `entry`，改 `file://` 可运行性补 `file-check.js`。`GG.errors` 收集脚本异常，页面顶部出现红色错误浮层时先修它。
+最低门槛：控制台无报错、`probe.sh pick` 无未命中、`search-check.js` 全绿；改 v2.4 三块交互补 `v24`，改搜索 / 标注 / 深链 / 无障碍补 `v25` 与 `deepLink`，改默认状态 / 主路径 / 清单折叠补 `entry`，改信息卡 / 示意图 / 互链补 `cards`，改导览字幕 / 转场 / 续播补 `tour`，改 `file://` 可运行性补 `file-check.js`。单个探针看门狗默认 150 s（`PROBE_WATCHDOG=` 可覆盖）。`GG.errors` 收集脚本异常，页面顶部出现红色错误浮层时先修它。
 
 ## 九、易踩的坑
 
@@ -185,6 +186,8 @@ tools/release.sh <tag>         # 验证 → 人工检查关卡 → 分发包 →
 | LOD 用 `scene.remove` 隐藏建筑 | 世界坐标几何丢变换，`pick` 掉 12 条。用 `visible=false`。 |
 | 改天候只核对材质色 | `renderer.setSun` 读 `GG.weather.tint`；该对象没导出时天空与雾完全不变。 |
 | 截图 / 帧率 URL 漏掉 `labelgroup=` 空值 | v3.1 起默认只显示「前朝」标注，标签密度和 v3.0 基线不同，十机位 RMSE 会整批失真；空值显式回到「全部」。 |
+| 往 `data/tour.js` 站点里加 `zh` / `en` 字幕 | 字幕又变成第二套史料，`search-check.js` 的「站点不另写自撰字幕」直接失败；v3.2 起字幕一律取 `info.desc` | 要补内容改词条正文，不要改路线数据 |
+| `Views` 的贝塞尔把终点传成 `null` | `Cannot read properties of null (reading 'x')`，`tour` 探针整段 ERROR | 二次分支签名 `(p0, mid, p1, null, u)`、三次 `(p0, c1, c2, p1, u)`；`bezier()` 靠第 4 参是否为 `null` 分支，二次的终点在第 3 参 |
 
 ## 十、代码风格
 
@@ -204,6 +207,6 @@ tools/release.sh <tag>         # 验证 → 人工检查关卡 → 分发包 →
 - **A5 前台窗口帧率复核未做**：headless 数字不等于前台读数；用 `WINDOWED=1 VIEWS=capital node tools/fps-bench.js` 单视图复核。v3.1 只补了 headless 模拟（Metal 43.5 / 37.3 fps，与 r187 同场次 A/B 44.1 / 36.7 在 ±5% 内，draw call 零回退；SwiftShader 0.6 fps），**不覆盖 v2.6 存档基线、也不算前台读数**，见 [release-checklist.md](docs/release-checklist.md)。
 - **截图基线**：当前基准 `tools/baseline/v3.0/` 十张（Metal）；v2.4 / v2.6 – v3.0 各十张同为 Metal 历史对照，`v0.9` / `v1.2` / `v2.1` 是 SwiftShader 历史基线。r187 升级验收产物在 `tools/after/r187-final/`（最大结构 RMSE 1.117%，通过），**不新建基线**。
 - **版本号**：已打 `v3.0`，另叠加一次不占内容版本号的 r149 → r187 引擎升级；`tools/vendor.json` 是引擎版本唯一来源。
-- **人工验收**：A1 / A5 / `file://` 直开按 [release-checklist.md](docs/release-checklist.md) 以人工检查处理，结果以记录栏为准，自动化部分由 `verify.sh` 闭环。v3.1 按维护者指令用 `entry` 探针 / `fps-bench.js` 模拟档 / `file-check.js` 做了**模拟**，三张人工记录栏仍为空白；模拟不能代为打勾，v3.1 因此未打 tag。
+- **人工验收**：A1 / A5 / `file://` 直开按 [release-checklist.md](docs/release-checklist.md) 以人工检查处理，结果以记录栏为准，自动化部分由 `verify.sh` 闭环。v3.1 按维护者指令用 `entry` 探针 / `fps-bench.js` 模拟档 / `file-check.js` 做了**模拟**，三张人工记录栏仍为空白；模拟不能代为打勾。v3.2 本身没有真人验收项（信息卡与导览走查由 `cards` / `tour` 探针与转场截图闭环），但 v3.1 的人工门槛未关闭，**v3.1 / v3.2 都未打 tag**。
 
 CHANGELOG 历史条目里保留着当时的旧计数，是版本记录、不是现状；引用现状一律以 `node tools/stats.js`、`tools/probe.sh city` 与 README 为准。

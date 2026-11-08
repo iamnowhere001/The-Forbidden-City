@@ -126,3 +126,15 @@ WINDOWED=1 VIEWS=overview node tools/fps-bench.js   # 另起一次，单视图�
 
 **仍未关闭**：A1 三名真人 / 3 轮、A5 前台窗口两机位、`file://` 真人双击（含浏览器与版本填写）。
 补完前，上面三张人工记录栏保持空白，`tools/release.sh` 的人工关卡不可声明通过。
+
+---
+
+## v3.2 验收状态（2026-11-08，无新增真人项）
+
+E7 – E10 的走查全部由脚本闭环：信息卡由 `tools/probe.sh cards` 抽查 6 类词条，导览由
+`tools/probe.sh tour` 逐站走完六宫线 / 京师线并核对转场姿态、续播与切线进度；
+转场中点出图 `tools/after/v3.2/transit_inner.png` 与 `transit_outer.png`（`?transit=` 预览态）。
+`tools/verify.sh --visual` **17 通过 / 0 失败 / 0 跳过**，十机位对 v3.0 基线最大结构 RMSE 1.179%。
+
+**上面三张人工记录栏仍然全部空白**：v3.1 的模拟不代打勾，v3.2 没有补做真人验收，也没有新增真人项。
+v3.1 / v3.2 均未打 tag、未生成 `dist/`；补完 A1 / A5 / `file://` 直开之前，不得声明发版。

@@ -88,6 +88,25 @@
     return registry.find((x) => x.userData.info && x.userData.info.name === name);
   }
 
+  /** v3.2 E9：清单组内按场景坐标排成一条空间线（南→北，再西→东）。
+      顺序在运行时算，data/quests.js 的 items 仍是唯一的条目集合。 */
+  function spatialOrder(group) {
+    const pos = new Map();
+    const v = new THREE.Vector3();
+    for (const g of registry) {
+      const info = g.userData.info;
+      if (!info || !info.name || pos.has(info.name)) continue;
+      g.getWorldPosition(v);
+      pos.set(info.name, { x: v.x, z: v.z });
+    }
+    return group.items.slice().sort((a, b) => {
+      const A = pos.get((GG.INFO[a] || {}).name);
+      const B = pos.get((GG.INFO[b] || {}).name);
+      if (!A || !B) return 0;
+      return (B.z - A.z) || (A.x - B.x);
+    });
+  }
+
   /* ============================================================
      时间
      ============================================================ */
@@ -594,7 +613,8 @@
       findEntry,
       onFocus: focusBuilding,
       onStart: startPath,
-      onShare: () => shareView({ start: true })
+      onShare: () => shareView({ start: true }),
+      orderItems: spatialOrder
     });
 
     /* 朝代对比：切换后若信息卡开着，立刻重绘那段差异注记 */
@@ -907,9 +927,12 @@
     setStep('成 金', 100);
     setTimeout(() => document.getElementById('loader').classList.add('done'), 260);
     const qStart = q.get('start') === '1';
+    /* v3.2 E8：?transit=<route>:<stop>:<u> 把相机钉在跨区域转场弧线上出图。
+       它是截图 / 探针用的预览态，不能被默认落位或自动导览覆盖。 */
+    const qTransit = q.get('transit');
     /* 无参数打开落在推荐起点（中轴），不再默认飞去全景俯瞰 */
-    if (!qv && !qp && !qStart) setTimeout(() => views.set(C.start.view), 480);
-    if (q.get('tour') === '1') setTimeout(() => tour.start(), 800);
+    if (!qv && !qp && !qStart && !qTransit) setTimeout(() => views.set(C.start.view), 480);
+    if (q.get('tour') === '1' && !qTransit) setTimeout(() => tour.start(), 800);
     if (q.get('play') === '1') setDayPlay(true);
 
     /* 空值也是有效值：?labelgroup= 显式回到「全部」，供截图 / 帧率回归使用 */
@@ -923,7 +946,13 @@
     if (q.get('fps') === '1') setTimeout(() => fps.enter({ noLock: true }), 900);
     /* ?start=1 放在最后：它收敛机位、分组、面板与清单展开状态，
        与 era / quest 同现时以这条主路径为准（朝代 id 仍保留） */
-    if (qStart) setTimeout(() => startPath(), 480);
+    if (qStart && !qTransit) setTimeout(() => startPath(), 480);
+    if (qTransit) {
+      const parts = qTransit.split(':');
+      const i = Math.max(0, parseInt(parts[1], 10) || 0);
+      const u = Math.max(0, Math.min(1, parseFloat(parts[2]) || 0.5));
+      tour.previewTransit(parts[0], i, u);
+    }
   }
 
   /* 动态分辨率结算：每秒一次，掉帧先降档、稳定两窗再升档 */

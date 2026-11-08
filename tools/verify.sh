@@ -93,10 +93,10 @@ run_probe() {
   local label="$1" case="$2" extra="${3:-}" expect="${4:-}"
   local out rc=0 bad=0
   if [ -n "$extra" ]; then
-    out="$(WATCHDOG="${PROBE_WATCHDOG:-90}" perl -e 'alarm shift; exec @ARGV' 200 \
+    out="$(WATCHDOG="${PROBE_WATCHDOG:-150}" perl -e 'alarm shift; exec @ARGV' 200 \
       tools/probe.sh "$case" "$extra" 2>&1)" || rc=1
   else
-    out="$(WATCHDOG="${PROBE_WATCHDOG:-90}" perl -e 'alarm shift; exec @ARGV' 200 \
+    out="$(WATCHDOG="${PROBE_WATCHDOG:-150}" perl -e 'alarm shift; exec @ARGV' 200 \
       tools/probe.sh "$case" 2>&1)" || rc=1
   fi
   [ "$rc" -ne 0 ] && bad=1
@@ -125,6 +125,8 @@ if [ "$BROWSER" = "1" ]; then
     run_probe "玩法端到端：v24"    v24       '' 'V24 结果：'
     run_probe "搜索 / 深链：v25"   v25       '' 'V25 结果：'
     run_probe "入门路径（E1/E2/E3 模拟）" entry 'q=start=1' 'ENTRY 结果：'
+    run_probe "信息卡结构化（E7）"  cards    '' 'CARDS 结果：'
+    run_probe "导览转场与续播（E8）" tour     '' 'TOUR 结果：'
     run_probe "深链参数回读"       deepLink  'q=start%3D1%26weather%3Dsnow%26era%3Dming%26quest%3D1%26labelgroup%3D%E4%B8%9C%E8%B7%AF' 'DEEPLINK 结果：'
     run_probe "远景 LOD"           lod       '' 'close farBlocks=0'
     run "file:// 直开模拟（E6）"   node tools/file-check.js

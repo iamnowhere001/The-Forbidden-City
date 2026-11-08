@@ -40,6 +40,8 @@
     this.onFocus = opts.onFocus || function () {};
     this.onStart = opts.onStart || function () {};
     this.onShare = opts.onShare || function () {};
+    /* v3.2 E9：组内顺序由 app.js 按场景坐标算出，数据文件只当集合用 */
+    this.orderItems = opts.orderItems || null;
     this.groups = (GG.QUESTS && GG.QUESTS.groups) || [];
     this.doneShown = loadDone();
     this.startId = (GG.CONFIG.start && GG.CONFIG.start.quest) || '';
@@ -56,6 +58,7 @@
     this.startGoEl = document.getElementById('quest-start-go');
     this.startLinkEl = document.getElementById('quest-start-link');
     this.startHintEl = document.getElementById('quest-start-hint');
+    this.nextBtn = document.getElementById('quest-toast-next');
 
     document.getElementById('quest-close').addEventListener('click', () => this.close());
     document.getElementById('quest-toast-close').addEventListener('click', () => {
@@ -82,6 +85,12 @@
   }
 
   Quests.progress = progress;
+
+  /** 组内的一条线：有 orderItems 回调就用它（空间 / 叙事顺序），
+      否则退回数据顺序。静态 progress() 仍按集合算，与顺序无关。 */
+  Quests.prototype.ordered = function (g) {
+    return this.orderItems ? this.orderItems(g) : g.items;
+  };
 
   Quests.prototype.isOpen = function () {
     return !!this.root && !this.root.hidden;
@@ -138,7 +147,7 @@
         `<span class="q-title">${esc(t(g.title))}</span>${badge}</button>` +
         `<div class="q-body" id="q-body-${g.id}"${open ? '' : ' hidden'}>` +
         `<p class="q-hint">${esc(t(g.hint))}</p><div class="q-items">`;
-      for (const key of g.items) {
+      for (const key of this.ordered(g)) {
         const info = GG.INFO[key];
         if (!info) continue;
         const visited = this.hasVisited(info.name);
@@ -196,7 +205,7 @@
   Quests.prototype.nextInStart = function () {
     const g = this.groups.find((x) => x.id === this.startId);
     if (!g) return 0;
-    const left = g.items.filter((k) => {
+    const left = this.ordered(g).filter((k) => {
       const info = GG.INFO[k];
       return info && !this.hasVisited(info.name);
     });
@@ -228,7 +237,7 @@
       hint = GG.i18n.t(title + ' · ' + p.done + ' / ' + p.total + ' · 可以换一组继续',
         title + ' · ' + p.done + ' / ' + p.total + ' · pick another group');
     } else {
-      const nextKey = g.items.find((k) => GG.INFO[k] && !this.hasVisited(GG.INFO[k].name));
+      const nextKey = this.ordered(g).find((k) => GG.INFO[k] && !this.hasVisited(GG.INFO[k].name));
       const nextInfo = nextKey && GG.INFO[nextKey];
       const nextName = nextInfo ? (lang === 'en' ? (nextInfo.en || nextInfo.name) : nextInfo.name) : '';
       text = GG.i18n.t('下一处 · ' + nextName, 'Next · ' + nextName);
@@ -241,6 +250,37 @@
     this.startGoEl.setAttribute('aria-pressed', String(this.startActive));
     this.startGoEl.classList.toggle('active', this.startActive);
     if (this.startHintEl) this.startHintEl.textContent = hint;
+  };
+
+  /** v3.2 E9：完成提示里给「接下来」——不查侧栏就能继续下一组。
+      下一个取第一组未完成的其它组，点按钮直接展开并跳到该组第一处未到之处。 */
+  Quests.prototype._setupNext = function (from) {
+    const btn = this.nextBtn;
+    if (!btn) return;
+    const next = this.groups.find((x) =>
+      x.id !== from.id && !progress(x, this.hasVisited).complete);
+    if (!next) {
+      btn.hidden = true;
+      btn.textContent = '';
+      btn.onclick = null;
+      return;
+    }
+    const lang = GG.i18n.lang;
+    const label = (lang === 'en' ? next.short.en : next.short.zh) || next.id;
+    btn.textContent = GG.i18n.t('接下来 · ' + label, 'Next · ' + label);
+    btn.setAttribute('aria-label', GG.i18n.t('继续走' + label, 'Continue with ' + label));
+    btn.hidden = false;
+    btn.onclick = () => {
+      this.expandGroup(next.id);
+      const key = this.ordered(next).find((k) => {
+        const info = GG.INFO[k];
+        return info && !this.hasVisited(info.name);
+      });
+      const info = key && GG.INFO[key];
+      const entry = info && this.findEntry(info.name);
+      if (entry) this.onFocus(entry);
+      if (this.toastEl) this.toastEl.hidden = true;
+    };
   };
 
   /** 词条打开后就地刷新勾选，不重建 DOM（否则键盘焦点会丢） */
@@ -277,6 +317,7 @@
       saveDone(this.doneShown);
       this.toastText.textContent = (lang === 'en' ? g.done.en : g.done.zh) || '';
       this.toastEl.hidden = false;
+      this._setupNext(g);
       break;
     }
     this.syncStartButton();

@@ -127,6 +127,8 @@
   </div>
   <!-- 切路线会把进度归零，给一条明确文字，不让人猜 -->
   <div id="tour-notice" class="tour-notice" role="status" hidden></div>
+  <!-- v3.2 E8：跨区域抬升转场期间提示「正在前往」，落地后隐藏 -->
+  <div id="tour-transit" class="tour-transit" role="status" hidden></div>
   <h3 id="tour-title"></h3>
   <p id="tour-text"></p>
   <div class="tour-track"><i id="tour-progress"></i></div>
@@ -164,6 +166,8 @@
 <!-- 一组清单完成时的一次性提示；关闭后不再出现 -->
 <div id="quest-toast" role="status" aria-live="polite" hidden>
   <span id="quest-toast-text"></span>
+  <!-- v3.2 E9：完成一组后不查侧栏就能接着走下一组 -->
+  <button id="quest-toast-next" type="button" hidden></button>
   <button id="quest-toast-close" aria-label="关闭提示" data-title-zh="关闭提示" data-title-en="Dismiss">×</button>
 </div>
 
@@ -186,7 +190,8 @@
   <h2 id="info-name"></h2>
   <div id="info-en"></div>
   <div id="info-year"></div>
-  <dl id="info-meta" class="info-meta" hidden></dl>
+  <!-- v3.2 E7：两组结构化字段 + 程序化形制示意图，内容由 ui.js 按词条生成 -->
+  <div id="info-meta" class="info-meta" hidden></div>
   <p id="info-desc"></p>
   <div id="info-era" class="info-era" hidden>
     <span id="info-era-cap"></span>

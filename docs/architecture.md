@@ -36,21 +36,21 @@
 | `weather.js` | 天候预设：材质色调、雾与云参数、双层粒子 | `GG.weather`（`apply` / `tick` / `tint` / `presets` / `name`） |
 | `orbit.js` | 球坐标轨道控制、阻尼、触控、平移 | `GG.Orbit`、`syncFromCamera()` |
 | `renderer.js` | 渲染器、相机、环境贴图、光照、雾、`setSun(t)` | `GG.Stage` |
-| `views.js` | 从 `CONFIG.views` 生成按钮，管理飞行与落位 | `GG.Views`（`set` / `applyInstant` / `flyTo`） |
+| `views.js` | 从 `CONFIG.views` 生成按钮，管理飞行与落位；跨区域抬升转场（三次贝塞尔）与 `?transit=` 截图共用弧线 | `GG.Views`（`set` / `applyInstant` / `flyTo` / `moveTo` / `transitPose`） |
 | `labels.js` | 标签 DOM、投影、避让、优先级；分组跳转与命中高亮 | `GG.Labels`（`build` / `update` / `invalidate` / `setGroup` / `setMatches`） |
 | `picking.js` | Raycaster 拾取、悬停高亮、地面光圈 | `GG.Picker`（`pickAt` / `setHover`） |
 | `lod.js` | 远景体量代理：按 620 m 网格分块，远机位换「墙盒 + 坡顶」 | `GG.LOD`（`update` / `stats`） |
-| `search.js` | 搜索命中纯函数：标题 / 正文 / 模糊音 / 错字容错，四级 score | `GG.search`（`norm` / `near` / `fuzzyIncludes` / `match`） |
+| `search.js` | 搜索命中纯函数：标题 / 正文 / 模糊音 / 错字容错，四级 score；`field` 与 `reason()` 解释「为什么命中」 | `GG.search`（`norm` / `near` / `fuzzyIncludes` / `match` / `reason`） |
 | `a11y.js` | 屏幕阅读器播报与画布文本摘要，只碰两块 sr-only DOM | `GG.a11y`（`announce` / `sceneAlt`） |
-| `ui.js` | 侧栏索引（搜索 / 分类 / 年代 / 已阅）、信息卡与互链 | `GG.UI`（`build` / `show` / `hide` / `refresh` / `markVisited` / `hasVisited` / `applyFilter`） |
-| `tour.js` | 导览播放器：多路线切换、换站、暂停、字幕 | `GG.Tour`（`start` / `setRoute` / `next` / `prev` / `stop`） |
+| `ui.js` | 侧栏索引（搜索 / 分类 / 年代 / 已阅）、信息卡结构化（字段分组 + 程序化形制示意 SVG + 语义互链）、命中原因标签 | `GG.UI`（`build` / `show` / `hide` / `refresh` / `markVisited` / `hasVisited` / `applyFilter` / `semanticRel`） |
+| `tour.js` | 导览播放器：多路线切换（同名站续播）、换站、暂停、字幕只取 `info.desc`、跨区域转场落地后计时、`?transit=` 预览 | `GG.Tour`（`start` / `setRoute` / `next` / `prev` / `stop` / `previewTransit` / `onTransitDone`） |
 | `textures.js` | 生成并缓存全部贴图 | `GG.getTextures()`、`GG.getPlaque(text)`、`GG.getStele()` |
 | `geo.js` | 几何生成原语，不碰材质 | `GG.geo.{ roofGeometry, gableGeometry, ridgeGeometry, terraceGeometry, railingGeometry, stairsGeometry, columnRing, dougongRing, fitUV, merge, box, xform, mergeGroup, optimizeStatics, mergeWorldStatics, lerp }` |
 | `buildings.js` | 几何 + 材质组装成建筑组 | `GG.build.{ createHall, createGateTower, createPavilion, createCorridor, createWall, createBronzeSet, treeGeometries, buildMaterials, groundMaterial, MAT }` |
 | `tiantan.js` | 天坛（乾隆十九年格局）：坛墙、祈谷坛、圜丘、皇穹宇、斋宫、神乐署、柏林 | `GG.tiantan.{ build, footprintPath, stats }` |
 | `city.js` | 宫城之外的京师：三层城墙与城门、先农坛、三海、胡同院落与夜灯 | `GG.city`（`build(scene, reg)` / `treeSpots` / `stats`） |
-| `data/info.js`、`data/tour.js`、`data/quests.js`、`data/eras.js` | 词条 / 导览路线与字幕 / 探索清单 / 明清差异，均为纯数据 | `GG.INFO`、`GG.TOUR`、`GG.QUESTS`、`GG.ERAS` |
-| `quests.js` | 清单面板：六组折叠、推荐卡主路径、进度计算、就地刷新勾选、一次性完成提示（进度只复用 `ui.visited`） | `GG.Quests`（`open` / `close` / `toggle` / `build` / `expandGroup` / `activateStart` / `nextInStart` / `syncStartButton` / `refresh` / `progress`） |
+| `data/info.js`、`data/tour.js`、`data/quests.js`、`data/eras.js` | 词条 / 导览路线（只写站点与停留，字幕取词条正文）/ 探索清单 / 明清差异，均为纯数据 | `GG.INFO`、`GG.TOUR`、`GG.QUESTS`、`GG.ERAS` |
+| `quests.js` | 清单面板：六组折叠、组内空间顺序、推荐卡主路径、进度计算、就地刷新勾选、完成提示的「接下来」（进度只复用 `ui.visited`） | `GG.Quests`（`open` / `close` / `toggle` / `build` / `ordered` / `expandGroup` / `activateStart` / `nextInStart` / `syncStartButton` / `refresh` / `progress`） |
 | `eras.js` | 朝代面板：tab 切换、差异清单、信息卡注记供稿 | `GG.Eras`（`set` / `open` / `close` / `noteFor`） |
 | `fps.js` | 第一人称：WASD、Pointer Lock / 拖拽转头、包围盒碰撞、抬头看匾 | `GG.FPS`（`enter` / `exit` / `update` / `anchor` / `blocked`） |
 | `palace.js` | 总平面布置，内部按区域拆成五段函数 | `GG.layout(scene)`、`GG.REGISTRY` |

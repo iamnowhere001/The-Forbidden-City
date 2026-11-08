@@ -1,6 +1,6 @@
 # 开发工具与截图回归
 
-> 适用版本：工作区 v3.1（最新 tag v3.0，引擎 Three.js r187）。只讲「怎么验」，不讲架构与产品。
+> 适用版本：工作区 v3.2（最新 tag v3.0，引擎 Three.js r187）。只讲「怎么验」，不讲架构与产品。
 > **分工**：架构见 [architecture.md](architecture.md)，硬约束速查见 [AGENTS.md](../AGENTS.md)，未完成事项见 [ROADMAP.md](../ROADMAP.md)。
 
 ---
@@ -32,7 +32,13 @@ tools/shot.sh [输出目录] [名称:查询串] ...
 tools/shot.sh tools/after/dusk "corner_dusk:view=corner&time=dusk"
 tools/shot.sh out "corner:view=corner&still=1#1500"     # # 后为该张的虚拟时间预算（ms）
 ROOT=/path/to/old-copy tools/shot.sh tools/baseline/v2.0  # 给旧代码目录截图
+
+# v3.2 转场中点出图：?transit=<路线>:<站号>:<进度>，面板与「正在前往」提示一同入画
+ANGLE=metal STILL=1 BUDGET=4000 NOSANDBOX=1 tools/shot.sh tools/after/v3.2 \
+  "transit_inner:transit=inner:5:0.5" "transit_outer:transit=outer:3:0.5"
 ```
+
+`transit` 是截图 / 探针专用的预览态：把相机钉在两站转场弧线的指定进度处，显示导览面板但不自动推进；与 `start` / `tour` 互斥。弧线由 `Views.transitPose()` 计算，与真实飞行是同一份控制点。
 
 `?time` 语义：`0/1` 深夜、`0.25` 日出、`0.5` 正午、`0.75` 日落；夜景区间是 `t < 0.25` 与 `t > 0.75`，`time=night` 直接取 `t=0`。天候出图把 `weather=snow|rain|autumn` 拼进查询串即可；`still=1` 下粒子位置固定，粒子走独立 LCG、不消耗 `Math.random`，不影响 `seed=1` 的几何与贴图复现。
 
@@ -118,12 +124,12 @@ git worktree remove /tmp/palace-v2.0
 node tools/stats.js            # markdown 表格，可直接贴进 README
 node tools/stats.js --json     # 机器可读（含 guided 块）
 node tools/stats.js --plaques  # 全部显式匾额，content-guide.md 不再维护手抄表
-node tools/search-check.js     # 83 条断言
+node tools/search-check.js     # 100 条断言
 ```
 
 改了 `info.js` / `palace.js` 的挂载后跑 `stats.js`，再同步 README 状态表（`check-docs.js` 会核对）。`--json` 的 `guided` 块统计导览 / 清单 / 被点名词条，数据来自 `js/data/tour.js` / `quests.js` / `eras.js`。
 
-`search-check.js` 的 83 条断言覆盖：拼音 / 分类 / 年代 / 组合过滤；正文检索、模糊音等价类、中文错字 / 拼音漏字 / 相邻换位、四级 score；导览站名词条与双语字幕；`py` / `pyi` 补齐与 `rel` 悬空；清单组 id、info key 不重复且有实体、`Quests.progress` 边界；朝代差异的年代 / 依据 / 双语；引导覆盖。断言直接 `require('../js/search.js')`，与 `ui.js` 共用 `GG.search.match`，**不要在测试里另写一套匹配逻辑**。改拼音、站点、清单、朝代或 `search.js` 后必跑，失败非零退出。
+`search-check.js` 的 100 条断言覆盖：拼音 / 分类 / 年代 / 组合过滤；正文检索、模糊音等价类、中文错字 / 拼音漏字 / 相邻换位、四级 score；**命中原因 `field` / `reason` 五类文案**（v3.2 E10）；导览站点不另写字幕、每站词条有正文可复述（v3.2 E8）；`py` / `pyi` 补齐与 `rel` 悬空；清单组 id、info key 不重复且有实体、`Quests.progress` 边界；朝代差异的年代 / 依据 / 双语；引导覆盖。断言直接 `require('../js/search.js')`，与 `ui.js` 共用 `GG.search.match` 和 `GG.search.reason`，**不要在测试里另写一套匹配逻辑**。改拼音、站点、清单、朝代或 `search.js` 后必跑，失败非零退出。
 
 ---
 
@@ -138,16 +144,18 @@ tools/probe.sh stats    # mesh / 实例 / 三角形 / draw call / geo / tex
 tools/probe.sh water    # 水面 ShaderMaterial 与 uniform 自检
 tools/probe.sh city     # GG.city.stats：四合院、连排、胡同数量
 tools/probe.sh fps      # 无头 rAF 帧率；虚拟时钟下不可信，只取 calls/tris
-tools/probe.sh v24      # 27 项：清单 / 朝代 / 第一人称端到端交互
-tools/probe.sh v25      # 31 项：搜索 / 标签分组 / 深链 / 播报与画布摘要
-tools/probe.sh entry 'q=start=1'   # 17 项：首次路径、折叠组头、模拟新人走完一组
+tools/probe.sh v24      # 清单 / 朝代 / 第一人称 / 完成提示的「接下来」
+tools/probe.sh v25      # 搜索 / 标签分组 / 深链 / 命中原因 / 播报与画布摘要
+tools/probe.sh entry 'q=start=1'   # 首次路径、折叠组头、清单空间顺序、模拟新人走完一组
+tools/probe.sh cards    # 6 类信息卡：形制示意图 / 字段分组 / 语义互链 / 双语 aria
+tools/probe.sh tour     # 字幕口径、六宫线 / 京师线逐站、抬升转场、续播、切线进度、预览出图
 tools/probe.sh lod      # LOD：块数、各机位 farBlocks、draw call、REG 完整性
 tools/probe.sh deepLink 'q=start%3D1%26weather%3Dsnow%26era%3Dming%26quest%3D1%26labelgroup%3D%E4%B8%9C%E8%B7%AF'
-                        # 9 项：URL 状态回读（含 ?start=1）；q= 里的 & 必须编码成 %26
-node tools/file-check.js # 11 项：file:// 直开模拟（非真人双击）
+                        # URL 状态回读（含 ?start=1）；q= 里的 & 必须编码成 %26
+node tools/file-check.js # file:// 直开模拟（非真人双击）
 ```
 
-`v24` 走真实 DOM：点清单条目验证「已阅 → 勾选 → 一次性完成提示 → 可关闭」，切朝代验证文案与差异注记，进漫游验证碰撞 / 位移 / 抬头看匾 / 退出后 orbit 反算，最后检查 `GG.errors` 为空。`v25` 用 `input` 事件驱动真实搜索框，验证正文 / 模糊音 / 错字命中、四级排序、零结果播报、命中项与字段的 `aria-live` 文本、标签高亮与 `tabIndex` 分组，再调 `__dbg.viewLink()` 查深链；它在开头显式 `setLabelGroup('')` 回到「全部」，保持 v2.5 的断言口径。`entry` 反过来测 **v3.1 的真实默认状态**：`?start=1` 落位、默认分组、首屏可见标签量级、六组组头一屏可达、折叠与键盘展开、切路线提示、深链分享，最后只按推荐卡那一个按钮把「中轴十殿」走完并验证完成提示——这是 E1 的脚本模拟，不替代真人测试。`pick` 用页面自己的 `picker.pickAt`，相机搬到每个建筑斜上方 3.2 倍半径处，避免远景射线被前景挡住造成假阴性。
+`v24` 走真实 DOM：点清单条目验证「已阅 → 勾选 → 一次性完成提示 → 可关闭」，切朝代验证文案与差异注记，进漫游验证碰撞 / 位移 / 抬头看匾 / 退出后 orbit 反算，最后检查 `GG.errors` 为空。`v25` 用 `input` 事件驱动真实搜索框，验证正文 / 模糊音 / 错字命中、四级排序、零结果播报、命中项与字段的 `aria-live` 文本、标签高亮与 `tabIndex` 分组，再调 `__dbg.viewLink()` 查深链；它在开头显式 `setLabelGroup('')` 回到「全部」，保持 v2.5 的断言口径。`entry` 反过来测 **v3.1 的真实默认状态**：`?start=1` 落位、默认分组、首屏可见标签量级、六组组头一屏可达、折叠与键盘展开、切路线提示、深链分享，最后只按推荐卡那一个按钮把「中轴十殿」走完并验证完成提示——这是 E1 的脚本模拟，不替代真人测试。`cards` 抽查 6 类形制（殿 / 城台门楼 / 攒尖亭 / 圆坛 / 院落 / 假山）的信息卡，断言示意图类型、字段分组、互链顺序等于 `ui.semanticRel()`、双语 `aria-label`；没有 `status` 的词条只渲染一组，不虚构字段。`tour` 逐站走完六宫线与京师线，核对字幕严格等于 `info.desc`、跨区域段的抬升姿态高于两端机位、转场期间不计时 / 落地后续播、切线从同名站继续，并验证 `?transit=` 预览落在弧线上。`pick` 用页面自己的 `picker.pickAt`，相机搬到每个建筑斜上方 3.2 倍半径处，避免远景射线被前景挡住造成假阴性。
 
 **为什么不测帧率**：探针依赖 `--virtual-time-budget`，虚拟时钟下 rAF 与 `performance.now()` 一起被加速，读数没有意义。用第七节的 `fps-bench.js`（CDP 连真实 Chrome、按墙钟采样）。**探针必须在结束时掐掉 iframe 的 rAF**：虚拟时钟只在页面空闲时推进，主循环每帧吃掉 16 ms 虚拟时间，场景变重后预算迟迟用不完，`--dump-dom` 就一直不返回（表现为「卡死」）；`probe.html` 的 `finally` 把 rAF 换成空函数后，一次探针从 100 s 降到 3 s。
 
@@ -192,6 +200,12 @@ WINDOWED=1 VIEWS=capital node tools/fps-bench.js    # 可见窗口前台复核�
   | `capital` / SwiftShader | **0.6** | 1598.8 ms | 1904 / 2.74 M | 观察值，不与 Metal 逐帧比 |
 
   draw call 与三角形和 r187 A/B **完全一致**，没有渲染回归；与 `fps-v2.6.json` 的 49.7 / 41.2 差 9.5%–12.5%，那是另一场次 / 引擎口径，不作性能结论。软渲染一帧 1.6 s，走不完导览，作为 v3.3 E14 分档预设的输入。文件名带 `-sim` 表示模拟读数，不是正式基线；明细见 [release-checklist.md](release-checklist.md)。
+
+- **v3.2 工程读数**（2026-11-08，`tools/baseline/fps-v3.2.json`，`OUT=... VERSION=v3.2 node tools/fps-bench.js`）：
+  Metal `capital` 46.5 / `overview` 37.8 fps，draw call 1904 / 3205、三角形 2 735 866 / 3 642 031，
+  与 v3.1-sim、r187 A/B **逐位一致**。v3.2 只改 UI DOM 与相机飞行曲线，`still=1` 采样下没有新增场景几何，
+  这是 E8「无新增场景几何回退」的量化依据。十机位结构 RMSE 对 v3.0 基线最大 **1.179%**（`corner`，阈值 2.0%），
+  差异集中在侧栏条目文字（`.li-name` 包装 + 空的命中原因标签）与水面掠射角，不是几何变化。
 - rAF 被 vsync 量化到约 16.7 / 33.3 ms，`p50` 常在 33.3、`p90` 33.4，属正常。
 - **B16 原判据无法追溯**：原写「T7.3 开工前记录、完成后同机位复测，降幅 ≤15%」，开工前那次没测。这份是 v2.4 完成后的基线，用于后续对照，不要拿 `v2.3` tag 跟它比——中间相差五轮场景内容。
 - 改渲染 / 布局后比较 `fps` 与 `calls` / `tris`；出现数百 draw call 或数十万三角形回退，按 `AGENTS.md` 第七节处理。
@@ -252,13 +266,13 @@ python3 tools/diff.py tools/baseline/v3.0 tools/after/r187-final --map /tmp/diff
 
 ```bash
 tools/verify.sh                # 静态档：node --check / 加载顺序 / stats / search-check / 文档数字 / vendor
-tools/verify.sh --browser      # 追加探针 pick / v24 / v25 / entry / deepLink / lod + file:// 直开模拟
+tools/verify.sh --browser      # 追加探针 pick / v24 / v25 / entry / cards / tour / deepLink / lod + file:// 直开模拟
 tools/verify.sh --visual       # 再追加十机位出图 + 对 v3.0 基线做结构 RMSE 回归
 tools/verify.sh --verbose      # 打印每项完整输出
 DIFF_PY=/tmp/venv-pillow/bin/python tools/verify.sh --visual   # pillow 只在临时 venv 里
 ```
 
-静态档不需要浏览器与 GPU；浏览器档依赖本机 Chrome；视觉档还依赖 ANGLE Metal 与 pillow（缺了标 `[SKIP]` 并写明原因，不静默放过；用 `DIFF_PY=` 指向临时 venv 的 python）。任一项失败即以非零码退出。
+静态档不需要浏览器与 GPU；浏览器档依赖本机 Chrome；视觉档还依赖 ANGLE Metal 与 pillow（缺了标 `[SKIP]` 并写明原因，不静默放过；用 `DIFF_PY=` 指向临时 venv 的 python）。单个探针的看门狗默认 150 s（v3.2 新增两个探针后 90 s 偶发超时，可用 `PROBE_WATCHDOG=` 覆盖）。任一项失败即以非零码退出。
 
 | 脚本 | 作用 | 失败时 |
 | --- | --- | --- |

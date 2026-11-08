@@ -85,10 +85,13 @@
     };
   };
 
-  /** 尊重系统“减少动效”设置：直接落位，不做镜头飞行 */
-  Views.prototype.moveTo = function (pos, target, dur) {
-    if (Views.reducedMotion()) this.jumpTo(pos, target);
-    else this.flyTo(pos, target, dur);
+  /** 尊重系统“减少动效”设置：直接落位，不做镜头飞行。
+      onDone 仍要回调，否则导览会一直停在「转场中」不开始计时。 */
+  Views.prototype.moveTo = function (pos, target, dur, opts) {
+    if (Views.reducedMotion()) {
+      this.jumpTo(pos, target);
+      if (opts && opts.onDone) opts.onDone();
+    } else this.flyTo(pos, target, dur, opts);
   };
 
   Views.reducedMotion = function () {
@@ -103,22 +106,75 @@
     this._mark(key);
   };
 
+  /* v3.2 E8：跨区域不再贴地直飞。短程沿用二次贝塞尔；两站相距
+     transitDist 以上时换成「先抬升、后落下」的三次曲线，控制点抬到
+     区域鸟瞰高度。飞行与 ?transit= 截图共用这一份控制点算法。 */
+  function transitControls(p0, p1, dist) {
+    const T = GG.CONFIG.tour || {};
+    const long = dist > (T.transitDist || 900);
+    const lift = long
+      ? Math.min(dist * (T.liftRatio || 0.45), T.liftCap || 1200)
+      : Math.min(dist * 0.22, 340);
+    const c1 = p0.clone(); c1.y += lift;
+    const c2 = p1.clone(); c2.y += lift * 0.8;
+    const mid = p0.clone().lerp(p1, 0.5);
+    mid.y += lift;
+    return { long, c1, c2, mid, lift };
+  }
+
+  function bezier(out, a, b, c, d, e) {
+    const w = 1 - e;
+    if (d) {
+      const b0 = w * w * w, b1 = 3 * w * w * e, b2 = 3 * w * e * e, b3 = e * e * e;
+      out.set(
+        b0 * a.x + b1 * b.x + b2 * c.x + b3 * d.x,
+        b0 * a.y + b1 * b.y + b2 * c.y + b3 * d.y,
+        b0 * a.z + b1 * b.z + b2 * c.z + b3 * d.z
+      );
+    } else {
+      out.set(
+        w * w * a.x + 2 * w * e * b.x + e * e * c.x,
+        w * w * a.y + 2 * w * e * b.y + e * e * c.y,
+        w * w * a.z + 2 * w * e * b.z + e * e * c.z
+      );
+    }
+    return out;
+  }
+
+  /** 给截图与探针用：取第 i→i+1 站转场弧线 u 处的机位（u ∈ [0,1]）。 */
+  Views.transitPose = function (from, to, u) {
+    const V3 = THREE.Vector3;
+    const p0 = new V3(from.p[0], from.p[1], from.p[2]);
+    const p1 = new V3(to.p[0], to.p[1], to.p[2]);
+    const dist = p0.distanceTo(p1);
+    const ctl = transitControls(p0, p1, dist);
+    const pos = ctl.long
+      ? bezier(new V3(), p0, ctl.c1, ctl.c2, p1, u)
+      : bezier(new V3(), p0, ctl.mid, p1, null, u);
+    const t = new V3(from.t[0], from.t[1], from.t[2])
+      .lerp(new V3(to.t[0], to.t[1], to.t[2]), u);
+    return { p: pos.toArray(), t: t.toArray(), long: ctl.long, dist, lift: ctl.lift };
+  };
+
   /** 带弧线飞行切换机位。
       时长与弧高都随航距缩放：近距离仍是干脆的 1.2s 级，
       跨院的长航线（如六宫东西 300 米直飞）给到 2.5s 级与更高的弧，
-      不再"甩"过去。focusBuilding / 导览传的 dur 只作下限基准。 */
-  Views.prototype.flyTo = function (pos, target, dur) {
+      不再"甩"过去。跨区域时再抬升一档并延后计时（onDone 在落地时才调）。 */
+  Views.prototype.flyTo = function (pos, target, dur, opts) {
     const V3 = THREE.Vector3;
+    const T = GG.CONFIG.tour || {};
     const p0 = this.camera.position.clone();
     const p1 = new V3(pos[0], pos[1], pos[2]);
     const dist = p0.distanceTo(p1);
-    const mid = p0.clone().lerp(p1, 0.5);
-    mid.y += Math.min(dist * 0.22, 340);
-    const durMs = Math.min(2900, Math.max((dur || 1.5) * 1000 * 0.85, 850 + dist * 5.5));
+    const ctl = transitControls(p0, p1, dist);
+    const cap = ctl.long ? (T.durCap || 3600) : 2900;
+    const durMs = Math.min(cap, Math.max((dur || 1.5) * 1000 * 0.85, 850 + dist * 5.5));
     this._fly = {
       start: performance.now(),
       dur: durMs,
-      p0, p1, mid,
+      p0, p1,
+      mid: ctl.mid, c1: ctl.c1, c2: ctl.c2, long: ctl.long,
+      onDone: opts && opts.onDone,
       t0: this.orbit.target.clone(),
       t1: new V3(target[0], target[1], target[2])
     };
@@ -132,12 +188,8 @@
 
     const u = Math.min(1, (performance.now() - fly.start) / fly.dur);
     const e = u < 0.5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2;
-    const a = 1 - e;
-    cam.position.set(
-      a * a * fly.p0.x + 2 * a * e * fly.mid.x + e * e * fly.p1.x,
-      a * a * fly.p0.y + 2 * a * e * fly.mid.y + e * e * fly.p1.y,
-      a * a * fly.p0.z + 2 * a * e * fly.mid.z + e * e * fly.p1.z
-    );
+    if (fly.long) bezier(cam.position, fly.p0, fly.c1, fly.c2, fly.p1, e);
+    else bezier(cam.position, fly.p0, fly.mid, fly.p1, null, e);
     orbit.target.lerpVectors(fly.t0, fly.t1, e);
     orbit.tTarget.copy(orbit.target);
     cam.lookAt(orbit.target);
@@ -150,7 +202,11 @@
       THREE.MathUtils.clamp(off.y / Math.max(off.length(), 0.001), -1, 1)
     );
 
-    if (u >= 1) this._fly = null;
+    if (u >= 1) {
+      this._fly = null;
+      /* 落地才回调：导览据此收起「正在前往」并开始本站计时 */
+      if (fly.onDone) fly.onDone();
+    }
   };
 
   Views.prototype.isFlying = function () {

@@ -109,7 +109,8 @@
         html += `<div class="li${visited}" data-name="${info.name}" data-en="${info.en || ''}"` +
           ` data-py="${info.py || ''}" data-pyi="${info.pyi || ''}"` +
           ` data-cat="${info.cat || ''}" data-year="${(info.year || '').replace(/"/g, '')}"` +
-          ` role="button" tabindex="0" aria-label="${info.name}"><span class="dot"></span>${info.name}</div>`;
+          ` role="button" tabindex="0" aria-label="${info.name}"><span class="dot"></span>` +
+          `<span class="li-name">${info.name}</span><span class="li-why" aria-hidden="true"></span></div>`;
       }
     }
     this.listEl.innerHTML = html;
@@ -164,11 +165,24 @@
     const all = [...this.listEl.querySelectorAll('.li')];
     const hits = new Map();
     let shown = 0;
+    const en = GG.i18n.lang === 'en';
+    const labelOf = (r) => {
+      const x = GG.search.reason(r.kind, r.field);
+      return en ? x.en : x.zh;
+    };
     for (const li of all) {
       const r = GG.search.match(li.__info, q, this.filterCat, this.filterEra);
       hits.set(li, r);
       li.classList.toggle('hidden', !r);
       li.classList.toggle('fuzzy', !!r && r.score >= 2);
+      /* v3.2 E10：把「为什么搜到」写在结果里，不只写在 aria-live 播报里。
+         原因的唯一口径是 GG.search.reason()，四级 score 不变。 */
+      const label = r && q ? labelOf(r) : '';
+      const why = li.querySelector('.li-why');
+      if (why) why.textContent = label;
+      li.setAttribute('aria-label', label
+        ? li.dataset.name + GG.i18n.t('，', ', ') + label
+        : li.dataset.name);
       if (r) shown++;
     }
     if (q) this._sortGroups(hits);
@@ -195,21 +209,13 @@
       if (!q) {
         this.statusEl.textContent = '';
       } else {
-        /* v3.1：播报不再只报条数。取最优的三条，附命中的字段，
-           让读屏用户知道「搜到了什么、为什么搜到」；零结果仍保留旧前缀。 */
-        const kind = {
-          title: GG.i18n.t('名称', 'name'),
-          body: GG.i18n.t('正文', 'text'),
-          sound: GG.i18n.t('模糊音', 'sound'),
-          typo: GG.i18n.t('错字', 'typo'),
-          all: GG.i18n.t('全部', 'all')
-        };
-        const en = GG.i18n.lang === 'en';
+        /* v3.1：播报不再只报条数。取最优的三条并附命中原因；
+           v3.2 起原因文案与侧栏标签共用 GG.search.reason()。零结果仍保留旧前缀。 */
         const top = all.filter((li) => hits.get(li))
           .sort((a, b) => hits.get(a).score - hits.get(b).score)
           .slice(0, 3)
           .map((li) => {
-            const k = kind[hits.get(li).kind] || '';
+            const k = labelOf(hits.get(li)) || '—';
             return en ? li.dataset.name + ' (' + k + ')' : li.dataset.name + '（' + k + '）';
           });
         const more = shown > top.length ? GG.i18n.t(' 等', ' …') : '';
@@ -295,6 +301,137 @@
     ));
   }
 
+  /** 形制示意图（v3.2 E7）：只从 info.form 的关键词读层数 / 屋顶 / 瓦色，
+      画一张 inline SVG 立面。零随机、零外部素材，改动不影响 ?seed=1 的随机流。
+      读不出来的形制退化成通用殿宇轮廓，绝不留空槽位。 */
+  function formDiagram(form) {
+    const s = String(form || '');
+    const tiers = /三重檐|三层攒尖|三重/.test(s) ? 3 : /重檐|两层|三层/.test(s) ? 2 : 1;
+    const kind = /石坛|壝|祭坛|出陛/.test(s) ? 'altar'
+      : /假山|太湖石|叠石/.test(s) ? 'rock'
+      : /院落|衙署|四合|连房/.test(s) ? 'court'
+      : /城台|门楼|阙|随墙门|宫门|券门/.test(s) ? 'gate'
+      : /亭|攒尖|宝顶/.test(s) ? 'pavilion'
+      : 'hall';
+    const spire = /攒尖|宝顶/.test(s);
+    const gable = /悬山|卷棚|硬山|勾连搭/.test(s);
+    const round = /圆/.test(s);
+    const tile = /蓝琉璃|青琉璃/.test(s) ? '#5b8fc0'
+      : /黑琉璃/.test(s) ? '#3b4048'
+      : /灰瓦|灰筒瓦/.test(s) ? '#787b80'
+      : '#c9a24a';
+    const line = 'rgba(242,234,217,0.6)';
+    const gold = '#d9b661';
+    const P = [];
+    P.push(`<path d="M10 74 H230" stroke="${line}" stroke-width="1" fill="none"/>`);
+
+    function roof(cx, y, half, h) {
+      if (spire) {
+        return `<path d="M${cx - half} ${y} Q${cx} ${y - h * 1.5} ${cx + half} ${y} Z" ` +
+          `fill="${tile}" stroke="${gold}" stroke-width="1"/>` +
+          `<circle cx="${cx}" cy="${y - h - 4}" r="2.5" fill="${gold}"/>`;
+      }
+      if (gable) {
+        return `<path d="M${cx - half} ${y} L${cx} ${y - h} L${cx + half} ${y} Z" ` +
+          `fill="${tile}" stroke="${gold}" stroke-width="1"/>`;
+      }
+      const inset = half * 0.28;
+      return `<path d="M${cx - half} ${y} L${cx - inset} ${y - h} ` +
+        `L${cx + inset} ${y - h} L${cx + half} ${y} Z" ` +
+        `fill="${tile}" stroke="${gold}" stroke-width="1"/>` +
+        `<path d="M${cx - half - 5} ${y} H${cx + half + 5}" stroke="${gold}" stroke-width="1.6"/>`;
+    }
+
+    if (kind === 'altar') {
+      for (let i = 0; i < 3; i++) {
+        const w = 96 - i * 26, y = 66 - i * 16;
+        P.push(`<ellipse cx="120" cy="${y}" rx="${w}" ry="${round ? 15 : 10}" ` +
+          `fill="rgba(217,182,97,0.10)" stroke="${gold}" stroke-width="1"/>`);
+      }
+      P.push(`<path d="M120 74 V18" stroke="${line}" stroke-width="1" stroke-dasharray="2 3"/>`);
+    } else if (kind === 'rock') {
+      P.push(`<path d="M52 72 L72 44 L88 56 L104 30 L120 52 L140 38 L164 72 Z" ` +
+        `fill="rgba(217,182,97,0.12)" stroke="${line}" stroke-width="1.2"/>`);
+      P.push(roof(120, 28, 18, 10));
+      P.push(`<path d="M112 28 V38 M128 28 V38" stroke="${gold}" stroke-width="1"/>`);
+    } else if (kind === 'court') {
+      P.push(`<rect x="34" y="20" width="172" height="52" fill="none" stroke="${line}" stroke-width="1.2"/>`);
+      P.push(roof(120, 44, 48, 12));
+      P.push(`<path d="M78 44 V66 M162 44 V66 M96 44 V66 M144 44 V66" stroke="${line}" stroke-width="1"/>`);
+      P.push(`<path d="M108 72 H132" stroke="${gold}" stroke-width="2"/>`);
+    } else {
+      /* 殿 / 门 / 亭：台基 + 柱身 + 按檐数叠屋顶 */
+      P.push(`<rect x="46" y="66" width="148" height="8" fill="rgba(217,182,97,0.14)" stroke="${line}" stroke-width="1"/>`);
+      const top = 66 - tiers * 12;
+      for (let i = 0; i < tiers; i++) {
+        const y = 66 - i * 12;
+        const half = 82 - i * 9;
+        if (kind === 'gate' && i === 0) {
+          P.push(`<rect x="60" y="46" width="120" height="20" fill="rgba(217,182,97,0.08)" stroke="${line}" stroke-width="1"/>`);
+          for (const dx of [-30, 0, 30]) {
+            P.push(`<rect x="${120 + dx - 7}" y="54" width="14" height="12" rx="6" fill="rgba(10,8,6,0.7)"/>`);
+          }
+        } else {
+          for (let c = -2; c <= 2; c++) {
+            const x = 120 + c * 26;
+            P.push(`<path d="M${x} ${y} V${y - 10}" stroke="${line}" stroke-width="1"/>`);
+          }
+        }
+        P.push(roof(120, y - 10, half, kind === 'pavilion' ? 16 : 12));
+      }
+      if (kind === 'pavilion') {
+        P.push(`<path d="M74 66 V50 M166 66 V50" stroke="${line}" stroke-width="1"/>`);
+      }
+      if (round) {
+        P.push(`<ellipse cx="120" cy="${top - 4}" rx="26" ry="4" fill="none" stroke="${line}" stroke-width="1"/>`);
+      }
+    }
+
+    const label = s || GG.i18n.t('未标注形制', 'Form not recorded');
+    const aria = GG.i18n.t('形制示意：' + label, 'Form diagram: ' + label);
+    return {
+      kind,
+      aria,
+      html: `<svg viewBox="0 0 240 84" xmlns="http://www.w3.org/2000/svg" ` +
+        `preserveAspectRatio="xMidYMid meet" aria-hidden="true"><title>${esc(label)}</title>` +
+        P.join('') + '</svg>'
+    };
+  }
+
+  /** 相关词条的语义顺序（v3.2 E7）：同导览线 > 空间相邻 > 同分类 > 参见，
+      同档再按场景中的水平距离。rel 数据本身不改，顺序在运行时算出来。 */
+  UI.prototype.semanticRel = function (info) {
+    const cur = this.byName.get(info.name);
+    const a = new THREE.Vector3(), b = new THREE.Vector3();
+    if (cur) cur.getWorldPosition(a);
+    const mates = new Set();
+    const routes = (GG.TOUR && GG.TOUR.routes) || [];
+    for (const r of routes) {
+      const i = r.stops.findIndex((s) => s.target === info.name);
+      if (i < 0) continue;
+      [i - 1, i + 1].forEach((j) => {
+        if (r.stops[j]) mates.add(r.stops[j].target);
+      });
+    }
+    const RANK = { route: 0, near: 1, cat: 2, ref: 3 };
+    return (info.rel || []).map((k) => GG.INFO[k]).filter(Boolean).map((x) => {
+      const g = this.byName.get(x.name);
+      let d = Infinity;
+      if (g && cur) { g.getWorldPosition(b); d = Math.hypot(b.x - a.x, b.z - a.z); }
+      const tag = mates.has(x.name) ? 'route'
+        : d < 160 ? 'near'
+          : x.cat === info.cat ? 'cat' : 'ref';
+      return { info: x, d, tag, rank: RANK[tag] };
+    }).sort((p, q) => p.rank - q.rank || p.d - q.d);
+  };
+
+  const REL_TAG = {
+    route: { zh: '同线', en: 'on route' },
+    near: { zh: '相邻', en: 'nearby' },
+    cat: { zh: '同类', en: 'same area' },
+    ref: { zh: '参见', en: 'see also' }
+  };
+
   UI.prototype.show = function (info) {
     this.current = info;
     this.markVisited(info.name);
@@ -317,16 +454,32 @@
       }
     }
 
-    /* 结构化字段：有值才显示，避免空行 */
-    const rows = [
-      ['形制', info.form],
-      ['尺度', info.scale],
-      ['现状', info.status]
-    ].filter(([, v]) => v);
-    this.els.meta.innerHTML = rows
-      .map(([k, v]) => `<dt>${GG.i18n.meta(k)}</dt><dd>${esc(v)}</dd>`)
-      .join('');
-    this.els.meta.hidden = rows.length === 0;
+    /* 结构化字段（v3.2 E7）：分成「形制与尺度」「保存现状」两组，
+       前者带程序化示意图；空组不渲染，避免半截卡片。 */
+    const meta = this.els.meta;
+    if (meta) {
+      const diagram = formDiagram(info.form);
+      const capForm = GG.i18n.t('形制与尺度', 'Form & scale');
+      const capState = GG.i18n.t('保存现状', 'Condition');
+      const row = (k, v) => `<dt>${GG.i18n.meta(k)}</dt><dd>${esc(v)}</dd>`;
+      const formRows = [['形制', info.form], ['尺度', info.scale]].filter(([, v]) => v);
+      const stateRows = [['现状', info.status]].filter(([, v]) => v);
+      const groups = [];
+      if (formRows.length) {
+        groups.push(`<section class="fact-group" data-group="form" aria-label="${esc(capForm)}">` +
+          `<div class="fact-cap">${esc(capForm)}</div>` +
+          `<div class="info-diagram" role="img" data-kind="${diagram.kind}"` +
+          ` aria-label="${esc(diagram.aria)}">${diagram.html}</div>` +
+          `<dl>${formRows.map(([k, v]) => row(k, v)).join('')}</dl></section>`);
+      }
+      if (stateRows.length) {
+        groups.push(`<section class="fact-group" data-group="state" aria-label="${esc(capState)}">` +
+          `<div class="fact-cap">${esc(capState)}</div>` +
+          `<dl>${stateRows.map(([k, v]) => row(k, v)).join('')}</dl></section>`);
+      }
+      meta.innerHTML = groups.join('');
+      meta.hidden = groups.length === 0;
+    }
 
     /* 史料卡：只有标注了 note 的词条才出现 */
     if (info.note) {
@@ -337,14 +490,22 @@
       this.els.note.hidden = true;
     }
 
-    /* 相关词条：rel 存的是 info key，渲染成可点的按钮 */
+    /* 相关词条（v3.2 E7）：按语义排序并给出「同线 / 相邻 / 同类 / 参见」，
+       不再照 info.rel 的书写顺序排列，rel 数据本身不改。 */
     const relBox = this.els.rel;
     if (relBox) {
-      const list = (info.rel || []).map((k) => GG.INFO[k]).filter(Boolean);
+      const list = this.semanticRel(info);
       if (list.length) {
         relBox.hidden = false;
         relBox.innerHTML = '<span class="rel-cap">' + esc(GG.i18n.t('相关', 'Related')) + '</span>' +
-          list.map((x) => `<button type="button" class="rel-item" data-name="${esc(x.name)}">${esc(x.name)}</button>`).join('');
+          list.map(({ info: x, tag }) => {
+            const t = REL_TAG[tag] || REL_TAG.ref;
+            const label = GG.i18n.t(t.zh, t.en);
+            const name = en ? (x.en || x.name) : x.name;
+            return `<button type="button" class="rel-item" data-tag="${tag}"` +
+              ` data-name="${esc(x.name)}" aria-label="${esc(x.name + ' · ' + label)}">` +
+              `<span class="rel-tag">${esc(label)}</span>${esc(name)}</button>`;
+          }).join('');
       } else {
         relBox.hidden = true;
         relBox.innerHTML = '';

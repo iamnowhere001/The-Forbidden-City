@@ -79,6 +79,10 @@ const CASES = {
     ck('中轴组标记完成',
       doc.querySelector('.q-group[data-group="axis"]').classList.contains('complete'));
     ck('金色完成提示出现', !doc.getElementById('quest-toast').hidden);
+    ck('完成提示带「接下来」入口（v3.2 E9）',
+      !doc.getElementById('quest-toast-next').hidden &&
+      /接下来|Next/.test(doc.getElementById('quest-toast-next').textContent),
+      doc.getElementById('quest-toast-next').textContent);
     doc.getElementById('quest-toast-close').click();
     ck('完成提示可关闭', doc.getElementById('quest-toast').hidden);
     d.quests.close();
@@ -192,10 +196,24 @@ const CASES = {
     const spoken = doc.getElementById('search-status').textContent;
     ck('aria-live 播报含命中项', /太和殿/.test(spoken), spoken);
     ck('aria-live 播报含命中字段', /（名称）|（正文）|（模糊音）|（错字）|\(name\)/.test(spoken), spoken);
+    /* v3.2 E10：命中原因写进每条结果，不只是播报 */
+    const whyOf = () => [...doc.querySelectorAll('#list .li:not(.hidden) .li-why')]
+      .map((x) => x.textContent).filter(Boolean);
+    ck('名称命中显示原因', whyOf().some((x) => /名称|name/.test(x)), whyOf().join('/'));
+    ck('命中原因进 aria-label',
+      /名称|拼音|正文|模糊音|错字/.test(doc.querySelector('#list .li:not(.hidden)').getAttribute('aria-label')));
+    query('四库全书');
+    ck('正文命中显示「正文」', whyOf().some((x) => /正文/.test(x)), whyOf().join('/'));
+    query('zonghedian');
+    ck('模糊音命中显示「模糊音」', whyOf().some((x) => /模糊音/.test(x)), whyOf().join('/'));
+    query('taihe');
+    ck('拼音命中显示「拼音」', whyOf().some((x) => /拼音/.test(x)), whyOf().join('/'));
     query('');
     ck('清空搜索恢复全部', visible().length === d.ui.items.length,
       visible().length + ' / ' + d.ui.items.length);
     ck('清空后标签高亮解除', !d.labels.matchActive);
+    ck('空查询不显示命中原因',
+      [...doc.querySelectorAll('#list .li .li-why')].every((x) => !x.textContent));
 
     /* ---- 标签分组：键盘不再逐个 Tab 走完全部标签 ---- */
     d.setLabelGroup('前朝');
@@ -318,6 +336,23 @@ const CASES = {
     ck('完成提示出现', !doc.getElementById('quest-toast').hidden);
     ck('走完后按钮给出完成态', /已走完|complete/i.test(go.textContent), go.textContent);
 
+    /* ---- E9：组内是一条空间线，完成后不查侧栏就能继续 ---- */
+    const ordered = d.quests.ordered(group);
+    const domOrder = [...doc.querySelectorAll('.q-group[data-group="' + S.quest + '"] .q-item')]
+      .map((b) => b.dataset.key);
+    ck('组内按空间顺序渲染', domOrder.join(',') === ordered.join(','),
+      domOrder.slice(0, 3).join(',') + '…');
+    ck('至少一组被空间顺序重排',
+      w.GG.QUESTS.groups.some((g) => d.quests.ordered(g).join(',') !== g.items.join(',')));
+    const nextBtn = doc.getElementById('quest-toast-next');
+    ck('完成提示给出下一组入口',
+      !nextBtn.hidden && /接下来|Next/.test(nextBtn.textContent), nextBtn.textContent);
+    nextBtn.click();
+    ck('点「接下来」直接展开并跳到下一处',
+      doc.getElementById('info').classList.contains('open') &&
+      [...doc.querySelectorAll('#quests .q-body')]
+        .some((b) => !b.hidden && b.id !== 'q-body-' + S.quest));
+
     /* ---- E5：近景摘要要有距离带与画面方位 ---- */
     d.updateSceneAlt();
     const alt = doc.getElementById('scene-alt').textContent;
@@ -330,6 +365,148 @@ const CASES = {
     ck('无脚本异常', (w.GG.errors || []).length === 0, (w.GG.errors || []).join(' | '));
     log('模拟新人：' + steps + ' 次点击完成「' + group.title.zh + '」组（脚本无墙钟计时，真人 5 分钟口径未验）');
     log('ENTRY 结果：' + pass + ' 通过 / ' + fail + ' 失败');
+  },
+
+  /* v3.2 E7：抽查 6 类词条的信息卡（示意图 / 字段分组 / 语义互链 / 双语） */
+  async cards(w) {
+    const d = w.__dbg, doc = w.document;
+    let pass = 0, fail = 0;
+    const ck = (name, cond, extra) => {
+      cond ? pass++ : fail++;
+      log((cond ? '  ok   ' : '  FAIL ') + name + (extra ? '  ' + extra : ''));
+    };
+    const samples = [
+      ['太和殿', 'hall'], ['午门', 'gate'], ['万春亭', 'pavilion'],
+      ['圜丘', 'altar'], ['景仁宫', 'court'], ['堆秀山', 'rock']
+    ];
+    for (const [name, kind] of samples) {
+      const info = Object.values(w.GG.INFO).find((x) => x.name === name);
+      if (!info) { ck(name + ' 有词条', false); continue; }
+      d.ui.show(info);
+      const meta = doc.getElementById('info-meta');
+      const groups = [...meta.querySelectorAll('.fact-group')];
+      /* 没有 status / scale 的词条只渲染一组，不虚构字段补空组 */
+      ck(name + '：字段按组渲染', groups.length >= 1 && groups.length <= 2 &&
+        groups.some((g) => g.dataset.group === 'form'), String(groups.length));
+      if (info.status) ck(name + '：有现状时多一组', groups.length === 2, String(groups.length));
+      ck(name + '：组标题有 aria-label', groups.every((g) => !!g.getAttribute('aria-label')));
+      const dia = meta.querySelector('.info-diagram');
+      ck(name + '：形制示意图 ' + kind,
+        !!dia && dia.dataset.kind === kind && !!dia.querySelector('svg') &&
+        !!dia.getAttribute('aria-label'), dia && dia.dataset.kind);
+      const rels = [...doc.querySelectorAll('#info-rel .rel-item')];
+      const want = d.ui.semanticRel(info).map((x) => x.info.name);
+      ck(name + '：互链按语义顺序',
+        rels.length === want.length && rels.every((b, i) => b.dataset.name === want[i]),
+        rels.map((b) => b.dataset.name).join(','));
+      ck(name + '：互链带语义标签与 aria',
+        rels.length === 0 || rels.every((b) => b.dataset.tag &&
+          b.querySelector('.rel-tag') && b.getAttribute('aria-label')));
+    }
+    const capBefore = doc.querySelector('.fact-cap').textContent;
+    const ariaBefore = doc.querySelector('.info-diagram').getAttribute('aria-label');
+    w.GG.i18n.set('en');
+    ck('组标题双语切换', doc.querySelector('.fact-cap').textContent !== capBefore,
+      capBefore + ' → ' + doc.querySelector('.fact-cap').textContent);
+    ck('示意图 aria-label 双语切换',
+      doc.querySelector('.info-diagram').getAttribute('aria-label') !== ariaBefore);
+    w.GG.i18n.set('zh');
+    ck('无脚本异常', (w.GG.errors || []).length === 0, (w.GG.errors || []).join(' | '));
+    log('CARDS 结果：' + pass + ' 通过 / ' + fail + ' 失败');
+  },
+
+  /* v3.2 E8：字幕口径 / 两条线逐站走查 / 抬升转场 / 续播 / 切线进度 / 预览出图 */
+  async tour(w) {
+    const d = w.__dbg, doc = w.document;
+    let pass = 0, fail = 0;
+    const ck = (name, cond, extra) => {
+      cond ? pass++ : fail++;
+      log((cond ? '  ok   ' : '  FAIL ') + name + (extra ? '  ' + extra : ''));
+    };
+    const V = w.GG.Views;
+    const routes = w.GG.TOUR.routes;
+    const entryOf = (name) => d.registry.find((x) => (x.userData.info || {}).name === name);
+    const infoOf = (name) => Object.values(w.GG.INFO).find((x) => x.name === name);
+    let longSeg = null;
+
+    for (const id of ['inner', 'outer']) {
+      const r = routes.find((x) => x.id === id);
+      d.tour.setRoute(id);
+      d.tour.start();
+      let lifted = 0, bad = 0, descOK = true;
+      for (let i = 0; i < r.stops.length; i++) {
+        d.tour._go(i);
+        d.tour._clear();               // 别让 dwell 定时器在探针期间推进
+        const info = infoOf(r.stops[i].target);
+        if (doc.getElementById('tour-text').textContent !== (info && info.desc)) descOK = false;
+        if (i >= r.stops.length - 1) continue;
+        const a = entryOf(r.stops[i].target), b = entryOf(r.stops[i + 1].target);
+        if (!a || !b) { bad++; continue; }
+        const sa = d.views.spotFor(a), sb = d.views.spotFor(b);
+        const pose = V.transitPose(sa, sb, 0.5);
+        if (!isFinite(pose.p[1])) bad++;
+        if (pose.long) {
+          lifted++;
+          if (pose.p[1] <= Math.max(sa.p[1], sb.p[1]) + 1) bad++;
+          if (!longSeg) longSeg = { id, i, pose, sa, sb };
+        }
+      }
+      ck(id + '：字幕只复述 info.desc',
+        descOK && doc.getElementById('tour-text').dataset.source === 'info.desc');
+      ck(id + '：' + r.stops.length + ' 站走完无异常',
+        bad === 0 && d.tour.i === r.stops.length - 1, 'bad=' + bad + ' i=' + d.tour.i);
+      ck(id + '：转场姿态合法（抬升 ' + lifted + ' 段）', bad === 0);
+      d.tour.stop();
+    }
+    ck('至少一段跨区域抬升转场', !!longSeg, longSeg && longSeg.id + ':' + longSeg.i);
+
+    if (longSeg) {
+      d.tour.setRoute(longSeg.id);
+      d.tour.start();
+      d.tour._go(longSeg.i);
+      d.tour._clear();
+      d.tour._go(longSeg.i + 1);
+      ck('跨区域转场期间不计时',
+        d.tour.transitPending === true && d.tour.timer === null &&
+        !doc.getElementById('tour-transit').hidden,
+        doc.getElementById('tour-transit').textContent.slice(0, 50));
+      d.tour.onTransitDone();
+      ck('落地后续播（开始计时）',
+        d.tour.transitPending === false && d.tour.timer !== null &&
+        doc.getElementById('tour-transit').hidden);
+      d.tour.stop();
+    } else {
+      ck('跨区域转场期间不计时', false, '没找到长段');
+    }
+
+    /* 两条线共享「乾清门」：从六宫线第 1 站切到中轴，应续播到同名站 */
+    d.tour.setRoute('inner');
+    d.tour.start();
+    d.tour._clear();
+    d.tour.setRoute('axis');
+    const axis = routes.find((r) => r.id === 'axis');
+    const sameAt = axis.stops.findIndex((s) => s.target === '乾清门');
+    ck('切线优先从同名站续播',
+      d.tour.i === sameAt && d.tour.noticeKept === true &&
+      /同名站|same stop/.test(doc.getElementById('tour-notice').textContent),
+      'i=' + d.tour.i + ' / 期望 ' + sameAt);
+    d.tour.stop();
+
+    const seg = longSeg || { id: 'outer', i: 0 };
+    const ok = d.tour.previewTransit(seg.id, seg.i, 0.5);
+    ck('?transit= 预览态面板与提示可见',
+      ok && !doc.getElementById('tour').hidden &&
+      !doc.getElementById('tour-transit').hidden);
+    ck('预览字幕仍来自 info.desc',
+      doc.getElementById('tour-text').dataset.source === 'info.desc');
+    if (longSeg) {
+      ck('预览机位落在转场弧线上',
+        Math.abs(d.stage.camera.position.y - longSeg.pose.p[1]) < 1,
+        d.stage.camera.position.y.toFixed(0) + ' / ' + longSeg.pose.p[1].toFixed(0));
+    }
+    d.tour.stop();
+    ck('无脚本异常', (w.GG.errors || []).length === 0, (w.GG.errors || []).join(' | '));
+    log('TOUR 结果：' + pass + ' 通过 / ' + fail + ' 失败');
   },
 
   /* 远景 LOD：块数、切换后的 farBlocks 与 draw call */
