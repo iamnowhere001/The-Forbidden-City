@@ -15,7 +15,7 @@
 - 字段拆成「形制与尺度」「保存现状」两组 `<section>`（双语 `aria-label`）；没有 `status` 的词条只渲染一组，不虚构字段。
 - 「形制」槽位由 `ui.js` 的 `formDiagram()` 按 `info.form` 关键词（檐数 / 屋顶类型 / 圆形 / 瓦色）**程序化生成 inline SVG**：殿、城台门楼、攒尖亭、圆坛、院落、假山六类可辨，`role="img"` + 双语 `aria-label`，零外部素材、零 `Math.random`。
 - 相关词条按语义排序：`同导览线 > 空间相邻 > 同分类 > 参见`，同档再按场景世界坐标的距离；每条带可见语义标签与 `aria-label`。`info.rel` 数据本身不改。
-- `cards` 探针抽查 6 类词条，断言示意图类型、字段分组、互链顺序等于 `ui.semanticRel()`、双语切换与 `aria`。
+- `cards` 探针抽查 6 类词条，断言示意图类型、字段分组、互链顺序等于 `ui.semanticRel()`、双语切换与 `aria`。示例图 `tools/after/v3.2/card_taihe2.png`（本地产物，不入库）。
 
 ### E8 · 导览转场与续播（关闭 B17）
 

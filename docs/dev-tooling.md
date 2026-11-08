@@ -40,6 +40,8 @@ ANGLE=metal STILL=1 BUDGET=4000 NOSANDBOX=1 tools/shot.sh tools/after/v3.2 \
 
 `transit` 是截图 / 探针专用的预览态：把相机钉在两站转场弧线的指定进度处，显示导览面板但不自动推进；与 `start` / `tour` 互斥。弧线由 `Views.transitPose()` 计算，与真实飞行是同一份控制点。
 
+拍**信息卡**（`?view=close&select=太和殿`）时 `BUDGET` 要给到 12000：`#info` 的 `opacity` 过渡由真实时间驱动，虚拟时间预算太短会把半透明的卡片截进画面（6000 时卡片还淡着，12000 才完全不透明）。这是截图工具的限制，不是界面 bug。
+
 `?time` 语义：`0/1` 深夜、`0.25` 日出、`0.5` 正午、`0.75` 日落；夜景区间是 `t < 0.25` 与 `t > 0.75`，`time=night` 直接取 `t=0`。天候出图把 `weather=snow|rain|autumn` 拼进查询串即可；`still=1` 下粒子位置固定，粒子走独立 LCG、不消耗 `Math.random`，不影响 `seed=1` 的几何与贴图复现。
 
 阴影模式无需额外参数：检测到 SwiftShader 自动用 `PCFShadowMap`（硬边），真机用 `PCFSoftShadowMap`；真机复现截图加 `?shadow=hard`。场景覆盖 8 km，SwiftShader 下一帧要几秒，本机统一用 `ANGLE=metal`（出图快十倍以上，**不能和 SwiftShader 基线跨后端比**）；`NOSANDBOX=1` 只在沙箱环境需要。截图 URL 自动带 `nofade=1`（0.9s CSS 淡出不跟虚拟时间）。
