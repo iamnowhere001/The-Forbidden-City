@@ -33,7 +33,8 @@
       play: document.getElementById('tour-play'),
       next: document.getElementById('tour-next'),
       exit: document.getElementById('tour-exit'),
-      routes: document.getElementById('tour-routes')
+      routes: document.getElementById('tour-routes'),
+      notice: document.getElementById('tour-notice')
     };
 
     this.els.prev.addEventListener('click', () => this.prev());
@@ -80,12 +81,24 @@
 
   Tour.prototype.setRoute = function (id) {
     const idx = this.routes.findIndex((r) => r.id === id);
-    if (idx < 0) return;
+    if (idx < 0 || id === this.route.id) return;
+    const wasActive = this.active;
     this.routeIndex = idx;
     this.route = this.routes[idx];
     this.stops = this.route.stops || [];
     this._syncRoutes();
     if (this.active) this._go(0);
+    /* 切换会从第 1 站重来：写成常驻文字，别让人以为进度还在 */
+    if (wasActive) this._notice();
+  };
+
+  Tour.prototype._notice = function () {
+    const el = this.els.notice;
+    if (!el) return;
+    const name = GG.i18n.lang === 'en' ? this.route.title.en : this.route.title.zh;
+    el.textContent = GG.i18n.t('已切换到「' + name + '」，从第 1 站重新开始',
+      'Switched to ' + name + ' — restarting from stop 1');
+    el.hidden = false;
   };
 
   Tour.prototype.start = function () {
@@ -175,6 +188,7 @@
     this.playing = false;
     this._clear();
     this.root.hidden = true;
+    if (this.els.notice) this.els.notice.hidden = true;
     document.body.classList.remove('tour-on');
     this.onExit();
   };
@@ -187,6 +201,7 @@
   /** 语言切换后重绘当前站与路线 tab */
   Tour.prototype.refresh = function () {
     this._syncRoutes();
+    if (this.els.notice && !this.els.notice.hidden) this._notice();
     if (!this.active || this.i < 0) return;
     const stop = this.stops[this.i];
     const entry = this.findEntry(stop.target);

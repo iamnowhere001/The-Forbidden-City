@@ -3,6 +3,10 @@
    判定完全复用「已阅」：打开词条即算到过，不另存一份进度。
    完成时给一次金色提示，提示是否弹过记在 localStorage，
    关闭后不再出现，也不做连续打卡。
+
+   v3.1：六组默认折叠成组头（一屏可达），面板顶部的推荐卡是第一次
+   打开的主路径——「开始」进入推荐组，「下一处」逐条走到完成提示，
+   全程不需要侧栏教学。推荐组的 id 只认 CONFIG.start.quest。
    ============================================================ */
 (function () {
   const GG = (window.GG = window.GG || {});
@@ -34,8 +38,13 @@
     this.hasVisited = opts.hasVisited || function () { return false; };
     this.findEntry = opts.findEntry || function () {};
     this.onFocus = opts.onFocus || function () {};
+    this.onStart = opts.onStart || function () {};
+    this.onShare = opts.onShare || function () {};
     this.groups = (GG.QUESTS && GG.QUESTS.groups) || [];
     this.doneShown = loadDone();
+    this.startId = (GG.CONFIG.start && GG.CONFIG.start.quest) || '';
+    this.startActive = false;
+    this.expandedId = this.startId;
 
     this.root = document.getElementById('quests');
     this.btn = document.getElementById('btn-quests');
@@ -44,6 +53,9 @@
     this.footEl = document.getElementById('quests-foot');
     this.toastEl = document.getElementById('quest-toast');
     this.toastText = document.getElementById('quest-toast-text');
+    this.startGoEl = document.getElementById('quest-start-go');
+    this.startLinkEl = document.getElementById('quest-start-link');
+    this.startHintEl = document.getElementById('quest-start-hint');
 
     document.getElementById('quest-close').addEventListener('click', () => this.close());
     document.getElementById('quest-toast-close').addEventListener('click', () => {
@@ -52,6 +64,15 @@
     if (this.btn) {
       this.btn.addEventListener('click', () => this.toggle());
       this.btn.setAttribute('aria-expanded', 'false');
+    }
+    if (this.startGoEl) {
+      this.startGoEl.addEventListener('click', () => {
+        if (!this.startActive) this.onStart();
+        else this.nextInStart();
+      });
+    }
+    if (this.startLinkEl) {
+      this.startLinkEl.addEventListener('click', () => this.onShare());
     }
 
     document.addEventListener('gg:visited', () => this.refresh());
@@ -94,7 +115,8 @@
     }
   };
 
-  /** 从数据生成三组清单，不写死条目 */
+  /** 从数据生成分组，不写死条目。组头是原生按钮：折叠后可键盘展开，
+      六个组头叠起来一屏可达，第六组不再藏在滚动线以下。 */
   Quests.prototype.build = function () {
     if (!this.groupsEl || !this.introEl) return;
     const lang = GG.i18n.lang;
@@ -105,11 +127,16 @@
     let html = '';
     for (const g of this.groups) {
       const p = progress(g, this.hasVisited);
+      const open = g.id === this.expandedId;
       const badge = p.complete
         ? `<span class="q-done">✓ ${GG.i18n.t('已完成', 'Complete')}</span>`
         : `<span class="q-count">${p.done} / ${p.total}</span>`;
       html += `<div class="q-group${p.complete ? ' complete' : ''}" data-group="${g.id}">` +
-        `<div class="q-head"><h4>${esc(t(g.title))}</h4>${badge}</div>` +
+        `<button type="button" class="q-head" data-expand="${g.id}"` +
+        ` aria-expanded="${open}" aria-controls="q-body-${g.id}">` +
+        `<span class="q-caret" aria-hidden="true">${open ? '▾' : '▸'}</span>` +
+        `<span class="q-title">${esc(t(g.title))}</span>${badge}</button>` +
+        `<div class="q-body" id="q-body-${g.id}"${open ? '' : ' hidden'}>` +
         `<p class="q-hint">${esc(t(g.hint))}</p><div class="q-items">`;
       for (const key of g.items) {
         const info = GG.INFO[key];
@@ -121,10 +148,15 @@
           ` title="${esc(info.name)}">` +
           `<span class="q-tick">${visited ? '✓' : '○'}</span>${esc(label)}</button>`;
       }
-      html += '</div></div>';
+      html += '</div></div></div>';
     }
     this.groupsEl.innerHTML = html;
 
+    this.groupsEl.querySelectorAll('.q-head').forEach((b) => {
+      b.addEventListener('click', () => {
+        this.expandGroup(b.dataset.expand === this.expandedId ? '' : b.dataset.expand);
+      });
+    });
     this.groupsEl.querySelectorAll('.q-item').forEach((b) => {
       b.addEventListener('click', () => {
         const info = GG.INFO[b.dataset.key];
@@ -132,6 +164,83 @@
         if (entry) this.onFocus(entry);
       });
     });
+    this.syncStartButton();
+  };
+
+  /** 手风琴：只展开一组，折叠状态不重建 DOM，键盘焦点不丢 */
+  Quests.prototype.expandGroup = function (id) {
+    this.expandedId = id || '';
+    if (!this.groupsEl) return;
+    for (const box of this.groupsEl.querySelectorAll('.q-group')) {
+      const open = box.dataset.group === this.expandedId;
+      const head = box.querySelector('.q-head');
+      const body = box.querySelector('.q-body');
+      if (head) {
+        head.setAttribute('aria-expanded', String(open));
+        const caret = head.querySelector('.q-caret');
+        if (caret) caret.textContent = open ? '▾' : '▸';
+      }
+      if (body) body.hidden = !open;
+    }
+  };
+
+  /** 进入推荐主路径：由 app.js 的 startPath() 统一落位后调用 */
+  Quests.prototype.activateStart = function () {
+    this.startActive = true;
+    this.expandGroup(this.startId);
+    this.syncStartButton();
+  };
+
+  /** 推荐组的下一个未到之处。onFocus 会打开信息卡并派发 gg:visited，
+      进度自然回流到 refresh()，这里不另记一份状态。 */
+  Quests.prototype.nextInStart = function () {
+    const g = this.groups.find((x) => x.id === this.startId);
+    if (!g) return 0;
+    const left = g.items.filter((k) => {
+      const info = GG.INFO[k];
+      return info && !this.hasVisited(info.name);
+    });
+    if (!left.length) return 0;
+    const info = GG.INFO[left[0]];
+    const entry = this.findEntry(info.name);
+    if (entry) this.onFocus(entry);
+    return left.length - 1;
+  };
+
+  /** 同一个按钮在「开始 → 下一处 · XX → 已走完」之间换文案，不新增工具条入口 */
+  Quests.prototype.syncStartButton = function () {
+    if (!this.startGoEl) return;
+    const g = this.groups.find((x) => x.id === this.startId);
+    const lang = GG.i18n.lang;
+    const t = (o) => (o && (lang === 'en' ? o.en : o.zh)) || '';
+    const title = g ? (t(g.short) || g.id) : '';
+    const p = g ? progress(g, this.hasVisited) : { done: 0, total: 0, complete: false };
+    let text, aria, hint;
+
+    if (!this.startActive) {
+      text = GG.i18n.t('开始 · ' + title, 'Start · ' + title);
+      aria = GG.i18n.t('从' + title + '开始，按提示逐处走完一组清单',
+        'Start the ' + title + ' route, then follow the prompts to complete it');
+      hint = t(g && g.hint) + ' · ' + GG.i18n.t(p.total + ' 处', p.total + ' stops');
+    } else if (p.complete) {
+      text = GG.i18n.t('这一组已走完', 'Route complete');
+      aria = GG.i18n.t('推荐的一组清单已全部到过', 'The recommended checklist is complete');
+      hint = GG.i18n.t(title + ' · ' + p.done + ' / ' + p.total + ' · 可以换一组继续',
+        title + ' · ' + p.done + ' / ' + p.total + ' · pick another group');
+    } else {
+      const nextKey = g.items.find((k) => GG.INFO[k] && !this.hasVisited(GG.INFO[k].name));
+      const nextInfo = nextKey && GG.INFO[nextKey];
+      const nextName = nextInfo ? (lang === 'en' ? (nextInfo.en || nextInfo.name) : nextInfo.name) : '';
+      text = GG.i18n.t('下一处 · ' + nextName, 'Next · ' + nextName);
+      aria = GG.i18n.t('前往' + nextName, 'Go to ' + nextName);
+      hint = GG.i18n.t(title + ' · ' + p.done + ' / ' + p.total,
+        title + ' · ' + p.done + ' / ' + p.total);
+    }
+    this.startGoEl.textContent = text;
+    this.startGoEl.setAttribute('aria-label', aria);
+    this.startGoEl.setAttribute('aria-pressed', String(this.startActive));
+    this.startGoEl.classList.toggle('active', this.startActive);
+    if (this.startHintEl) this.startHintEl.textContent = hint;
   };
 
   /** 词条打开后就地刷新勾选，不重建 DOM（否则键盘焦点会丢） */
@@ -170,6 +279,7 @@
       this.toastEl.hidden = false;
       break;
     }
+    this.syncStartButton();
   };
 
   function esc(s) {

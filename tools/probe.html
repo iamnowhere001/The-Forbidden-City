@@ -147,6 +147,9 @@ const CASES = {
   /* v2.5 实用优先：搜索增强 / 标签分组 / 深链 / 无障碍 */
   async v25(w) {
     const d = w.__dbg, doc = w.document;
+    /* 这组断言写于「默认全部标注」的口径下，显式回到全部；
+       v3.1 首次打开收敛到单个分类由 entry case 单独断言。 */
+    d.setLabelGroup('', true);
     let pass = 0, fail = 0;
     const ck = (name, cond, extra) => {
       cond ? pass++ : fail++;
@@ -185,6 +188,10 @@ const CASES = {
     ck('搜索命中传给标签层', d.labels.matchActive && d.labels.matches.has('太和殿'));
     d.labels.update();
     ck('命中标签有 is-match', doc.querySelectorAll('#labels .lbl.is-match').length > 0);
+    /* v3.1 E5：播报不再是「找到 N 条」一句话 */
+    const spoken = doc.getElementById('search-status').textContent;
+    ck('aria-live 播报含命中项', /太和殿/.test(spoken), spoken);
+    ck('aria-live 播报含命中字段', /（名称）|（正文）|（模糊音）|（错字）|\(name\)/.test(spoken), spoken);
     query('');
     ck('清空搜索恢复全部', visible().length === d.ui.items.length,
       visible().length + ' / ' + d.ui.items.length);
@@ -225,10 +232,104 @@ const CASES = {
     const alt = doc.getElementById('scene-alt');
     ck('画布摘要含可见标注数', /可见标注/.test(alt.textContent),
       alt.textContent.slice(0, 60));
+    ck('画布摘要含镜头朝向', /镜头朝/.test(alt.textContent),
+      alt.textContent.slice(0, 60));
+    ck('远景无标注仍说明最近建筑与方位',
+      /最近的建筑/.test(alt.textContent) && /方向/.test(alt.textContent),
+      alt.textContent.slice(0, 110));
     ck('canvas 关联到摘要',
       doc.getElementById('scene').getAttribute('aria-describedby') === 'scene-alt');
     ck('无脚本异常', (w.GG.errors || []).length === 0, (w.GG.errors || []).join(' | '));
     log('V25 结果：' + pass + ' 通过 / ' + fail + ' 失败');
+  },
+
+  /* v3.1 · 进门：E1 模拟新人路径 + E2 默认状态 + E3 主路径与深链。
+     用 ?start=1 打开（见 verify.sh 的 q=），不查侧栏、不看说明，
+     只按面板上那一个按钮把推荐组走完。 */
+  async entry(w) {
+    const d = w.__dbg, doc = w.document;
+    let pass = 0, fail = 0;
+    const ck = (name, cond, extra) => {
+      cond ? pass++ : fail++;
+      log((cond ? '  ok   ' : '  FAIL ') + name + (extra ? '  ' + extra : ''));
+    };
+    /* ?start=1 的落位在加载后的定时器里，等它跑完再断言 */
+    for (let i = 0; i < 30 && !d.quests.startActive; i++) {
+      await new Promise((r) => setTimeout(r, 100));
+    }
+    const S = w.GG.CONFIG.start;
+    const startView = w.GG.CONFIG.views.find((v) => v.id === S.view);
+
+    /* ---- E2 首次视图减负 ---- */
+    ck('默认标注不再是「全部」', w.GG.CONFIG.label.defaultGroup !== '',
+      w.GG.CONFIG.label.defaultGroup);
+    ck('首屏分组收敛到推荐分类', d.labels.group === S.label, d.labels.group);
+    ck('首屏落在推荐机位',
+      Math.abs(d.stage.camera.position.x - startView.p[0]) < 1 &&
+      Math.abs(d.stage.camera.position.z - startView.p[2]) < 1,
+      d.stage.camera.position.toArray().map((n) => n.toFixed(0)).join(','));
+    const visible = d.labels.items.filter((L) => L.visible).length;
+    ck('首屏可见标注是单个分类量级', visible > 0 && visible <= 24, 'visible=' + visible);
+
+    const heads = [...doc.querySelectorAll('#quests .q-head')];
+    const lastHead = heads[heads.length - 1];
+    const panelBottom = doc.getElementById('quests').getBoundingClientRect().bottom;
+    ck('清单六组组头一屏可达',
+      heads.length === w.GG.QUESTS.groups.length &&
+      lastHead.getBoundingClientRect().bottom <= panelBottom + 1,
+      heads.length + ' 组 / 第六组 bottom=' + Math.round(lastHead.getBoundingClientRect().bottom) +
+      ' 面板 bottom=' + Math.round(panelBottom));
+    const bodies = [...doc.querySelectorAll('#quests .q-body')];
+    ck('推荐组默认展开、其余折叠',
+      !doc.querySelector('.q-group[data-group="' + S.quest + '"] .q-body').hidden &&
+      bodies.filter((b) => b.hidden).length === bodies.length - 1);
+    ck('组头是键盘可展开的按钮',
+      heads.every((b) => b.tagName === 'BUTTON' && b.hasAttribute('aria-expanded')));
+    const lastBody = lastHead.closest('.q-group').querySelector('.q-body');
+    lastHead.click();
+    ck('第六组可就地展开',
+      !lastBody.hidden && lastHead.getAttribute('aria-expanded') === 'true');
+    d.quests.expandGroup(S.quest);
+
+    /* ---- E3 主路径：切路线有明确提示、深链可分享 ---- */
+    d.tour.start();
+    const otherRoute = w.GG.TOUR.routes.find((r) => r.id !== S.tour);
+    d.tour.setRoute(otherRoute.id);
+    const notice = doc.getElementById('tour-notice');
+    ck('切路线提示从第 1 站重来',
+      !notice.hidden && /第 1 站|stop 1/.test(notice.textContent), notice.textContent);
+    d.tour.stop();
+    d.tour.setRoute(S.tour);
+    const share = new w.URL(d.viewLink({ start: true }));
+    ck('推荐起点深链可分享',
+      share.searchParams.get('start') === '1' && !share.searchParams.has('pos'),
+      share.search);
+
+    /* ---- E1 模拟：不碰侧栏，只按推荐卡的同一个按钮走完一组 ---- */
+    const group = w.GG.QUESTS.groups.find((g) => g.id === S.quest);
+    const go = doc.getElementById('quest-start-go');
+    ck('推荐入口已激活', d.quests.startActive && /下一处|Next/.test(go.textContent),
+      go.textContent);
+    const steps = group.items.length;
+    for (let i = 0; i < steps; i++) go.click();
+    const p = w.GG.Quests.progress(group, (n) => d.ui.hasVisited(n));
+    ck('模拟新人 ' + steps + ' 次点击走完一组', p.complete && p.done === p.total,
+      p.done + ' / ' + p.total);
+    ck('完成提示出现', !doc.getElementById('quest-toast').hidden);
+    ck('走完后按钮给出完成态', /已走完|complete/i.test(go.textContent), go.textContent);
+
+    /* ---- E5：近景摘要要有距离带与画面方位 ---- */
+    d.updateSceneAlt();
+    const alt = doc.getElementById('scene-alt').textContent;
+    ck('近景摘要含距离带与画面方位',
+      /近处 250 米内|中景 250–800 米|远处 800 米外|within 250 m|250–800 m|beyond 800 m/.test(alt) &&
+      /画面|left|right|center/.test(alt),
+      alt.slice(0, 130));
+    ck('sr-only 摘要不设 aria-live',
+      !doc.getElementById('scene-alt').hasAttribute('aria-live'));
+    ck('无脚本异常', (w.GG.errors || []).length === 0, (w.GG.errors || []).join(' | '));
+    log('模拟新人：' + steps + ' 次点击完成「' + group.title.zh + '」组（脚本无墙钟计时，真人 5 分钟口径未验）');
+    log('ENTRY 结果：' + pass + ' 通过 / ' + fail + ' 失败');
   },
 
   /* 远景 LOD：块数、切换后的 farBlocks 与 draw call */
@@ -279,6 +380,22 @@ const CASES = {
     ck('朝代从 URL 还原', d.eras.id === 'ming', d.eras.id);
     ck('清单从 URL 打开', d.quests.isOpen());
     ck('标注分组从 URL 还原', d.labels.group === '东路', d.labels.group);
+    /* v3.1：?start=1 与其它参数同现时，朝代 / 显式分组仍以 URL 为准 */
+    if (new URLSearchParams(w.location.search).get('start') === '1') {
+      for (let i = 0; i < 30 && !d.quests.startActive; i++) {
+        await new Promise((r) => setTimeout(r, 100));
+      }
+      const S = w.GG.CONFIG.start;
+      const v = w.GG.CONFIG.views.find((x) => x.id === S.view);
+      const c = d.stage.camera.position;
+      ck('start 深链落在推荐机位',
+        Math.abs(c.x - v.p[0]) < 1 && Math.abs(c.z - v.p[2]) < 1,
+        c.toArray().map((n) => n.toFixed(0)).join(','));
+      ck('start 深链展开推荐清单', d.quests.isOpen() && d.quests.startActive);
+      ck('start 深链不覆盖显式标注分组', d.labels.group === '东路', d.labels.group);
+      ck('start 深链可再分享',
+        new w.URL(d.viewLink({ start: true })).searchParams.get('start') === '1');
+    }
     ck('无脚本异常', (w.GG.errors || []).length === 0, (w.GG.errors || []).join(' | '));
     log('DEEPLINK 结果：' + pass + ' 通过 / ' + fail + ' 失败');
   },

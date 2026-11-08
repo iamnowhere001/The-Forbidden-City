@@ -32,8 +32,12 @@ const OUT = process.env.OUT
 const CHROME = '/Applications/Chrome.app/Contents/MacOS/Google Chrome';
 const PROFILE = '/tmp/palace-fps-bench-profile' + (WINDOWED ? '-win' : '');
 const VIEWS = (process.env.VIEWS || 'capital,overview').split(',');
-const SAMPLE_MS = 6000;
-const WARMUP_MS = 1800;
+/* v3.1：软渲染档用来观察低配表现，不与 Metal 基线逐帧比；
+   缩短采样窗口是因为 SwiftShader 一帧可能要几百毫秒。 */
+const ANGLE = process.env.ANGLE === 'swiftshader' ? 'swiftshader' : 'metal';
+const VERSION = process.env.VERSION || 'v2.4';
+const SAMPLE_MS = Number(process.env.SAMPLE_MS || 6000);
+const WARMUP_MS = Number(process.env.WARMUP_MS || 1800);
 
 const MIME = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8',
@@ -152,9 +156,11 @@ const BENCH = `(async () => {
 
 function stats(all) {
   /* >200ms 的间隔是窗口失焦 / 系统挂起导致 rAF 停摆，不是渲染慢。
-     前台窗口偶发，留着会把平均 fps 拉到个位数（实测过 3.4fps，p90 却只有 34ms）。 */
-  const pauses = all.filter((d) => d > 200);
-  const sorted = all.filter((d) => d <= 200).sort((a, b) => a - b);
+     前台窗口偶发，留着会把平均 fps 拉到个位数（实测过 3.4fps，p90 却只有 34ms）。
+     软渲染档一帧本来就要几百毫秒，阈值放宽，否则样本会被全部剔光。 */
+  const pauseMs = ANGLE === 'swiftshader' ? 2000 : 200;
+  const pauses = all.filter((d) => d > pauseMs);
+  const sorted = all.filter((d) => d <= pauseMs).sort((a, b) => a - b);
   if (!sorted.length) throw new Error('采样期间没有有效帧');
   const sum = sorted.reduce((a, b) => a + b, 0);
   const at = (p) => sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * p))];
@@ -184,11 +190,16 @@ function stats(all) {
       : ['--headless=new', '--hide-scrollbars',
          '--disable-background-timer-throttling', '--disable-renderer-backgrounding',
          '--disable-backgrounding-occluded-windows']),
-    '--use-angle=metal', '--no-sandbox', '--remote-allow-origins=*',
+    ...(ANGLE === 'swiftshader'
+      ? ['--use-angle=swiftshader', '--enable-unsafe-swiftshader']
+      : ['--use-angle=metal']),
+    '--no-sandbox', '--remote-allow-origins=*',
     '--force-device-scale-factor=1', '--window-size=1600,1000',
     '--user-data-dir=' + PROFILE,
     '--remote-debugging-port=' + dbgPort,
-    'http://127.0.0.1:' + httpPort + '/index.html?seed=1&nofade=1&time=noon&still=1&view=' + VIEWS[0]
+    /* labelgroup= 空值显式回到「全部标注」，与 v2.6 存档基线口径一致 */
+    'http://127.0.0.1:' + httpPort +
+      '/index.html?seed=1&nofade=1&time=noon&still=1&labelgroup=&view=' + VIEWS[0]
   ];
   const chrome = spawn(CHROME, args, { stdio: 'ignore' });
   let client = null;
@@ -214,7 +225,8 @@ function stats(all) {
     await client.send('Emulation.setDeviceMetricsOverride', {
       width: 1600, height: 1000, deviceScaleFactor: 1, mobile: false
     });
-    await waitFor(client, '!!(window.__dbg && window.__dbg.registry && window.__dbg.registry.length)', 90000);
+    await waitFor(client, '!!(window.__dbg && window.__dbg.registry && window.__dbg.registry.length)',
+      ANGLE === 'swiftshader' ? 180000 : 90000);
     console.log('页面就绪，开始采样（真实墙钟，不用虚拟时间）…');
 
     const results = {};
@@ -246,23 +258,26 @@ function stats(all) {
     try { prior = JSON.parse(fs.readFileSync(OUT, 'utf8')).views || {}; } catch (e) { /* 首次运行 */ }
     const views = Object.assign({}, prior, results);
     const payload = {
-      version: 'v2.4',
+      version: VERSION,
       capturedAt: new Date().toISOString(),
       method: 'CDP Runtime.evaluate + 页面内 rAF 真实墙钟采样（无 virtual-time-budget）',
       environment: {
-        browser: chromeVersion, backend: 'ANGLE Metal', headless: !WINDOWED,
+        browser: chromeVersion,
+        backend: ANGLE === 'swiftshader' ? 'ANGLE SwiftShader (software)' : 'ANGLE Metal',
+        headless: !WINDOWED,
         window: WINDOWED ? '可见 Chrome 窗口（前台）' : 'headless=new',
         viewport: results[VIEWS[0]].width + 'x' + results[VIEWS[0]].height,
         deviceScaleFactor: 1,
         cpu: 'Apple M4', gpu: results[VIEWS[0]].gpu
       },
-      query: 'seed=1&nofade=1&time=noon&still=1',
+      query: 'seed=1&nofade=1&time=noon&still=1&labelgroup=',
       resolutionScale: 1.0,
       sampleMs: SAMPLE_MS,
       warmupMs: WARMUP_MS,
-      caveat: WINDOWED
+      caveat: (WINDOWED
         ? '可见 Chrome 窗口前台采样，最接近用户可见帧率；窗口尺寸受系统栏影响，viewport 以 environment.viewport 为准。每个机位单独采样，见各自 capturedAt。'
-        : 'headless 真实墙钟采样，rAF 被 vsync 量化（约 16.7 / 33.3 ms），只用于同环境前后对照；不等同于前台窗口的用户可见帧率。',
+        : 'headless 真实墙钟采样，rAF 被 vsync 量化（约 16.7 / 33.3 ms），只用于同环境前后对照；不等同于前台窗口的用户可见帧率。') +
+        (ANGLE === 'swiftshader' ? ' 本档为软渲染观察值，不与 Metal 基线逐帧比。' : ''),
       views
     };
     fs.mkdirSync(path.dirname(OUT), { recursive: true });

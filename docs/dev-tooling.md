@@ -1,6 +1,6 @@
 # 开发工具与截图回归
 
-> 适用版本：v3.0（引擎 Three.js r187）。只讲「怎么验」，不讲架构与产品。
+> 适用版本：工作区 v3.1（最新 tag v3.0，引擎 Three.js r187）。只讲「怎么验」，不讲架构与产品。
 > **分工**：架构见 [architecture.md](architecture.md)，硬约束速查见 [AGENTS.md](../AGENTS.md)，未完成事项见 [ROADMAP.md](../ROADMAP.md)。
 
 ---
@@ -50,7 +50,7 @@ ROOT=/path/to/old-copy tools/shot.sh tools/baseline/v2.0  # 给旧代码目录�
 | `CHECK` / `REUSE` | `1` / `0` | `--dump-dom` 预检 JS 错误 / 复用已运行的服务器 |
 | `ANGLE` / `NOSANDBOX` | `swiftshader` / `0` | 渲染后端（`metal` 走本机 GPU）/ 给 Chrome 加 `--no-sandbox` |
 
-脚本已处理：自起服务器并带 `--protocol HTTP/1.1`（否则 Chrome 复用连接被抢断，截出来是加载页而日志全是 200）、`--dump-dom` 预检、体积闸门、串行执行（共用 profile 会互相打架）、单张超时强杀。`?still=1` 冻结相机、导览推进、昼夜流转、云层与水面动画，是截图确定性工具，不是「暂停按钮」。
+脚本已处理：自起服务器并带 `--protocol HTTP/1.1`（否则 Chrome 复用连接被抢断，截出来是加载页而日志全是 200）、`--dump-dom` 预检、体积闸门、串行执行（共用 profile 会互相打架）、单张超时强杀。`?still=1` 冻结相机、导览推进、昼夜流转、云层与水面动画，是截图确定性工具，不是「暂停按钮」。v3.1 起 `QEXTRA` 固定带 `labelgroup=`（空值）：默认标注已是「前朝」，只有显式回到「全部」才能让十机位与 `v3.0` 基线同口径；删掉它会让整批 RMSE 因标签数量变化而失真。
 
 ### 必须知道的坑
 
@@ -139,17 +139,19 @@ tools/probe.sh water    # 水面 ShaderMaterial 与 uniform 自检
 tools/probe.sh city     # GG.city.stats：四合院、连排、胡同数量
 tools/probe.sh fps      # 无头 rAF 帧率；虚拟时钟下不可信，只取 calls/tris
 tools/probe.sh v24      # 27 项：清单 / 朝代 / 第一人称端到端交互
-tools/probe.sh v25      # 27 项：搜索 / 标签分组 / 深链 / 无障碍
+tools/probe.sh v25      # 31 项：搜索 / 标签分组 / 深链 / 播报与画布摘要
+tools/probe.sh entry 'q=start=1'   # 17 项：首次路径、折叠组头、模拟新人走完一组
 tools/probe.sh lod      # LOD：块数、各机位 farBlocks、draw call、REG 完整性
-tools/probe.sh deepLink 'q=weather%3Dsnow%26era%3Dming%26quest%3D1%26labelgroup%3D%E4%B8%9C%E8%B7%AF'
-                        # 5 项：URL 状态回读；q= 里的 & 必须编码成 %26
+tools/probe.sh deepLink 'q=start%3D1%26weather%3Dsnow%26era%3Dming%26quest%3D1%26labelgroup%3D%E4%B8%9C%E8%B7%AF'
+                        # 9 项：URL 状态回读（含 ?start=1）；q= 里的 & 必须编码成 %26
+node tools/file-check.js # 11 项：file:// 直开模拟（非真人双击）
 ```
 
-`v24` 走真实 DOM：点清单条目验证「已阅 → 勾选 → 一次性完成提示 → 可关闭」，切朝代验证文案与差异注记，进漫游验证碰撞 / 位移 / 抬头看匾 / 退出后 orbit 反算，最后检查 `GG.errors` 为空。`v25` 用 `input` 事件驱动真实搜索框，验证正文 / 模糊音 / 错字命中、四级排序、零结果播报、标签高亮与 `tabIndex` 分组，再调 `__dbg.viewLink()` 查深链。`pick` 用页面自己的 `picker.pickAt`，相机搬到每个建筑斜上方 3.2 倍半径处，避免远景射线被前景挡住造成假阴性。
+`v24` 走真实 DOM：点清单条目验证「已阅 → 勾选 → 一次性完成提示 → 可关闭」，切朝代验证文案与差异注记，进漫游验证碰撞 / 位移 / 抬头看匾 / 退出后 orbit 反算，最后检查 `GG.errors` 为空。`v25` 用 `input` 事件驱动真实搜索框，验证正文 / 模糊音 / 错字命中、四级排序、零结果播报、命中项与字段的 `aria-live` 文本、标签高亮与 `tabIndex` 分组，再调 `__dbg.viewLink()` 查深链；它在开头显式 `setLabelGroup('')` 回到「全部」，保持 v2.5 的断言口径。`entry` 反过来测 **v3.1 的真实默认状态**：`?start=1` 落位、默认分组、首屏可见标签量级、六组组头一屏可达、折叠与键盘展开、切路线提示、深链分享，最后只按推荐卡那一个按钮把「中轴十殿」走完并验证完成提示——这是 E1 的脚本模拟，不替代真人测试。`pick` 用页面自己的 `picker.pickAt`，相机搬到每个建筑斜上方 3.2 倍半径处，避免远景射线被前景挡住造成假阴性。
 
 **为什么不测帧率**：探针依赖 `--virtual-time-budget`，虚拟时钟下 rAF 与 `performance.now()` 一起被加速，读数没有意义。用第七节的 `fps-bench.js`（CDP 连真实 Chrome、按墙钟采样）。**探针必须在结束时掐掉 iframe 的 rAF**：虚拟时钟只在页面空闲时推进，主循环每帧吃掉 16 ms 虚拟时间，场景变重后预算迟迟用不完，`--dump-dom` 就一直不返回（表现为「卡死」）；`probe.html` 的 `finally` 把 rAF 换成空函数后，一次探针从 100 s 降到 3 s。
 
-`window.__dbg` 由 `app.js` 在布局完成后挂出（`stage` / `orbit` / `registry` / `picker` / `labels` / `views` / `ui` / `quests` / `eras` / `fps` / `lod` / `viewLink` / `setLabelGroup` / `updateSceneAlt` / `GG` / `THREE`），只用于调试。
+`window.__dbg` 由 `app.js` 在布局完成后挂出（`stage` / `orbit` / `registry` / `picker` / `labels` / `views` / `ui` / **`tour`** / `quests` / `eras` / `fps` / `lod` / `viewLink` / `setLabelGroup` / `updateSceneAlt` / **`startPath`** / `GG` / `THREE`），只用于调试。`tour` 与 `startPath` 是 v3.1 为 `entry` 探针补的入口。
 
 ---
 
@@ -160,7 +162,9 @@ node tools/fps-bench.js                              # 可复现的工程基线�
 WINDOWED=1 VIEWS=capital node tools/fps-bench.js    # 可见窗口前台复核，单视图更稳
 ```
 
-脚本用 CDP `Runtime.evaluate` 在页面内按**真实墙钟**采样 6 秒 rAF，不用虚拟时钟。固定口径：ANGLE Metal、viewport 1600×1000 / dpr 1（CDP 强制）、`seed=1&nofade=1&time=noon&still=1`（`still=1` 同时冻结动态分辨率）、`resolutionScale=1.0`，每机位预热 1.8 s；>200 ms 的间隔视为窗口挂起并剔除。
+脚本用 CDP `Runtime.evaluate` 在页面内按**真实墙钟**采样 6 秒 rAF，不用虚拟时钟。固定口径：ANGLE Metal、viewport 1600×1000 / dpr 1（CDP 强制）、`seed=1&nofade=1&time=noon&still=1&labelgroup=`（v3.1 起默认标注是「前朝」，空值显式回到「全部」才与旧基线同口径；`still=1` 同时冻结动态分辨率）、`resolutionScale=1.0`，每机位预热 1.8 s；>200 ms 的间隔视为窗口挂起并剔除（软渲染档放宽到 2000 ms）。
+
+新增环境变量：`ANGLE=swiftshader`（低配 / 软渲染观察档）、`VERSION=vX`（写进 JSON 的 `version`）、`SAMPLE_MS` / `WARMUP_MS`（软渲染一帧上秒时缩短采样窗）、`VIEWS`（逗号分隔，默认 `capital,overview`）。
 
 **当前基线**（`tools/baseline/fps-v2.6.json`，Apple M4 / Chrome 156 / 2026-11-05）：
 
@@ -173,6 +177,21 @@ WINDOWED=1 VIEWS=capital node tools/fps-bench.js    # 可见窗口前台复核�
 
 - 这是 **headless Chrome + ANGLE Metal** 读数，用于同环境前后对照，**不是前台窗口里用户看到的帧率**。前台复核用 `WINDOWED=1`，可见窗口在本环境会被系统回收，一次只跑一个机位；A5 记录栏见 [release-checklist.md](release-checklist.md)。
 - **r187 升级 A/B**（2026-11-07）：同场次 `capital` 42.4→44.1 fps / 1918→1904 call，`overview` 35.7→36.7 / 3207→3205。三角形少约 6% 是 `renderer.info` 统计口径差异；headless 差在采样噪声内，**不覆盖 v2.6 存档基线、不作为性能结论**。
+- **v3.1 模拟读数**（2026-11-08，headless，**非 A5 前台复核**）：
+
+  ```bash
+  OUT=tools/baseline/fps-v3.1-sim.json VERSION=v3.1 node tools/fps-bench.js
+  OUT=tools/baseline/fps-v3.1-sim-swiftshader.json VERSION=v3.1 ANGLE=swiftshader \
+    SAMPLE_MS=3000 WARMUP_MS=1000 VIEWS=capital node tools/fps-bench.js
+  ```
+
+  | 机位 / 后端 | fps | 平均帧时 | draw / tri | 对照 |
+  | --- | --- | --- | --- | --- |
+  | `capital` / Metal | 43.5（复测 44.4） | 22.99 ms | 1904 / 2.74 M | r187 同场次 44.1：−1.4% |
+  | `overview` / Metal | 37.3（复测 37.4） | 26.80 ms | 3205 / 3.64 M | r187 同场次 36.7：+1.6% |
+  | `capital` / SwiftShader | **0.6** | 1598.8 ms | 1904 / 2.74 M | 观察值，不与 Metal 逐帧比 |
+
+  draw call 与三角形和 r187 A/B **完全一致**，没有渲染回归；与 `fps-v2.6.json` 的 49.7 / 41.2 差 9.5%–12.5%，那是另一场次 / 引擎口径，不作性能结论。软渲染一帧 1.6 s，走不完导览，作为 v3.3 E14 分档预设的输入。文件名带 `-sim` 表示模拟读数，不是正式基线；明细见 [release-checklist.md](release-checklist.md)。
 - rAF 被 vsync 量化到约 16.7 / 33.3 ms，`p50` 常在 33.3、`p90` 33.4，属正常。
 - **B16 原判据无法追溯**：原写「T7.3 开工前记录、完成后同机位复测，降幅 ≤15%」，开工前那次没测。这份是 v2.4 完成后的基线，用于后续对照，不要拿 `v2.3` tag 跟它比——中间相差五轮场景内容。
 - 改渲染 / 布局后比较 `fps` 与 `calls` / `tris`；出现数百 draw call 或数十万三角形回退，按 `AGENTS.md` 第七节处理。
@@ -233,12 +252,13 @@ python3 tools/diff.py tools/baseline/v3.0 tools/after/r187-final --map /tmp/diff
 
 ```bash
 tools/verify.sh                # 静态档：node --check / 加载顺序 / stats / search-check / 文档数字 / vendor
-tools/verify.sh --browser      # 追加探针 pick / v24 / v25 / deepLink / lod
+tools/verify.sh --browser      # 追加探针 pick / v24 / v25 / entry / deepLink / lod + file:// 直开模拟
 tools/verify.sh --visual       # 再追加十机位出图 + 对 v3.0 基线做结构 RMSE 回归
 tools/verify.sh --verbose      # 打印每项完整输出
+DIFF_PY=/tmp/venv-pillow/bin/python tools/verify.sh --visual   # pillow 只在临时 venv 里
 ```
 
-静态档不需要浏览器与 GPU；浏览器档依赖本机 Chrome；视觉档还依赖 ANGLE Metal 与 pillow（缺了标 `[SKIP]` 并写明原因，不静默放过）。任一项失败即以非零码退出。
+静态档不需要浏览器与 GPU；浏览器档依赖本机 Chrome；视觉档还依赖 ANGLE Metal 与 pillow（缺了标 `[SKIP]` 并写明原因，不静默放过；用 `DIFF_PY=` 指向临时 venv 的 python）。任一项失败即以非零码退出。
 
 | 脚本 | 作用 | 失败时 |
 | --- | --- | --- |

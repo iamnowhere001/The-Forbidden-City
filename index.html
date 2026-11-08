@@ -125,6 +125,8 @@
     <span id="tour-idx">01 / 12</span>
     <div id="tour-routes" class="tour-routes" role="tablist" aria-label="导览路线"></div>
   </div>
+  <!-- 切路线会把进度归零，给一条明确文字，不让人猜 -->
+  <div id="tour-notice" class="tour-notice" role="status" hidden></div>
   <h3 id="tour-title"></h3>
   <p id="tour-text"></p>
   <div class="tour-track"><i id="tour-progress"></i></div>
@@ -136,13 +138,25 @@
   </div>
 </section>
 
-<!-- 探索清单：三组由 js/data/quests.js 生成，判定复用「已阅」 -->
+<!-- 探索清单：六组由 js/data/quests.js 生成，判定复用「已阅」 -->
 <section id="quests" role="region" aria-label="探索清单" hidden>
   <div class="panel-head">
     <h3 data-zh="探索清单" data-en="Exploration Checklist">探索清单</h3>
     <button id="quest-close" class="panel-x" aria-label="关闭探索清单" data-title-zh="关闭探索清单" data-title-en="Close the checklist">×</button>
   </div>
   <p id="quests-intro"></p>
+  <!-- v3.1 推荐主路径：入口合并进清单面板，不新增工具条按钮。
+       按钮文案由 quests.js 按状态动态写，不走 data-*。 -->
+  <div id="quest-start" class="quest-start">
+    <div class="qs-cap" data-zh="第一次来？从这里开始" data-en="New here? Start here">第一次来？从这里开始</div>
+    <div class="qs-row">
+      <button id="quest-start-go" type="button" class="qs-go" aria-pressed="false" aria-label="开始推荐路线"></button>
+      <button id="quest-start-link" type="button" class="qs-link"
+              aria-label="复制路线链接" data-zh="复制路线链接" data-en="Copy route link"
+              data-title-zh="复制这条推荐路线的分享链接" data-title-en="Copy a shareable link to this route">复制路线链接</button>
+    </div>
+    <p id="quest-start-hint" class="qs-hint"></p>
+  </div>
   <div id="quests-groups"></div>
   <p id="quests-foot"></p>
 </section>

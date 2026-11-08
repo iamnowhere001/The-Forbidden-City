@@ -1,7 +1,7 @@
 # 无障碍自查报告
 
-> 检查范围：键盘可达性、焦点可见性、ARIA 标注、减少动效、触控目标；覆盖 v2.0 以来的历次界面改造，最近一次复核在 v2.5。
-> **结论**：主流程可仅用键盘完成；v2.5 给画布补了文字摘要与状态播报。最大缺口是**摘要只是名字列表，不描述方位与空间关系**，以及尚未用真实读屏软件走查。
+> 检查范围：键盘可达性、焦点可见性、ARIA 标注、减少动效、触控目标；覆盖 v2.0 以来的历次界面改造，最近一次复核在 v3.1。
+> **结论**：主流程可仅用键盘完成；v2.5 给画布补了文字摘要与状态播报，v3.1 把摘要从名字列表改成「朝向 + 距离带 + 画面方位」、把搜索播报扩到命中项与字段，并把清单六组折叠成可键盘展开的组头。最大缺口仍是**未用真实读屏软件走查**，以及英文正文未译。
 > 数字口径：侧栏可交互词条数见 `node tools/stats.js` 的「已阅分母」；建筑标签按 `REGISTRY` 实体生成，数量随内容增长。
 
 ---
@@ -21,14 +21,17 @@
 | 朝代 tab 切换 | `Tab` 到选中 tab，`←` / `→` | ✅（`role="tablist"`，`aria-selected`，焦点跟随） |
 | 清单 / 差异条目跳转 | `Tab` 到条目，`Enter` | ✅（原生 `<button>`，`aria-pressed` 反映勾选） |
 | 第一人称 | `F` / `Esc`，或 `Tab` 到「漫游」/「退出漫游」 | ✅（Pointer Lock 被拒时可按住左键拖拽转头） |
-| 标注分组 | `[` `]`，或 `Tab` 到「标注 · 全部」按钮 | ✅（`aria-pressed` + 切换时 `aria-live` 播报当前组） |
-| 搜索正文 / 模糊音 / 错字 | `Tab` 到搜索框直接输入 | ✅（结果条数写入 `#search-status`；模糊结果有淡金色边线） |
+| 标注分组 | `[` `]`，或 `Tab` 到「标注 · 前朝」按钮 | ✅（v3.1 默认「前朝」而非「全部」；`aria-pressed` + 切换时 `aria-live` 播报当前组） |
+| 搜索正文 / 模糊音 / 错字 | `Tab` 到搜索框直接输入 | ✅（`#search-status` 播报条数 + 最优三条命中项与命中字段；模糊结果有淡金色边线） |
+| 清单六组折叠 / 展开 | `Tab` 到组头（原生 `<button>`），`Enter` / `Space` | ✅（`aria-expanded` / `aria-controls`；六组组头一屏可达，第六组不再藏在滚动线下） |
+| 推荐主路径 | `Q` 开清单 → `Tab` 到「开始 · 中轴」→ `Enter` | ✅（同一按钮在「开始 / 下一处 · XX / 已走完」间换文案，`aria-label` 与 `aria-pressed` 同步；不新增工具条入口） |
+| 导览切路线 | `Tab` 到路线 tab，`Enter` | ✅（`#tour-notice` 常驻写明「从第 1 站重新开始」，`role="status"`） |
 
 ### 焦点顺序与可见性
 
 `Tab` 顺序按 DOM 结构：左上角视角按钮 → 侧栏（搜索框 → 索引项）→ 工具条 → 日照条与播放键 → 清单 / 朝代面板（在 `#info` 之前入 DOM）→ 建筑标签 → 指北针 → 信息卡。两个面板与侧栏互斥，`body.quests-on` / `body.eras-on` 下侧栏 `display:none`；`body.fps-on` 下轨道 UI 全部隐藏，只留退出按钮，焦点不会停在看不见的控件上。
 
-标签分组把逐个 Tab 的冗长收窄：按 `[` `]` 选中一个分类后，非本组标签设 `tabIndex = -1` 并隐藏，切回「全部」恢复。`#a11y-status` / `#scene-alt` / `#search-status` 是 `.sr-only`，不进 Tab 顺序；搜索结果重排只搬动 DOM 节点，不重建事件与焦点绑定。
+标签分组把逐个 Tab 的冗长收窄：v3.1 起默认就是「前朝」，按 `[` `]` 选中别的分类后，非本组标签设 `tabIndex = -1` 并隐藏，切回「全部」恢复。清单六个组头与推荐卡的两个按钮都在面板内的正常 Tab 顺序里；折叠只改 `hidden` 与 `aria-expanded`，不重建 DOM，键盘焦点不丢。`#a11y-status` / `#scene-alt` / `#search-status` 是 `.sr-only`，不进 Tab 顺序；搜索结果重排只搬动 DOM 节点，不重建事件与焦点绑定。
 
 所有按钮、侧栏项、指北针、建筑标签均有 `:focus-visible` 金色描边（标签描边加在 `.lbl-body` 上避免裁切）；搜索框用金色边框 + 背景加深，`outline` 已关闭避免双线。信息卡打开时不抢焦点。`H` 沉浸模式下界面元素设 `visibility: hidden`。
 
@@ -46,10 +49,12 @@
 | 信息卡 / 导览字幕 / 提示条 | `role="region"` 或 `role="status"`，`aria-live="polite"`，信息卡 `aria-labelledby` 指向标题 |
 | 清单 / 朝代面板 | `role="region"` + `aria-label`；触发按钮 `aria-expanded` / `aria-pressed` |
 | 朝代 tab | `role="tablist"` / `role="tab"`，`aria-selected` 与 `tabindex` 联动，支持 `←` / `→` |
+| 清单组头 / 推荐卡 | 组头是原生 `<button>` + `aria-expanded` / `aria-controls`；「开始 / 下一处」按钮动态写 `aria-label` 与 `aria-pressed`，完成态也可读 |
 | 清单条目 / 完成提示 | 原生 `<button>` + `aria-pressed`（就地改属性、不重建 DOM）；提示 `role="status"` + 可聚焦关闭按钮 |
+| 导览切路线提示 | `#tour-notice` 用 `role="status"`，写入「已切换到「XX」，从第 1 站重新开始」，退出导览时 `hidden` |
 | 第一人称准星 / 匾额 | 准星 `aria-hidden="true"`；匾额浮层 `aria-live="polite"`；漫游中信息卡隐藏，准星点中时把名称播报进 `#a11y-status` |
-| 画布文本替代 | `<canvas aria-describedby="scene-alt">` + `#scene-alt`（`role="region"`，约 2 秒刷新尺度、可见标注名、选中建筑；`aria-live` 关闭避免持续播报） |
-| 状态 / 搜索结果播报 | `#a11y-status`（分组切换、漫游准星）、`#search-status`（「找到 N 条」，含 0 条） |
+| 画布文本替代 | `<canvas aria-describedby="scene-alt">` + `#scene-alt`（`role="region"`，约 2 秒刷新尺度、**镜头朝向**、可见标注的**距离带与画面方位**、选中建筑；零标注时给最近三座建筑的距离与方位；无 `aria-live`，不持续播报） |
+| 状态 / 搜索结果播报 | `#a11y-status`（分组切换、漫游准星）、`#search-status`（「找到 N 条：名称（命中字段）…」，含 0 条；仍是 `.sr-only`） |
 | 页面语言 | `<html lang>` 随中英切换更新；canvas 与画布摘要的 `aria-label` 一并切换 |
 
 ---
@@ -77,15 +82,18 @@
 
 ## 五、已知缺口
 
-1. **画布摘要只是文字列表**：`#scene-alt` 给出尺度、可见标注名与选中建筑，但不描述方位、遮挡、距离与构图；远景无可见标注时只能提示「用侧栏索引浏览」，读屏用户无法形成空间印象。
-2. **标签默认仍是全部**：分组跳转已把 Tab 范围缩到当前分类，但初次进入默认「全部」；按钮「标注 · 全部」的可发现性待真人验证。
-3. **信息卡正文仅中文**：英文界面下标题与字段标签为英文，正文仍是中文原文。
-4. **搜索播报只报条数**：不朗读命中了哪些，模糊命中的淡金色边线也没有文字说明。
-5. **未做真实读屏测试**：基于 DOM 结构与键盘操作自查，未在 VoiceOver / NVDA 下完整走查。
-6. **对比度未用工具实测**：数值为按色值估算，建议用 axe 或 Lighthouse 复核。
-7. **漫游仍主要依赖视觉**：准星点中会播报名称，但没有连续的「当前朝向哪座殿」反馈。
+**v3.1 已关闭**（原缺口 1 / 2 / 4）：画布摘要补了朝向、距离带与画面方位，远景零标注改说最近建筑；
+默认标注从「全部」改成「前朝」；搜索播报补了命中项与命中字段。三项都由 `v25` / `entry` 探针断言核对。
 
-缺口 1 / 2 / 4 已分别列入 [ROADMAP.md](../ROADMAP.md) 的 E2 / E5。
+仍开放：
+
+1. **未做真实读屏测试**：以上全部基于 DOM 结构与键盘操作自查，未在 VoiceOver / NVDA 下完整走查；
+   `entry` 探针只能证明文本写进了 `.sr-only` 节点，不能证明播报时机与语气合适。
+2. **信息卡正文仅中文**：英文界面下标题与字段标签为英文，正文仍是中文原文。
+3. **对比度未用工具实测**：数值为按色值估算，建议用 axe 或 Lighthouse 复核。
+4. **漫游仍主要依赖视觉**：准星点中会播报名称，但没有连续的「当前朝向哪座殿」反馈。
+
+这些缺口不排期；`A1` 真人可用性测试（含读屏用户）仍未做，见 [release-checklist.md](release-checklist.md)。
 
 ---
 
@@ -100,8 +108,10 @@ open index.html
 #          或 Chrome 启动参数 --force-prefers-reduced-motion
 
 tools/probe.sh v24            # 27 项：面板、勾选、tab、漫游复位
-tools/probe.sh v25            # 27 项：搜索、分组、深链、无障碍
-tools/probe.sh deepLink "q=weather%3Dsnow%26era%3Dming%26quest%3D1%26labelgroup%3D%E4%B8%9C%E8%B7%AF"
+tools/probe.sh v25            # 31 项：搜索、分组、深链、播报与画布摘要
+tools/probe.sh entry "q=start=1"   # 17 项：首次路径、折叠组头、近景摘要
+tools/probe.sh deepLink "q=start%3D1%26weather%3Dsnow%26era%3Dming%26quest%3D1%26labelgroup%3D%E4%B8%9C%E8%B7%AF"
+node tools/file-check.js      # 11 项：file:// 直开模拟（非真人）
 node tools/search-check.js    # 83 条纯函数与数据断言
 ```
 

@@ -29,7 +29,7 @@
 | 文件 | 职责 | 对外暴露 |
 | --- | --- | --- |
 | `debug.js` | 错误浮层、URL 参数解析、`?seed=1` 固定随机数 | `GG.query`、`GG.debug` |
-| `config.js` | 颜色、曝光、光照、标签阈值、机位表的唯一来源 | `GG.CONFIG` |
+| `config.js` | 颜色、曝光、光照、标签阈值、机位表、首次打开起点（`CONFIG.start` / `label.defaultGroup`）的唯一来源 | `GG.CONFIG` |
 | `i18n.js` | 中英界面文案、分类与字段名翻译 | `GG.i18n`（`t` / `toggle` / `applyStatic`） |
 | `sky.js` | 单 pass 天空材质与穹顶 | `GG.createSky(C, sunDir)` |
 | `water.js` | 水面单例材质：波纹、菲涅耳、日光高光、雾、雨滴涟漪 | `GG.water`（`create` / `sync` / `tick` / `setRain`） |
@@ -50,11 +50,11 @@
 | `tiantan.js` | 天坛（乾隆十九年格局）：坛墙、祈谷坛、圜丘、皇穹宇、斋宫、神乐署、柏林 | `GG.tiantan.{ build, footprintPath, stats }` |
 | `city.js` | 宫城之外的京师：三层城墙与城门、先农坛、三海、胡同院落与夜灯 | `GG.city`（`build(scene, reg)` / `treeSpots` / `stats`） |
 | `data/info.js`、`data/tour.js`、`data/quests.js`、`data/eras.js` | 词条 / 导览路线与字幕 / 探索清单 / 明清差异，均为纯数据 | `GG.INFO`、`GG.TOUR`、`GG.QUESTS`、`GG.ERAS` |
-| `quests.js` | 清单面板：进度计算、就地刷新勾选、一次性完成提示 | `GG.Quests`（`open` / `close` / `toggle` / `refresh` / `progress`） |
+| `quests.js` | 清单面板：六组折叠、推荐卡主路径、进度计算、就地刷新勾选、一次性完成提示（进度只复用 `ui.visited`） | `GG.Quests`（`open` / `close` / `toggle` / `build` / `expandGroup` / `activateStart` / `nextInStart` / `syncStartButton` / `refresh` / `progress`） |
 | `eras.js` | 朝代面板：tab 切换、差异清单、信息卡注记供稿 | `GG.Eras`（`set` / `open` / `close` / `noteFor`） |
 | `fps.js` | 第一人称：WASD、Pointer Lock / 拖拽转头、包围盒碰撞、抬头看匾 | `GG.FPS`（`enter` / `exit` / `update` / `anchor` / `blocked`） |
 | `palace.js` | 总平面布置，内部按区域拆成五段函数 | `GG.layout(scene)`、`GG.REGISTRY` |
-| `app.js` | 编排初始化与主循环，自执行；分组键位 / 分享深链 / 画布摘要 / `window.__dbg` | 无导出 |
+| `app.js` | 编排初始化与主循环，自执行；推荐起点 `startPath()` / 分组键位 / 分享深链 / 画布摘要（朝向 + 距离带 + 画面方位）/ `window.__dbg` | 无导出 |
 
 ### 两套相机状态
 

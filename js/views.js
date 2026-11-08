@@ -26,7 +26,9 @@
       b.addEventListener('click', () => this.set(v.id));
       this.root.appendChild(b);
     }
-    if (list.length) this._mark(list[0].id);
+    /* 首屏高亮跟随 CONFIG.start.view，别让按钮停在列表第一项（京师）上 */
+    const start = GG.CONFIG.start;
+    this._mark(start && this.get(start.view) ? start.view : (list[0] && list[0].id));
   };
 
   /** 语言切换后更新按钮文案，不重建节点，避免焦点丢失 */

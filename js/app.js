@@ -198,7 +198,26 @@
     }
   }
 
-  /** 画布的文本替代：机位尺度 + 可见标注 + 选中建筑，每 120 帧刷新一次 */
+  /* 世界方向 → 八方位。北 = −Z、东 = +X，与 CONFIG 的坐标约定一致 */
+  const DIRS_ZH = ['北', '东北', '东', '东南', '南', '西南', '西', '西北'];
+  const DIRS_EN = ['north', 'northeast', 'east', 'southeast', 'south', 'southwest', 'west', 'northwest'];
+  const _altV = new THREE.Vector3();
+
+  function bearing(dx, dz) {
+    const a = (Math.atan2(dx, -dz) * 180 / Math.PI + 360) % 360;
+    const i = Math.round(a / 45) % 8;
+    return GG.i18n.lang === 'en' ? DIRS_EN[i] : DIRS_ZH[i];
+  }
+
+  function distanceText(d) {
+    return d >= 1000
+      ? GG.i18n.t((d / 1000).toFixed(1) + ' 公里', (d / 1000).toFixed(1) + ' km')
+      : GG.i18n.t(Math.round(d / 10) * 10 + ' 米', Math.round(d / 10) * 10 + ' m');
+  }
+
+  /** 画布文本替代：机位尺度 + 镜头朝向 + 可见标注的距离带与画面方位 + 选中建筑。
+      v3.1 起不再只是名字列表；远景一个标注都没有时仍说明朝向与最近的建筑。
+      每 120 帧刷新一次，#scene-alt 没有 aria-live，读屏用户不被持续打断。 */
   function updateSceneAlt() {
     if (fps.active) {
       GG.a11y.sceneAlt(GG.i18n.t(
@@ -207,21 +226,67 @@
       ));
       return;
     }
-    const vis = labels.items.filter((L) => L.visible).map((L) => L.name);
-    const dist = stage.camera.position.distanceTo(orbit.target);
+    const camPos = stage.camera.position;
+    const dir = _v3.copy(orbit.target).sub(camPos);
+    const heading = bearing(dir.x, dir.z);
+    const dist = camPos.distanceTo(orbit.target);
     const scale = dist > 1200
       ? GG.i18n.t('远景', 'distant view')
       : dist > 400 ? GG.i18n.t('中景', 'mid view') : GG.i18n.t('近景', 'close view');
+    const vis = labels.items.filter((L) => L.visible);
     const parts = [
       GG.i18n.t('紫禁城与京师三维场景，' + scale, '3D scene of the Forbidden City and Beijing, ' + scale),
-      GG.i18n.t('可见标注 ' + vis.length + ' 个', vis.length + ' visible labels'),
-      vis.length
-        ? vis.slice(0, 24).join('、')
-        : GG.i18n.t(
-            '当前机位未显示标注，可用左侧宫殿索引浏览全部 ' + ui.items.length + ' 条',
-            'No labels at this distance; use the palace index to browse all ' + ui.items.length + ' entries'
-          )
+      GG.i18n.t('镜头朝' + heading, 'Facing ' + heading),
+      GG.i18n.t('可见标注 ' + vis.length + ' 个', vis.length + ' visible labels')
     ];
+
+    if (vis.length) {
+      const bands = [
+        { zh: '近处 250 米内', en: 'within 250 m' },
+        { zh: '中景 250–800 米', en: '250–800 m' },
+        { zh: '远处 800 米外', en: 'beyond 800 m' }
+      ];
+      const buckets = [[], [], []];
+      for (const L of vis) {
+        const d = L.world.distanceTo(camPos);
+        const b = d < 250 ? 0 : d < 800 ? 1 : 2;
+        const side = L.screen.x < -0.33
+          ? GG.i18n.t('画面左', 'left')
+          : L.screen.x > 0.33
+            ? GG.i18n.t('画面右', 'right')
+            : GG.i18n.t('画面中', 'center');
+        buckets[b].push(L.name + '（' + side + '）');
+      }
+      bands.forEach((band, i) => {
+        if (!buckets[i].length) return;
+        const names = buckets[i].slice(0, 4).join('、') +
+          (buckets[i].length > 4 ? GG.i18n.t(' 等', ' …') : '');
+        parts.push(GG.i18n.t(band.zh + '：' + names, band.en + ': ' + names));
+      });
+    } else {
+      const near = [];
+      for (const g of registry) {
+        const info = g.userData.info;
+        if (!info || !info.name) continue;
+        g.getWorldPosition(_altV);
+        const dx = _altV.x - camPos.x, dz = _altV.z - camPos.z;
+        near.push({ name: info.name, d: Math.hypot(dx, dz), dx, dz });
+      }
+      near.sort((a, b) => a.d - b.d);
+      const list = near.slice(0, 3).map((n) => {
+        const d = distanceText(n.d), b = bearing(n.dx, n.dz);
+        return GG.i18n.t(
+          n.name + '（' + d + '，' + b + '方向）',
+          n.name + ' (' + d + ', ' + b + ')'
+        );
+      }).join(GG.i18n.t('、', ', '));
+      parts.push(GG.i18n.t('当前机位未显示标注', 'No labels at this distance'));
+      parts.push(GG.i18n.t('最近的建筑：' + list, 'Nearest: ' + list));
+      parts.push(GG.i18n.t(
+        '可用左侧宫殿索引浏览全部 ' + ui.items.length + ' 条',
+        'Use the palace index to browse all ' + ui.items.length + ' entries'
+      ));
+    }
     if (selected && selected.userData.info) {
       const info = selected.userData.info;
       parts.push(GG.i18n.t('已选中 ' + info.name, 'Selected ' + (info.en || info.name)));
@@ -241,9 +306,33 @@
     toastTimer = setTimeout(() => el.classList.remove('show'), 2000);
   }
 
+  /** v3.1 推荐主路径：清单面板的「开始」与 ?start=1 深链共用同一段落位，
+      不写第二套机位 / 分组 / 路线。applyInstant 让分享链接落在同一构图。 */
+  function startPath() {
+    const S = C.start;
+    views.applyInstant(S.view);
+    /* 显式 ?labelgroup=（含空值）优先级高于推荐分组：
+       回归链接与深链组合不会被主路径悄悄改掉。 */
+    if (GG.query.get('labelgroup') === null) setLabelGroup(S.label, true);
+    tour.setRoute(S.tour);
+    eras.close();
+    quests.open();
+    quests.activateStart();
+  }
+
   /** 把当前机位、注视点、选中建筑、日照与界面状态编码进链接。
-      清单只分享「面板是否打开」，进度按约定不进链接。 */
-  function viewLink() {
+      清单只分享「面板是否打开」，进度按约定不进链接。
+      opts.start 生成的是可分享的推荐起点：不带 pos / tgt / select，
+      收到链接的人打开就是同一个起点，而不是分享者当下任意的机位。 */
+  function viewLink(opts) {
+    const base = location.href.split('?')[0];
+    if (opts && opts.start) {
+      const s = new URLSearchParams();
+      s.set('start', '1');
+      if (GG.i18n.lang === 'en') s.set('lang', 'en');
+      if (GG.weather && GG.weather.name !== 'clear') s.set('weather', GG.weather.name);
+      return base + '?' + s.toString();
+    }
     const c = stage.camera.position;
     const t = orbit.target;
     const q = new URLSearchParams();
@@ -259,7 +348,7 @@
     if (quests && quests.isOpen() && !(eras && eras.isOpen())) q.set('quest', '1');
     const lg = labelGroups()[labelGroupIdx];
     if (lg) q.set('labelgroup', lg);
-    return location.href.split('?')[0] + '?' + q.toString();
+    return base + '?' + q.toString();
   }
 
   function copyText(text) {
@@ -282,8 +371,8 @@
     });
   }
 
-  function shareView() {
-    const url = viewLink();
+  function shareView(opts) {
+    const url = viewLink(opts);
     copyText(url)
       .then(() => toast(GG.i18n.t('链接已复制', 'Link copied')))
       .catch(() => {
@@ -474,6 +563,9 @@
     });
     labels.build(registry);
     ui.build(registry);
+    /* v3.1 首次视图减负：默认只留一个分类。回归工具用 ?labelgroup=（空值）
+       显式回到「全部」，十机位截图与帧率基线的口径不变。 */
+    setLabelGroup(C.label.defaultGroup, true);
 
     views = new GG.Views({ camera: stage.camera, orbit, root: dom.views });
 
@@ -495,11 +587,14 @@
       onFinish: () => toast(GG.i18n.t('导览结束', 'Tour finished'))
     });
 
-    /* 探索清单：判定复用 ui 的「已阅」集合，不另存进度 */
+    /* 探索清单：判定复用 ui 的「已阅」集合，不另存进度；
+       推荐主路径的入口与分享都由这里接回 app，数据只认 CONFIG.start */
     quests = new GG.Quests({
       hasVisited: (name) => ui.hasVisited(name),
       findEntry,
-      onFocus: focusBuilding
+      onFocus: focusBuilding,
+      onStart: startPath,
+      onShare: () => shareView({ start: true })
     });
 
     /* 朝代对比：切换后若信息卡开着，立刻重绘那段差异注记 */
@@ -543,8 +638,8 @@
     readQuery();
     /* tools/probe.html 依赖这里的引用做拾取 / 规模断言 */
     window.__dbg = {
-      stage, orbit, registry, GG, THREE, picker, labels, views, ui, quests, eras, fps, lod,
-      viewLink, setLabelGroup, updateSceneAlt
+      stage, orbit, registry, GG, THREE, picker, labels, views, ui, tour, quests, eras, fps, lod,
+      viewLink, setLabelGroup, updateSceneAlt, startPath
     };
     animate();
     window.__mark && window.__mark('first-frame-done');
@@ -685,7 +780,7 @@
       views.set('overview');
     });
     document.getElementById('btn-tour').addEventListener('click', toggleTour);
-    document.getElementById('btn-share').addEventListener('click', shareView);
+    document.getElementById('btn-share').addEventListener('click', () => shareView());
     document.getElementById('btn-shot').addEventListener('click', saveShot);
     document.getElementById('btn-lang').addEventListener('click', () => GG.i18n.toggle());
     document.addEventListener('gg:lang', applyLang);
@@ -811,18 +906,24 @@
 
     setStep('成 金', 100);
     setTimeout(() => document.getElementById('loader').classList.add('done'), 260);
-    if (!qv && !qp) setTimeout(() => views.set('overview'), 480);
+    const qStart = q.get('start') === '1';
+    /* 无参数打开落在推荐起点（中轴），不再默认飞去全景俯瞰 */
+    if (!qv && !qp && !qStart) setTimeout(() => views.set(C.start.view), 480);
     if (q.get('tour') === '1') setTimeout(() => tour.start(), 800);
     if (q.get('play') === '1') setDayPlay(true);
 
+    /* 空值也是有效值：?labelgroup= 显式回到「全部」，供截图 / 帧率回归使用 */
     const qGroup = q.get('labelgroup');
-    if (qGroup) setLabelGroup(qGroup, true);
+    if (qGroup !== null) setLabelGroup(qGroup, true);
     /* 朝代先落地、清单后展开：两者同现时保留朝代状态、只让清单占左侧栏 */
     const qEra = q.get('era');
     if (qEra === 'ming' || qEra === 'qing') { quests.close(); eras.set(qEra); eras.open(); }
     if (q.get('quest') === '1') { eras.close(); quests.open(); }
     /* ?fps=1 供自动化与演示：不请求 Pointer Lock，避免无头环境卡住 */
     if (q.get('fps') === '1') setTimeout(() => fps.enter({ noLock: true }), 900);
+    /* ?start=1 放在最后：它收敛机位、分组、面板与清单展开状态，
+       与 era / quest 同现时以这条主路径为准（朝代 id 仍保留） */
+    if (qStart) setTimeout(() => startPath(), 480);
   }
 
   /* 动态分辨率结算：每秒一次，掉帧先降档、稳定两窗再升档 */

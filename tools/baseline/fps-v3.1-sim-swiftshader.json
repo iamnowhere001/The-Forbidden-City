@@ -1,0 +1,42 @@
+{
+  "version": "v3.1",
+  "capturedAt": "2026-11-08T03:35:57.088Z",
+  "method": "CDP Runtime.evaluate + 页面内 rAF 真实墙钟采样（无 virtual-time-budget）",
+  "environment": {
+    "browser": "Chrome/156.0.8078.80",
+    "backend": "ANGLE SwiftShader (software)",
+    "headless": true,
+    "window": "headless=new",
+    "viewport": "1600x1000",
+    "deviceScaleFactor": 1,
+    "cpu": "Apple M4",
+    "gpu": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (LLVM 10.0.0) (0x0000C0DE)), SwiftShader driver)"
+  },
+  "query": "seed=1&nofade=1&time=noon&still=1&labelgroup=",
+  "resolutionScale": 1,
+  "sampleMs": 3000,
+  "warmupMs": 1000,
+  "caveat": "headless 真实墙钟采样，rAF 被 vsync 量化（约 16.7 / 33.3 ms），只用于同环境前后对照；不等同于前台窗口的用户可见帧率。 本档为软渲染观察值，不与 Metal 基线逐帧比。",
+  "views": {
+    "capital": {
+      "frames": 3,
+      "pauses": 0,
+      "maxPauseMs": 0,
+      "avgMs": 1598.8,
+      "fps": 0.6,
+      "p50Ms": 1883.2,
+      "p90Ms": 1899.9,
+      "worst10Fps": 0.5,
+      "maxMs": 1899.9,
+      "capturedAt": "2026-11-08T03:35:57.079Z",
+      "calls": 1904,
+      "tris": 2735866,
+      "resStart": 1,
+      "resEnd": 1,
+      "width": 1600,
+      "height": 1000,
+      "dpr": 1,
+      "gpu": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (LLVM 10.0.0) (0x0000C0DE)), SwiftShader driver)"
+    }
+  }
+}

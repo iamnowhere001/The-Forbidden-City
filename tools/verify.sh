@@ -6,6 +6,8 @@
 #   tools/verify.sh --browser      # 追加无头 Chrome 运行时探针
 #   tools/verify.sh --visual       # 再追加十机位截图 + 结构 RMSE 回归
 #   tools/verify.sh --verbose      # 打印每项完整输出（也可 VERBOSE=1）
+#   DIFF_PY=/tmp/venv-pillow/bin/python tools/verify.sh --visual
+#                                    # pillow 只在临时 venv 里，不进项目依赖
 #
 # 分层原因：静态档不需要浏览器与 GPU，任何环境都能秒级跑通；
 # 探针依赖本机 Chrome，视觉档还依赖 ANGLE Metal 与 pillow。
@@ -20,6 +22,7 @@ cd "$ROOT" || exit 2
 BROWSER=0
 VISUAL=0
 VERBOSE="${VERBOSE:-0}"
+DIFF_PY="${DIFF_PY:-python3}"
 for a in "$@"; do
   case "$a" in
     --browser) BROWSER=1 ;;
@@ -121,8 +124,10 @@ if [ "$BROWSER" = "1" ]; then
     run_probe "拾取：pick"        pick      '' 'miss=0'
     run_probe "玩法端到端：v24"    v24       '' 'V24 结果：'
     run_probe "搜索 / 深链：v25"   v25       '' 'V25 结果：'
-    run_probe "深链参数回读"       deepLink  'q=weather%3Dsnow%26era%3Dming%26quest%3D1%26labelgroup%3D%E4%B8%9C%E8%B7%AF' 'DEEPLINK 结果：'
+    run_probe "入门路径（E1/E2/E3 模拟）" entry 'q=start=1' 'ENTRY 结果：'
+    run_probe "深链参数回读"       deepLink  'q=start%3D1%26weather%3Dsnow%26era%3Dming%26quest%3D1%26labelgroup%3D%E4%B8%9C%E8%B7%AF' 'DEEPLINK 结果：'
     run_probe "远景 LOD"           lod       '' 'close farBlocks=0'
+    run "file:// 直开模拟（E6）"   node tools/file-check.js
   else
     skip "全部运行时探针" "找不到本机 Chrome"
   fi
@@ -130,8 +135,8 @@ fi
 
 if [ "$VISUAL" = "1" ]; then
   printf '\n视觉档\n'
-  if ! python3 -c 'import PIL' >/dev/null 2>&1; then
-    skip "十机位截图 + 结构 RMSE 回归" "缺 pillow；见 docs/dev-tooling.md 第三节的临时 venv"
+  if ! "$DIFF_PY" -c 'import PIL' >/dev/null 2>&1; then
+    skip "十机位截图 + 结构 RMSE 回归" "缺 pillow；见 docs/dev-tooling.md 第三节的临时 venv，用 DIFF_PY= 指定"
   elif ! chrome_available; then
     skip "十机位截图 + 结构 RMSE 回归" "找不到本机 Chrome"
   else
@@ -140,7 +145,7 @@ if [ "$VISUAL" = "1" ]; then
       env ANGLE=metal STILL=1 BUDGET=4000 NOSANDBOX=1 WATCHDOG=120 \
       tools/shot.sh "$TMPWORK/visual"
     run "结构 RMSE ≤ 2.0%（对 v3.0 基线）" \
-      python3 tools/diff.py tools/baseline/v3.0 "$TMPWORK/visual" --map "$TMPWORK/diffmap"
+      "$DIFF_PY" tools/diff.py tools/baseline/v3.0 "$TMPWORK/visual" --map "$TMPWORK/diffmap"
     printf '         差异图：%s（如已清理，重跑时加 --verbose 保留路径）\n' "$TMPWORK/diffmap"
   fi
 fi

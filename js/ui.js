@@ -192,9 +192,35 @@
 
     if (this.noResultEl) this.noResultEl.hidden = shown > 0;
     if (this.statusEl) {
-      this.statusEl.textContent = q
-        ? GG.i18n.t('找到 ' + shown + ' 条', shown + ' found')
-        : '';
+      if (!q) {
+        this.statusEl.textContent = '';
+      } else {
+        /* v3.1：播报不再只报条数。取最优的三条，附命中的字段，
+           让读屏用户知道「搜到了什么、为什么搜到」；零结果仍保留旧前缀。 */
+        const kind = {
+          title: GG.i18n.t('名称', 'name'),
+          body: GG.i18n.t('正文', 'text'),
+          sound: GG.i18n.t('模糊音', 'sound'),
+          typo: GG.i18n.t('错字', 'typo'),
+          all: GG.i18n.t('全部', 'all')
+        };
+        const en = GG.i18n.lang === 'en';
+        const top = all.filter((li) => hits.get(li))
+          .sort((a, b) => hits.get(a).score - hits.get(b).score)
+          .slice(0, 3)
+          .map((li) => {
+            const k = kind[hits.get(li).kind] || '';
+            return en ? li.dataset.name + ' (' + k + ')' : li.dataset.name + '（' + k + '）';
+          });
+        const more = shown > top.length ? GG.i18n.t(' 等', ' …') : '';
+        const detail = top.length
+          ? top.join(en ? ', ' : '、') + more
+          : GG.i18n.t('无', 'none');
+        this.statusEl.textContent = GG.i18n.t(
+          '找到 ' + shown + ' 条：' + detail,
+          shown + ' found: ' + detail
+        );
+      }
     }
     /* 标签层据此高亮搜索命中的建筑；空查询时全部清除 */
     document.dispatchEvent(new CustomEvent('gg:filter', {

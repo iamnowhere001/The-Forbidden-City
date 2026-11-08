@@ -188,6 +188,9 @@ fi
 
 # ---------- 逐张截图 ----------
 QEXTRA="&nofade=1"
+# v3.1 起默认标注只显示一个分类；回归截图显式传空值回到「全部」，
+# 十机位基线（v3.0 及以前）的标签口径因此不变，RMSE 才可比。
+QEXTRA="$QEXTRA&labelgroup="
 [ "$STILL" = "1" ] && QEXTRA="$QEXTRA&still=1"
 [ "$SEED" = "1" ] && QEXTRA="$QEXTRA&seed=1"
 ok=0

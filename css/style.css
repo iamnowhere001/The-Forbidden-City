@@ -654,6 +654,16 @@ body.hide-ui #info {
   color: rgba(217, 182, 97, 0.8);
 }
 #tour-idx { font-variant-numeric: tabular-nums; }
+/* 切路线归零进度的明确文字；不淡出，虚拟时间截图里不会留下半透明残影 */
+.tour-notice {
+  margin-top: 8px;
+  padding-left: 8px;
+  border-left: 2px solid var(--gold);
+  font-size: 10.5px;
+  letter-spacing: 0.06em;
+  color: #f0d692;
+}
+.tour-notice[hidden] { display: none; }
 
 /* 导览路线切换 */
 .tour-routes {
@@ -837,18 +847,77 @@ body.hide-ui #stats { display: none; }
   color: rgba(217, 182, 97, 0.7);
 }
 
-/* 清单分组 */
-.q-group { margin-top: 16px; }
-.q-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
-.q-head h4 {
-  margin: 0;
+/* ---------------- v3.1 推荐主路径 ----------------
+   入口合并进清单面板：一个按钮在「开始 → 下一处 → 已走完」之间换文案，
+   不往已经拥挤的工具条加控件。 */
+.quest-start {
+  margin-top: 12px;
+  padding: 10px 12px 9px;
+  border: 1px solid rgba(217, 182, 97, 0.38);
+  background: linear-gradient(120deg, rgba(217, 182, 97, 0.1), rgba(217, 182, 97, 0.02));
+  border-radius: 2px;
+}
+.qs-cap { font-size: 10.5px; letter-spacing: 0.12em; color: rgba(242, 234, 217, 0.62); }
+.qs-row { display: flex; gap: 6px; margin-top: 8px; }
+.qs-go, .qs-link {
+  font-family: inherit;
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  border-radius: 2px;
+  padding: 5px 9px;
+  cursor: pointer;
+  transition: all 0.18s;
+}
+.qs-go {
+  flex: 1;
+  min-width: 0;
+  text-align: left;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--ink);
+  background: var(--gold);
+  border: 1px solid var(--gold);
+}
+.qs-go:hover { background: #f0d692; border-color: #f0d692; }
+.qs-go.active { color: #f0d692; background: rgba(217, 182, 97, 0.14); }
+.qs-link {
+  color: rgba(217, 182, 97, 0.8);
+  background: transparent;
+  border: 1px solid var(--gold-line);
+}
+.qs-link:hover { color: var(--ink); background: var(--gold); border-color: var(--gold); }
+.qs-hint { margin: 7px 0 0; font-size: 10px; line-height: 1.6; color: rgba(242, 234, 217, 0.5); }
+.q-head:focus-visible, .qs-go:focus-visible, .qs-link:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 2px;
+}
+
+/* 清单分组：组头是折叠按钮，六个组头叠起来一屏可达 */
+.q-group { margin-top: 8px; }
+.q-head {
+  display: flex;
+  align-items: baseline;
+  gap: 7px;
+  width: 100%;
+  padding: 3px 0;
+  font: inherit;
+  text-align: left;
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+}
+.q-head:hover .q-title { color: #f0d692; }
+.q-caret { width: 10px; font-size: 9px; color: rgba(217, 182, 97, 0.7); }
+.q-title {
   font-size: 12.5px;
   font-weight: 500;
   letter-spacing: 0.12em;
   color: var(--gold);
 }
-.q-count { font-size: 10px; color: rgba(217, 182, 97, 0.62); font-variant-numeric: tabular-nums; }
-.q-done { font-size: 10px; color: #f0d692; }
+.q-count { margin-left: auto; font-size: 10px; color: rgba(217, 182, 97, 0.62); font-variant-numeric: tabular-nums; }
+.q-done { margin-left: auto; font-size: 10px; color: #f0d692; }
+.q-body[hidden] { display: none; }
 .q-hint { margin: 5px 0 8px; font-size: 10.5px; line-height: 1.7; color: rgba(242, 234, 217, 0.54); }
 .q-items { display: flex; flex-wrap: wrap; gap: 5px; }
 .q-item {
@@ -866,7 +935,7 @@ body.hide-ui #stats { display: none; }
 .q-item:hover { color: var(--ink); background: var(--gold); border-color: var(--gold); }
 .q-item.visited { color: rgba(217, 182, 97, 0.9); border-color: var(--gold-dim); }
 .q-tick { display: inline-block; width: 13px; color: var(--gold); }
-.q-group.complete .q-head h4 { color: #f0d692; }
+.q-group.complete .q-title { color: #f0d692; }
 
 /* 完成提示：一次性的金色小卡，可关闭 */
 #quest-toast {
