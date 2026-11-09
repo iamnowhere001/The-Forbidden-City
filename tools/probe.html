@@ -509,14 +509,139 @@ const CASES = {
     log('TOUR 结果：' + pass + ' 通过 / ' + fail + ' 失败');
   },
 
-  /* 远景 LOD：块数、切换后的 farBlocks 与 draw call */
+  /* v3.3 E12：环境贴图跨档混合。只查状态与连续性，画面连续性靠定点截图序列。 */
+  async env(w) {
+    const d = w.__dbg, st = d.stage;
+    let pass = 0, fail = 0;
+    const ck = (name, cond, extra) => {
+      cond ? pass++ : fail++;
+      log((cond ? '  ok   ' : '  FAIL ') + name + (extra ? '  ' + extra : ''));
+    };
+    ck('envState 已导出', !!st.envState);
+    if (!st.envState) { log('ENV 结果：0 通过 / 1 失败'); return; }
+    const s0 = st.envState();
+    ck('Metal 高档启用混合', s0.enabled === true && s0.preset === 'high', s0.preset);
+    ck('六处跨档边界', s0.bounds.length === 6 &&
+      [0.07, 0.18, 0.82, 0.93].every((b) => s0.bounds.some((x) => Math.abs(x - b) < 1e-6)),
+      s0.bounds.join(','));
+
+    /* 正午 dayT=0.5 必须落在单档 2、权重 0：十机位基线逐像素不变 */
+    st.setSun(0.5);
+    const noon = st.envState();
+    ck('正午不混合', noon.current.blended === false && noon.current.w === 0,
+      JSON.stringify(noon.current));
+    ck('正午仍是昼档 2', noon.index === 2, String(noon.index));
+    const noonTex = st.scene.environment && st.scene.environment.uuid;
+    ck('正午未新建混合对象', noon.hasBlender === false, String(noon.hasBlender));
+
+    /* 0.07 边界窗口：t = 0.25 + dayT/2 → [0.2775, 0.2925] */
+    const seq = [];
+    for (let i = 0; i <= 8; i++) {
+      /* 两端各收 0.0003，避开窗口端点的浮点边界（踩线会掉回离散档） */
+      const t = 0.2778 + (0.0144 * i) / 8;
+      st.setSun(t);
+      seq.push(st.envState().current);
+    }
+    ck('窗口内全程用混合贴图', seq.every((x) => x.blended === true),
+      seq.map((x) => x.blended ? 1 : 0).join(''));
+    ck('窗口内是档 0 → 档 1', seq.every((x) => x.a === 0 && x.b === 1));
+    ck('权重单调不减', seq.every((x, i) => i === 0 || x.w >= seq[i - 1].w - 1e-6),
+      seq.map((x) => x.w).join(','));
+    ck('权重无阶跃', seq.every((x, i) => i === 0 || x.w - seq[i - 1].w < 0.25));
+    const mid = st.envState();
+    ck('混合期间贴图对象不变', st.scene.environment.uuid !== noonTex && mid.hasBlender === true);
+    const blendTex = st.scene.environment.uuid;
+    st.setSun(0.285);
+    ck('同一窗口内不重复换贴图', st.scene.environment.uuid === blendTex);
+
+    /* 离开窗口回到单档，且贴图换回离散档 */
+    st.setSun(0.30);
+    const after = st.envState();
+    ck('窗口外回到离散档', after.current.blended === false && after.current.w === 0,
+      JSON.stringify(after.current));
+    ck('离开窗口换回原贴图', st.scene.environment.uuid !== blendTex);
+    st.setSun(0.5);
+    ck('回到正午复原贴图', st.scene.environment.uuid === noonTex);
+    st.render();
+    ck('混合后主渲染正常', d.stage.renderer.info.render.calls > 0,
+      String(d.stage.renderer.info.render.calls));
+    ck('无脚本异常', (w.GG.errors || []).length === 0, (w.GG.errors || []).join(' | '));
+    log('ENV 结果：' + pass + ' 通过 / ' + fail + ' 失败');
+  },
+
+  /* v3.3 E14：分档性能预设。不传 q 走 Metal 高档，传 q=quality=low 走低配档。 */
+  async quality(w) {
+    const d = w.__dbg, Q = d.quality, D = w.GG.debug;
+    let pass = 0, fail = 0;
+    const ck = (name, cond, extra) => {
+      cond ? pass++ : fail++;
+      log((cond ? '  ok   ' : '  FAIL ') + name + (extra ? '  ' + extra : ''));
+    };
+    const low = Q.isLow();
+    log('preset=' + Q.name + ' auto=' + Q.auto + ' software=' + D.software +
+      ' shadow=' + D.shadow + ' map=' + Q.get('shadowMapSize'));
+    ck('档位已挂载到 __dbg', !!Q);
+    if (low) {
+      ck('低配档名', Q.name === 'low');
+      ck('阴影图降到 1024', Q.get('shadowMapSize') === 1024, String(Q.get('shadowMapSize')));
+      ck('像素比上限降到 1', Q.get('pixelRatioCap') === 1);
+      ck('DRS 倍率更低', Q.get('drs').scales[0] < 1, Q.get('drs').scales.join(','));
+      ck('LOD 更早接管', Q.get('lodNearAll') === 1200 && d.lod.nearAll === 1200,
+        String(d.lod.nearAll));
+      ck('低配关闭环境混合', Q.get('envBlend') === false && d.stage.envState().enabled === false);
+      ck('低配走硬阴影', D.shadow === 'hard', D.shadow);
+      /* 宫灯灯晕也是 Points，但没有 userData.kind；只数天气粒子层 */
+      const pts = d.stage.scene.children.filter((o) => o.isPoints && o.userData.kind);
+      ck('低配关天气粒子', Q.get('weatherParticles') === false && pts.length === 0,
+        'flag=' + Q.get('weatherParticles') + ' weatherPoints=' + pts.length);
+      /* 低配下环境贴图仍是六档离散，不建混合对象 */
+      d.stage.setSun(0.285);
+      ck('低配边界不建混合对象', d.stage.envState().hasBlender === false &&
+        d.stage.envState().current.blended === false);
+    } else {
+      ck('高档档名', Q.name === 'high');
+      ck('阴影图 8192', Q.get('shadowMapSize') === 8192, String(Q.get('shadowMapSize')));
+      ck('DRS 倍率 1 起', Q.get('drs').scales[0] === 1);
+      ck('LOD 阈值 3200', Q.get('lodNearAll') === 3200 && d.lod.nearAll === 3200,
+        String(d.lod.nearAll));
+      ck('高档启用环境混合', Q.get('envBlend') === true && d.stage.envState().enabled === true);
+      ck('高档保留天气粒子', Q.get('weatherParticles') === true);
+    }
+    d.stage.render();
+    ck('渲染有 draw call', d.stage.renderer.info.render.calls > 0,
+      String(d.stage.renderer.info.render.calls));
+    ck('无脚本异常', (w.GG.errors || []).length === 0, (w.GG.errors || []).join(' | '));
+    log('QUALITY 结果：' + pass + ' 通过 / ' + fail + ' 失败');
+  },
+
+  /* 远景 LOD：块数、等级代理、切换后的 farBlocks 与 draw call */
   async lod(w) {
     const d = w.__dbg;
     if (!d.lod) { log('lod 未挂载'); return; }
+    let pass = 0, fail = 0;
+    const ck = (name, cond, extra) => {
+      cond ? pass++ : fail++;
+      log((cond ? '  ok   ' : '  FAIL ') + name + (extra ? '  ' + extra : ''));
+    };
     const dist = () => d.orbit.target.distanceTo(d.stage.camera.position);
     const info = () => d.stage.renderer.info.render;
     log('enabled=' + d.lod.enabled);
     log('blocks=' + d.lod.blocks.length + ' proxies=' + d.lod.proxyCount);
+
+    /* E11：等级差异不许增加 draw call，也不许改块数 */
+    const s = d.lod.stats();
+    ck('每块仍是 2 个代理 mesh',
+      d.lod.blocks.every((b) => b.proxies.length === 2));
+    ck('屋顶实例数翻倍（主檐 + 副檐）',
+      d.lod.blocks.every((b) => b.proxies[1].count === b.n * 2));
+    ck('墙身实例数不变',
+      d.lod.blocks.every((b) => b.proxies[0].count === b.n));
+    ck('重檐副檐有实例', s.tiers.double > 0, String(s.tiers.double));
+    ck('黄 / 灰 / 蓝瓦逐建筑分色',
+      s.tiers.yellow > 0 && s.tiers.gray > 0 && s.tiers.blue > 0,
+      JSON.stringify(s.tiers));
+    ck('LOD 阈值来自质量档',
+      s.nearAll === d.quality.get('lodNearAll'), String(s.nearAll));
 
     d.views.applyInstant('capital');
     await new Promise((r) => setTimeout(r, 500));
@@ -524,6 +649,7 @@ const CASES = {
     d.stage.render();                       // 统计要新渲染一帧才准
     log('capital farBlocks=' + d.lod.farBlocks + '/' + d.lod.blocks.length +
       ' calls=' + info().calls + ' tris=' + info().triangles);
+    const capCalls = info().calls, capTris = info().triangles;
 
     d.views.applyInstant('overview');
     await new Promise((r) => setTimeout(r, 500));
@@ -542,7 +668,10 @@ const CASES = {
     const g = d.registry.find((x) => (x.userData.info || {}).name === '太和殿');
     log('registry 仍含太和殿=' + !!g +
       ' 在场景中=' + !!(g && g.parent));
-    log('无脚本异常=' + ((w.GG.errors || []).length === 0));
+    ck('capital draw call 未回退', capCalls <= 1910, String(capCalls));
+    ck('三角形增幅 ≤ 2%', capTris <= 2735866 * 1.02, String(capTris));
+    ck('无脚本异常', (w.GG.errors || []).length === 0, (w.GG.errors || []).join(' | '));
+    log('LOD 结果：' + pass + ' 通过 / ' + fail + ' 失败');
   },
 
   /* 深链回读：tools/probe.sh deepLink "q=weather=snow&era=ming&quest=1&labelgroup=..." */

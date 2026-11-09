@@ -177,7 +177,10 @@
 
       if (stage) {
         disposeParticles(stage.scene);
-        if (p.particle) makeParticles(p.particle, stage.scene);
+        /* v3.3 E14：低配档不建粒子层（两层共几万点，软渲染下是纯开销） */
+        if (p.particle && GG.quality.get('weatherParticles')) {
+          makeParticles(p.particle, stage.scene);
+        }
       }
       return key;
     },

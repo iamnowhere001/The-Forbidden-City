@@ -1308,6 +1308,36 @@
     return group;
   }
 
+  /* v3.3 E13：把一个盒子的顶点在**原地**复制一份（第二份沿 +X 平移 dx）。
+     不新建 BufferGeometry，只替换 BufferAttribute —— three 的
+     BufferGeometry 构造会 generateUUID() 消耗一次 Math.random，
+     垛口数量一旦变化就会挪走 ?seed=1 的树位随机流。
+     BufferAttribute 没有 uuid，复制它是零随机的。 */
+  function doubleInPlace(g, dx) {
+    const idx = g.index ? g.index.array : null;
+    const total = g.attributes.position.count;
+    for (const name of ['position', 'normal', 'uv', 'color']) {
+      const a = g.getAttribute(name);
+      if (!a) continue;
+      const src = a.array;
+      const out = new src.constructor(src.length * 2);
+      out.set(src, 0);
+      out.set(src, src.length);
+      if (name === 'position') {
+        for (let i = src.length; i < out.length; i += 3) out[i] += dx;
+      }
+      g.setAttribute(name, new THREE.BufferAttribute(out, a.itemSize));
+    }
+    if (idx) {
+      const out = new idx.constructor(idx.length * 2);
+      out.set(idx, 0);
+      for (let i = 0; i < idx.length; i++) out[idx.length + i] = idx[i] + total;
+      g.setIndex(new THREE.BufferAttribute(out, 1));
+    }
+    g.computeBoundingSphere();
+    return g;
+  }
+
   /* ============================================================
      宫墙（可带雉堞：城墙用垛口，院墙用瓦顶压顶）
      ============================================================ */
@@ -1474,11 +1504,18 @@
        内城 / 外城城墙只做外侧一道，cfg.innerParapet === false 时省掉女墙。 */
     if (cfg.crenel) {
       const pitch = cfg.pitch || 2.6, mw = cfg.merlon || 1.5;
+      const split = cfg.merlonSplit || 1;
       const parts = [];
+      /* n 仍按 15 m 步长算：G.box() 的调用次数与 v3.2 逐位一致，
+         随机流不动。split=2 时每个 geometry 内含两排垛，等效垛距 7.5 m。 */
       const n = Math.floor(L / pitch);
       for (let i = 0; i < n; i++) {
         const x = -L / 2 + pitch * (i + 0.5);
-        parts.push(G.box(mw, merlonH, T * 0.62, { x, y: H + 0.95 + merlonH / 2 }));
+        const g = G.box(mw, merlonH, T * 0.62, {
+          x: x - (split > 1 ? pitch / (split * 2) : 0),
+          y: H + 0.95 + merlonH / 2
+        });
+        parts.push(split > 1 ? doubleInPlace(g, pitch / split) : g);
       }
       if (cfg.innerParapet !== false) {
         // 内侧女墙（低一档，与外侧垛口形成内外两道）

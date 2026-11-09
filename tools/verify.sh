@@ -128,7 +128,10 @@ if [ "$BROWSER" = "1" ]; then
     run_probe "信息卡结构化（E7）"  cards    '' 'CARDS 结果：'
     run_probe "导览转场与续播（E8）" tour     '' 'TOUR 结果：'
     run_probe "深链参数回读"       deepLink  'q=start%3D1%26weather%3Dsnow%26era%3Dming%26quest%3D1%26labelgroup%3D%E4%B8%9C%E8%B7%AF' 'DEEPLINK 结果：'
-    run_probe "远景 LOD"           lod       '' 'close farBlocks=0'
+    run_probe "远景 LOD 与等级代理（E11）" lod '' 'LOD 结果：'
+    run_probe "环境贴图跨档混合（E12）" env  '' 'ENV 结果：'
+    run_probe "分档预设 · 高档（E14）" quality '' 'QUALITY 结果：'
+    run_probe "分档预设 · 低配（E14）" quality 'q=quality=low%26weather=snow' 'QUALITY 结果：'
     run "file:// 直开模拟（E6）"   node tools/file-check.js
   else
     skip "全部运行时探针" "找不到本机 Chrome"
@@ -149,6 +152,26 @@ if [ "$VISUAL" = "1" ]; then
     run "结构 RMSE ≤ 2.0%（对 v3.0 基线）" \
       "$DIFF_PY" tools/diff.py tools/baseline/v3.0 "$TMPWORK/visual" --map "$TMPWORK/diffmap"
     printf '         差异图：%s（如已清理，重跑时加 --verbose 保留路径）\n' "$TMPWORK/diffmap"
+
+    # v3.3 E12：0.18 档边界（t=0.34）左右各取五个定点，
+    # 混合档与 ?noblend=1 硬切档同一渲染配置，只比相邻帧差的阶跃。
+    SWEEP=('e1:view=close&time=0.3332' 'e2:view=close&time=0.3358' \
+           'e3:view=close&time=0.3400' 'e4:view=close&time=0.3442' \
+           'e5:view=close&time=0.3468')
+    run "E12 定点序列：混合档 5 张" \
+      env ANGLE=metal STILL=1 BUDGET=3000 NOSANDBOX=1 WATCHDOG=120 \
+      tools/shot.sh "$TMPWORK/env-mixed" "${SWEEP[@]}"
+    run "E12 定点序列：硬切对照 5 张" \
+      env ANGLE=metal STILL=1 BUDGET=3000 NOSANDBOX=1 WATCHDOG=120 EXTRA_Q=noblend=1 \
+      tools/shot.sh "$TMPWORK/env-hard" "${SWEEP[@]}"
+    run "E12 跨档无阶跃" \
+      "$DIFF_PY" tools/visual-check.py blend "$TMPWORK/env-mixed" "$TMPWORK/env-hard"
+
+    run "E14 低配十机位出图" \
+      env ANGLE=metal STILL=1 BUDGET=3000 NOSANDBOX=1 WATCHDOG=120 EXTRA_Q=quality=low \
+      tools/shot.sh "$TMPWORK/low"
+    run "E14 低配无白屏" \
+      "$DIFF_PY" tools/visual-check.py white "$TMPWORK/low"
   fi
 fi
 

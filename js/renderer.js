@@ -51,7 +51,7 @@
     const renderer = new THREE.WebGLRenderer({
       canvas, antialias: true, powerPreference: 'high-performance'
     });
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, C.quality.pixelRatioCap));
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, GG.quality.get('pixelRatioCap')));
     renderer.setSize(window.innerWidth, window.innerHeight);
     /* r152 起 outputEncoding 由 outputColorSpace 取代，sRGBEncoding 常量
        改名为 SRGBColorSpace。默认值就是 sRGB，但显式写出来，不赌默认。 */
@@ -72,8 +72,17 @@
     const dbgInfo = gl.getExtension('WEBGL_debug_renderer_info');
     const gpuName = dbgInfo ? String(gl.getParameter(dbgInfo.UNMASKED_RENDERER_WEBGL)) : '';
     const isSoftware = /swiftshader|llvmpipe|software rasterizer/i.test(gpuName);
+    /* v3.3 E14：URL 未指定档位时按 GPU 自动选。决策必须早于阴影图尺寸
+       与 pixelRatio 的二次应用；soft 阴影在软渲染 / 低配档下不出影，直接走硬边。 */
+    const autoPreset = GG.quality.autoDetect(isSoftware);
+    if (autoPreset === 'low') {
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, GG.quality.get('pixelRatioCap')));
+    }
+    GG.debug.quality = GG.quality.name;
+    GG.debug.software = isSoftware;
     const shadowPref = GG.query.get('shadow');
-    const useSoft = shadowPref === 'soft' || (shadowPref !== 'hard' && !isSoftware);
+    const useSoft = shadowPref === 'soft' ||
+      (shadowPref !== 'hard' && GG.quality.get('shadowSoft') && !isSoftware);
     renderer.shadowMap.type = useSoft ? THREE.PCFSoftShadowMap : THREE.PCFShadowMap;
     GG.debug.shadow = useSoft ? 'soft' : 'hard';
     GG.debug.gpu = gpuName;
@@ -167,7 +176,8 @@
     const sun = new THREE.DirectionalLight(0xfff4de, 2.4 * LIGHT_SCALE);
     sun.position.set(200, 660, 260);
     sun.castShadow = true;
-    sun.shadow.mapSize.set(C.quality.shadowMapSize, C.quality.shadowMapSize);
+    const shadowSize = GG.quality.get('shadowMapSize');
+    sun.shadow.mapSize.set(shadowSize, shadowSize);
     const sc = sun.shadow.camera;
     const SC = C.quality.shadowCamera;
     sc.left = SC.left; sc.right = SC.right; sc.top = SC.top; sc.bottom = SC.bottom;
@@ -216,7 +226,7 @@
     this.skyDome = sky.mesh;
     /* 阴影锚点（注视点）与动态分辨率状态 */
     this._shadowAnchor = new V3(0, 4, 10);
-    this._resBase = Math.min(window.devicePixelRatio || 1, C.quality.pixelRatioCap);
+    this._resBase = Math.min(window.devicePixelRatio || 1, GG.quality.get('pixelRatioCap'));
     this._resF = 1;
 
     /* 色彩常量预先建成 Color，避免每帧 new */
@@ -245,6 +255,133 @@
       const v = Math.max(0, Math.min(1, x));
       return v * v * (3 - 2 * v);
     };
+
+    /* ============================================================
+       v3.3 E12：环境贴图跨档混合
+       六张 PMREM 保留。只在档位边界附近 ±BLEND_W/2 的窗口里，用一张
+       与 PMREM 同尺寸的 RenderTarget 把相邻两张 CubeUV atlas 线性
+       混合，再把它当 scene.environment；不注入任何材质 shader。
+       窗口外与 v3.2 的离散档逐位一致，正午 dayT=0.5 落在档 2、
+       权重 0，十机位基线逐像素不变。
+       混合对象在首次进入窗口时才创建：构造期不新建 three 对象，
+       布局期的 ?seed=1 随机流不受影响。低配 / 软渲染档直接退回硬切。
+       ============================================================ */
+    const NIGHT_BOUND = Math.asin(Math.min(0.9, C.day.nightFall / 2)) / Math.PI;
+    const BLEND_W = 0.03;
+    const ENV_BOUNDS = [
+      { b: NIGHT_BOUND, from: 5, to: 0 },
+      { b: 0.07, from: 0, to: 1 },
+      { b: 0.18, from: 1, to: 2 },
+      { b: 0.82, from: 2, to: 3 },
+      { b: 0.93, from: 3, to: 4 },
+      { b: 1 - NIGHT_BOUND, from: 4, to: 5 }
+    ];
+    const envRef = { tex: envDay, key: '', last: null };
+    let blender = null;
+
+    /** 懒创建混合 pass；返回 null 表示该档不做混合 */
+    function ensureBlender() {
+      if (blender || !envDay || !GG.quality.get('envBlend')) return blender;
+      const src = envDay;
+      const w = (src.image && src.image.width) || 768;
+      const h = (src.image && src.image.height) || 1024;
+      const rt = new THREE.WebGLRenderTarget(w, h, {
+        type: src.type, format: src.format,
+        minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter,
+        generateMipmaps: false, depthBuffer: false, stencilBuffer: false
+      });
+      /* 与原 PMREM 贴图同一套标记：WebGLCubeUVMaps 见 CubeUVReflectionMapping
+         会原样返回，不会把混合结果再烘一次。 */
+      rt.texture.mapping = src.mapping;
+      rt.texture.colorSpace = src.colorSpace;
+      const mat = new THREE.ShaderMaterial({
+        uniforms: { tA: { value: src }, tB: { value: src }, wgt: { value: 0 } },
+        vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
+        fragmentShader: 'uniform sampler2D tA; uniform sampler2D tB; uniform float wgt; varying vec2 vUv;' +
+          'void main(){ gl_FragColor = mix(texture2D(tA, vUv), texture2D(tB, vUv), wgt); }',
+        depthTest: false, depthWrite: false
+      });
+      const sc = new THREE.Scene();
+      sc.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), mat));
+      blender = { rt: rt, mat: mat, sc: sc, cam: new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1) };
+      return blender;
+    }
+
+    /** 窗口内返回相邻两档与连续权重；窗口外（或低配档）走 v3.2 的离散档 */
+    function resolveEnv(dayT, night, blendable) {
+      if (blendable) {
+        for (const e of ENV_BOUNDS) {
+          const lo = e.b - BLEND_W / 2, hi = e.b + BLEND_W / 2;
+          if (dayT >= lo && dayT <= hi) {
+            return { a: e.from, b: e.to, w: smoothstep((dayT - lo) / BLEND_W) };
+          }
+        }
+      }
+      let i;
+      if (night > 0.5) i = 5;
+      else if (dayT < 0.07) i = 0;
+      else if (dayT < 0.18) i = 1;
+      else if (dayT < 0.82) i = 2;
+      else if (dayT < 0.93) i = 3;
+      else i = 4;
+      return { a: i, b: i, w: 0 };
+    }
+
+    function drawBlend(a, b, w) {
+      const B = blender;
+      B.mat.uniforms.tA.value = ENV_LIST[a];
+      B.mat.uniforms.tB.value = ENV_LIST[b];
+      B.mat.uniforms.wgt.value = w;
+      const prev = renderer.getRenderTarget();
+      const shadow = renderer.shadowMap.needsUpdate;
+      renderer.shadowMap.needsUpdate = false;   // 混合 pass 不重绘阴影
+      renderer.setRenderTarget(B.rt);
+      renderer.render(B.sc, B.cam);
+      renderer.setRenderTarget(prev);
+      renderer.shadowMap.needsUpdate = shadow;
+    }
+
+    function applyEnv(dayT, night) {
+      const blendable = GG.quality.get('envBlend');
+      const r = resolveEnv(dayT, night, blendable);
+      let tex = ENV_LIST[r.a] || null;
+      if (blendable && r.w > 0 && r.a !== r.b && ensureBlender()) {
+        /* 5% 一桶：拖动时间轴时不必每帧重绘混合 pass */
+        const qw = Math.round(r.w * 20) / 20;
+        const key = r.a + ':' + r.b + ':' + qw;
+        if (key !== envRef.key) { drawBlend(r.a, r.b, qw); envRef.key = key; }
+        tex = blender.rt.texture;
+      } else {
+        envRef.key = '';
+      }
+      if (tex && tex !== envRef.tex) {
+        envRef.tex = tex;
+        scene.environment = tex;
+        /* 材质持有自己的 envMap（见 normalizeEnvIntensity），换档时必须
+           同步，否则只有 scene.environment 变了、材质还举着旧贴图。 */
+        scene.traverse((o) => {
+          if (!o.isMesh) return;
+          const ms = Array.isArray(o.material) ? o.material : [o.material];
+          for (const m of ms) {
+            if (m && m.isMeshStandardMaterial && m.envMap) m.envMap = tex;
+          }
+        });
+      }
+      envIdx = r.w > 0.5 ? r.b : r.a;
+      envRef.last = { a: r.a, b: r.b, w: +r.w.toFixed(3), blended: tex === (blender && blender.rt.texture) };
+      return envRef.last;
+    }
+
+    /** 探针 / 调试用：不参与渲染 */
+    this.envState = () => ({
+      enabled: !!GG.quality.get('envBlend'),
+      preset: GG.quality.name,
+      bounds: ENV_BOUNDS.map((e) => +e.b.toFixed(4)),
+      width: BLEND_W,
+      hasBlender: !!blender,
+      index: envIdx,
+      current: Object.assign({}, envRef.last)
+    });
 
     /** t: 0 / 1 = 深夜，0.25 = 日出，0.5 = 正午，0.75 = 日落 */
     this.setSun = (t) => {
@@ -339,28 +476,8 @@
       renderer.toneMappingExposure =
         (dayExp * (1 - night) + D.exposure * night) * (GG.debug.exposure || 1);
 
-      /* 环境贴图六档：夜 / 晨初 / 晨 / 昼 / 暮 / 暮末。
-         只在跨档时换 texture，不重编译材质；档位更密，跳变幅度更小。 */
-      let wantEnv;
-      if (night > 0.5) wantEnv = 5;
-      else if (dayT < 0.07) wantEnv = 0;
-      else if (dayT < 0.18) wantEnv = 1;
-      else if (dayT < 0.82) wantEnv = 2;
-      else if (dayT < 0.93) wantEnv = 3;
-      else wantEnv = 4;
-      if (wantEnv !== envIdx && ENV_LIST[wantEnv]) {
-        scene.environment = ENV_LIST[wantEnv];
-        /* 材质持有自己的 envMap（见 normalizeEnvIntensity），换档时必须
-           同步，否则昼夜六档只有 scene.environment 变了、材质还举着旧贴图。 */
-        scene.traverse((o) => {
-          if (!o.isMesh) return;
-          const ms = Array.isArray(o.material) ? o.material : [o.material];
-          for (const m of ms) {
-            if (m && m.isMeshStandardMaterial && m.envMap) m.envMap = scene.environment;
-          }
-        });
-        envIdx = wantEnv;
-      }
+      /* 环境贴图六档 + 跨档混合（v3.3 E12，见上面的 applyEnv） */
+      applyEnv(dayT, night);
 
       /* 窗纸与宫灯：夜间自发光，白天归零。latticeDim 是次要殿宇，
          亮度压到 55%，整片宫城的窗光因此有了等级（B14） */

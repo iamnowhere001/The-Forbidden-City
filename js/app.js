@@ -24,8 +24,9 @@
   let statsFrames = 0;
   let labelGroupIdx = 0;               // 标注分组，指向 C.label.groups
   let altFrame = 0;                    // 画布摘要的更新节流
-  /* 动态分辨率：每秒结算帧率，掉帧先降渲染倍率，稳定后再升回 */
-  const DRS = C.quality.drs;
+  /* 动态分辨率：每秒结算帧率，掉帧先降渲染倍率，稳定后再升回。
+     v3.3 E14：阈值与倍率按档位动态取，不能在模块加载时缓存成常量
+     （此时 Stage 还没检测到软渲染，低配预设尚未生效）。 */
   const drs = { i: 0, acc: 0, frames: 0, good: 0 };
   /* 悬停拾取节流：pointermove 只记坐标，实际拾取每帧至多一次
      （射线检测要过全部建筑组，鼠标快动时一帧多次纯浪费） */
@@ -467,7 +468,8 @@
       'geo  ' + String(info.memory.geometries).padStart(3) +
       '   tex ' + info.memory.textures + '\n' +
       'res  ' + stage.resolutionScale().toFixed(2) +
-      '   shdw ' + (stage.renderer.shadowMap.autoUpdate ? 'auto' : 'on-demand');
+      '   shdw ' + (stage.renderer.shadowMap.autoUpdate ? 'auto' : 'on-demand') +
+      '   q ' + GG.quality.name + (GG.quality.auto ? '*' : '');
     statsAcc = 0;
     statsFrames = 0;
   }
@@ -659,6 +661,7 @@
     /* tools/probe.html 依赖这里的引用做拾取 / 规模断言 */
     window.__dbg = {
       stage, orbit, registry, GG, THREE, picker, labels, views, ui, tour, quests, eras, fps, lod,
+      quality: GG.quality,
       viewLink, setLabelGroup, updateSceneAlt, startPath
     };
     animate();
@@ -964,7 +967,10 @@
     const fps = drs.frames / drs.acc;
     drs.acc = 0;
     drs.frames = 0;
+    const DRS = GG.quality.get('drs');
     const n = DRS.scales.length;
+    /* 档位切换会让 scales 变短，索引先夹回合法范围再取值 */
+    drs.i = Math.min(drs.i, n - 1);
     if (fps < DRS.downFps && drs.i < n - 1) {
       drs.i++;
       drs.good = 0;

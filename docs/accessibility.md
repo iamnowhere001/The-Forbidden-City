@@ -1,7 +1,7 @@
 # 无障碍自查报告
 
-> 检查范围：键盘可达性、焦点可见性、ARIA 标注、减少动效、触控目标；覆盖 v2.0 以来的历次界面改造，最近一次复核在 v3.2。
-> **结论**：主流程可仅用键盘完成；v3.1 把画布摘要改成「朝向 + 距离带 + 画面方位」、把搜索播报扩到命中项与字段，v3.2 给信息卡补了双语 `aria-label` 的结构化字段与形制示意图、把命中原因写进每条搜索结果，并给导览转场加了 `role="status"` 提示。最大缺口仍是**未用真实读屏软件走查**，以及英文正文（含导览字幕正文）未译。
+> 检查范围：键盘可达性、焦点可见性、ARIA 标注、减少动效、触控目标；覆盖 v2.0 以来的历次界面改造，最近一次复核在 v3.3。
+> **结论**：主流程可仅用键盘完成；v3.1 把画布摘要改成「朝向 + 距离带 + 画面方位」、把搜索播报扩到命中项与字段，v3.2 给信息卡补了双语 `aria-label` 的结构化字段与形制示意图、把命中原因写进每条搜索结果，并给导览转场加了 `role="status"` 提示。**v3.3 没有新增控件、键位、面板或播报**：四项都是渲染侧改动（LOD 代理、环境贴图、城市肌理、质量预设），键盘与 ARIA 结论沿用 v3.2。`?quality=low` 只是启动参数，不是需要键盘到达的界面入口。最大缺口仍是**未用真实读屏软件走查**，以及英文正文（含导览字幕正文）未译。
 > 数字口径：侧栏可交互词条数见 `node tools/stats.js` 的「已阅分母」；建筑标签按 `REGISTRY` 实体生成，数量随内容增长。
 
 ---
@@ -119,6 +119,9 @@ tools/probe.sh v25            # 搜索、分组、深链、命中原因标签、
 tools/probe.sh entry "q=start=1"   # 首次路径、折叠组头、清单空间顺序
 tools/probe.sh cards          # 6 类信息卡：示意图 / 字段分组 / 语义互链 / 双语 aria
 tools/probe.sh tour           # 导览字幕口径、两条线逐站、转场与续播
+tools/probe.sh lod            # 远景代理的等级差异（每块仍 2 个 mesh）
+tools/probe.sh env            # 环境贴图跨档混合的连续性（§E12，纯状态断言）
+tools/probe.sh quality        # 分档预设高 / 低两档（低配传 q=quality=low%26weather=snow）
 tools/probe.sh deepLink "q=start%3D1%26weather%3Dsnow%26era%3Dming%26quest%3D1%26labelgroup%3D%E4%B8%9C%E8%B7%AF"
 node tools/file-check.js      # file:// 直开模拟（非真人）
 node tools/search-check.js    # 100 条纯函数与数据断言（含命中原因 field / reason）

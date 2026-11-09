@@ -29,17 +29,17 @@
 | 文件 | 职责 | 对外暴露 |
 | --- | --- | --- |
 | `debug.js` | 错误浮层、URL 参数解析、`?seed=1` 固定随机数 | `GG.query`、`GG.debug` |
-| `config.js` | 颜色、曝光、光照、标签阈值、机位表、首次打开起点（`CONFIG.start` / `label.defaultGroup`）的唯一来源 | `GG.CONFIG` |
+| `config.js` | 颜色、曝光、光照、标签阈值、机位表、首次打开起点（`CONFIG.start` / `label.defaultGroup`）、LOD 与城市肌理参数、**分档质量预设**（`CONFIG.quality.presets`）的唯一来源 | `GG.CONFIG`；`GG.quality.get(k)` 是质量档有效值的唯一入口 |
 | `i18n.js` | 中英界面文案、分类与字段名翻译 | `GG.i18n`（`t` / `toggle` / `applyStatic`） |
 | `sky.js` | 单 pass 天空材质与穹顶 | `GG.createSky(C, sunDir)` |
 | `water.js` | 水面单例材质：波纹、菲涅耳、日光高光、雾、雨滴涟漪 | `GG.water`（`create` / `sync` / `tick` / `setRain`） |
 | `weather.js` | 天候预设：材质色调、雾与云参数、双层粒子 | `GG.weather`（`apply` / `tick` / `tint` / `presets` / `name`） |
 | `orbit.js` | 球坐标轨道控制、阻尼、触控、平移 | `GG.Orbit`、`syncFromCamera()` |
-| `renderer.js` | 渲染器、相机、环境贴图、光照、雾、`setSun(t)` | `GG.Stage` |
+| `renderer.js` | 渲染器、相机、环境贴图、光照、雾、`setSun(t)`；六档 PMREM 的跨档 RT 混合与软渲染档位决策 | `GG.Stage`（`envState()` / `setSun` / `bakeDawnEnvs`） |
 | `views.js` | 从 `CONFIG.views` 生成按钮，管理飞行与落位；跨区域抬升转场（三次贝塞尔）与 `?transit=` 截图共用弧线 | `GG.Views`（`set` / `applyInstant` / `flyTo` / `moveTo` / `transitPose`） |
 | `labels.js` | 标签 DOM、投影、避让、优先级；分组跳转与命中高亮 | `GG.Labels`（`build` / `update` / `invalidate` / `setGroup` / `setMatches`） |
 | `picking.js` | Raycaster 拾取、悬停高亮、地面光圈 | `GG.Picker`（`pickAt` / `setHover`） |
-| `lod.js` | 远景体量代理：按 620 m 网格分块，远机位换「墙盒 + 坡顶」 | `GG.LOD`（`update` / `stats`） |
+| `lod.js` | 远景体量代理：按 620 m 网格分块，远机位换「墙盒 + 坡顶」；屋顶第二组实例画重檐副檐，`instanceColor` 逐建筑分黄 / 灰 / 蓝瓦，仍是每块 2 个 mesh | `GG.LOD`（`update` / `stats` / `_classify`） |
 | `search.js` | 搜索命中纯函数：标题 / 正文 / 模糊音 / 错字容错，四级 score；`field` 与 `reason()` 解释「为什么命中」 | `GG.search`（`norm` / `near` / `fuzzyIncludes` / `match` / `reason`） |
 | `a11y.js` | 屏幕阅读器播报与画布文本摘要，只碰两块 sr-only DOM | `GG.a11y`（`announce` / `sceneAlt`） |
 | `ui.js` | 侧栏索引（搜索 / 分类 / 年代 / 已阅）、信息卡结构化（字段分组 + 程序化形制示意 SVG + 语义互链）、命中原因标签 | `GG.UI`（`build` / `show` / `hide` / `refresh` / `markVisited` / `hasVisited` / `applyFilter` / `semanticRel`） |
@@ -48,7 +48,7 @@
 | `geo.js` | 几何生成原语，不碰材质 | `GG.geo.{ roofGeometry, gableGeometry, ridgeGeometry, terraceGeometry, railingGeometry, stairsGeometry, columnRing, dougongRing, fitUV, merge, box, xform, mergeGroup, optimizeStatics, mergeWorldStatics, lerp }` |
 | `buildings.js` | 几何 + 材质组装成建筑组 | `GG.build.{ createHall, createGateTower, createPavilion, createCorridor, createWall, createBronzeSet, treeGeometries, buildMaterials, groundMaterial, MAT }` |
 | `tiantan.js` | 天坛（乾隆十九年格局）：坛墙、祈谷坛、圜丘、皇穹宇、斋宫、神乐署、柏林 | `GG.tiantan.{ build, footprintPath, stats }` |
-| `city.js` | 宫城之外的京师：三层城墙与城门、先农坛、三海、胡同院落与夜灯 | `GG.city`（`build(scene, reg)` / `treeSpots` / `stats`） |
+| `city.js` | 宫城之外的京师：三层城墙与城门、先农坛、三海、胡同院落与夜灯；内 / 外城垛距与远景连排屋脊档位由 `CONFIG.city` 给 | `GG.city`（`build(scene, reg)` / `treeSpots` / `stats`） |
 | `data/info.js`、`data/tour.js`、`data/quests.js`、`data/eras.js` | 词条 / 导览路线（只写站点与停留，字幕取词条正文）/ 探索清单 / 明清差异，均为纯数据 | `GG.INFO`、`GG.TOUR`、`GG.QUESTS`、`GG.ERAS` |
 | `quests.js` | 清单面板：六组折叠、组内空间顺序、推荐卡主路径、进度计算、就地刷新勾选、完成提示的「接下来」（进度只复用 `ui.visited`） | `GG.Quests`（`open` / `close` / `toggle` / `build` / `ordered` / `expandGroup` / `activateStart` / `nextInStart` / `syncStartButton` / `refresh` / `progress`） |
 | `eras.js` | 朝代面板：tab 切换、差异清单、信息卡注记供稿 | `GG.Eras`（`set` / `open` / `close` / `noteFor`） |
@@ -75,6 +75,7 @@
 - **四合院分两层**：近景（宫城周边 1150 m 与前门大街两侧）是完整院落，含院墙压顶、门楼、影壁、厢房、倒座；远景是 78 m 的「连排」（三间共墙、屋脊参差），各由两个 `InstancedMesh` 承载。26 m 与 78 m 的排布尺度不能混进一个循环，否则边界会出现「半间房」缺口。胡同地面按未遮挡的连续区间铺成条带，合并成一个 mesh。
 - 城外地坪是一张带两个孔的大平面（宫城方孔、天坛外坛轮廓孔），孔里分别铺宫城与天坛地坪，三张平面互不重叠；天坛外坛 1703 × 1657 米，只差 17 cm 就会被城市地坪在 3 km 外抢掉，详见 [tiantan.md](tiantan.md)。
 - `city.js` 与 `tiantan.js` **不消耗 `Math.random`**：胡同用独立 LCG、柏林用整数哈希，树位写进 `GG.city.treeSpots` 由 `scatterLayer` 并入。否则 `?seed=1` 下宫城内的树会整体漂移。天坛已拆到 `tiantan.js`，`city.js` 只在 `build` 里调一次并挖孔。
+- **E13 的垛口数量是随机流的一部分**：`G.box()` 每建一个 `BufferGeometry` 就消耗一次 `Math.random`。把内 / 外城垛距从 15 m 直接收到 9 m 会多出上千个 geometry，把宫城 `scatterLayer` 的树位整体挪走（实测 garden 结构 RMSE 从 0.461% 涨到 5.051%）。v3.3 在 `buildings.js` 用 `doubleInPlace()` **于同一个 geometry 内**复制出第二排垛：视觉垛距 15 → 7.5 m、垛宽 5.5 → 3.3 m，而 `G.box()` 调用次数与 v3.2 逐位一致。远景连排屋脊四档只改屋顶实例矩阵的 y 缩放（整数哈希），零新增实例、零 draw call、零随机。参数全在 `CONFIG.city`，`merlonBasePitch` 必须锁在 15。
 
 ---
 
@@ -85,12 +86,13 @@
 | 色彩 | `ColorManagement.enabled = true`（hex 按 sRGB 解释转线性）+ `outputColorSpace = SRGBColorSpace`；两者显式写死，不赌默认值 |
 | 色调映射 | `ACESFilmicToneMapping`，曝光按机位 / 时刻预设插值 |
 | 光照强度 | CONFIG 亮度仍按 r149 legacy 语义（强度乘 π）调出，r155 起移除，故 `renderer.js` 统一乘回 `LIGHT_SCALE = Math.PI` |
-| 环境光 | `PMREMGenerator` 从程序化天空烘出六档环境贴图；r163 起 `scene.environment` 只读全局 `environmentIntensity`，所以每个 Standard 材质显式挂 `envMap`，换档由 `setSun()` 同步 |
+| 环境光 | `PMREMGenerator` 从程序化天空烘出六档环境贴图；r163 起 `scene.environment` 只读全局 `environmentIntensity`，所以每个 Standard 材质显式挂 `envMap`，换档由 `setSun()` 同步。v3.3 在六处档位边界附近用一张同尺寸 RT 混合相邻两张 CubeUV atlas（窗口 ±0.015 `dayT`），窗口外仍是原来的离散档；不注入材质 shader，正午权重 0 时基线逐像素不变 |
 | 天空 | 单 pass 片元着色器：垂直渐变 + 日轮 + 4×4 octave FBM 云 + 地平线灰霾，穹顶每帧跟随相机 |
 | 雾 | `FogExp2`，颜色与天空 haze 同步，天地无缝 |
-| 阴影 | 真机 `PCFSoftShadowMap`，软渲染退回 `PCFShadowMap`；8192²，正交视锥按视距在 ±95 … ±760 自适应，跨档才重设投影并重绘 |
+| 阴影 | 真机 `PCFSoftShadowMap`，软渲染 / 低配退回 `PCFShadowMap`；高档 8192²、低配 1024²，正交视锥按视距在 ±95 … ±760 自适应，跨档才重设投影并重绘 |
 | 静态合批 | 两遍：`optimizeStatics` 在**每个 Group 内部**按材质合并（保留建筑层级供拾取）；`mergeWorldStatics` 把**不属于任何建筑**的静态块按材质烘进世界坐标跨组合并 |
-| 夜景 | 星场与月轮在天空着色器内；平行光夜间切月光方向；晨初 / 晨 / 午 / 暮 / 暮末 / 夜六档 PMREM 按 `dayT` 切换 |
+| 夜景 | 星场与月轮在天空着色器内；平行光夜间切月光方向；晨初 / 晨 / 午 / 暮 / 暮末 / 夜六档 PMREM 按 `dayT` 切换，跨档处走 RT 混合（低配档退回硬切） |
+| 分档质量 | `CONFIG.quality.presets` 两档；`?quality=high\|low` 强制，未指定时 `Stage` 读 `WEBGL_debug_renderer_info` 检测软渲染自动落 `low`。有效值只经 `GG.quality.get(k)` 读，覆盖像素比上限、阴影图、DRS 曲线、LOD `nearAll`、天气粒子与环境混合开关 |
 | 自发光 | 窗纸（`MAT.lattice` 用自身贴图作 `emissiveMap`）与宫灯（`InstancedMesh`）由 `setSun` 按夜晚系数驱动，宫灯另叠加法混合的 `Points` 灯晕 |
 | 天候 | `GG.weather` 改材质颜色与 `tint`，`setSun` 叠加到天空、雾、云与日照；粒子独立 LCG |
 | 屋面体积 | 屋顶几何输出顶点色 AO（檐口压暗 36%，垄脊略亮） |
@@ -104,7 +106,9 @@
 >
 > **时间轴**：`t = 0 / 1` 深夜，`0.25` 日出，`0.5` 正午，`0.75` 日落。v2.1 及以前 `0` / `1` 是日出 / 日落，v2.2 为夜景才改成现在这样，旧基线不可直接比。
 >
-> **环境贴图**：PMREM 烘六档、按 `dayT` 换 texture，不重编译材质；仍是档位硬切，没有双贴图混合。天候偏移由 `GG.weather.tint` 叠加——v2.6 之前该对象没导出，四套天候的天空与雾其实一直没生效。
+> **环境贴图**：PMREM 烘六档、按 `dayT` 换 texture，不重编译材质。v3.3 起在档位边界做 RT 混合（见上表），窗口外仍走离散档；混合所需的 RT / quad / ShaderMaterial 是**首次进入窗口才懒创建**的——three 对象构造会 `generateUUID()` 消耗 `Math.random`，若提前到构造期创建会挪走布局期 `?seed=1` 的树位。天候偏移由 `GG.weather.tint` 叠加——v2.6 之前该对象没导出，四套天候的天空与雾其实一直没生效。
+>
+> **质量档的两条铁律**：① 各模块一律用 `GG.quality.get(k)` 取有效值，不要缓存 `CONFIG.quality.drs` 之类的常量（模块加载时 `Stage` 还没检测软渲染）；② `?quality=` 只是 URL 覆盖，`autoDetect()` 只在未指定时生效。档位影响的是性能参数，不是第二套内容，也不进分享链接。
 
 ---
 

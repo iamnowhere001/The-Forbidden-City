@@ -150,6 +150,8 @@ const BENCH = `(async () => {
     height: window.innerHeight,
     dpr: window.devicePixelRatio,
     gpu: (window.GG.debug && window.GG.debug.gpu) || 'unknown',
+    /* v3.3 E14：产物自证落在哪一档，别靠文件名猜（软渲染是自动落 low 的） */
+    quality: (window.GG.quality && window.GG.quality.name) || 'unknown',
     view: new URLSearchParams(location.search).get('view') || '(default)'
   };
 })()`;
@@ -240,7 +242,8 @@ function stats(all) {
         capturedAt: new Date().toISOString(),
         calls: raw.calls, tris: raw.tris,
         resStart: +raw.resStart.toFixed(2), resEnd: +raw.resEnd.toFixed(2),
-        width: raw.width, height: raw.height, dpr: raw.dpr, gpu: raw.gpu
+        width: raw.width, height: raw.height, dpr: raw.dpr, gpu: raw.gpu,
+        quality: raw.quality
       });
       const r = results[view];
       if (r.resStart !== 1 || r.resEnd !== 1) {
@@ -268,7 +271,8 @@ function stats(all) {
         window: WINDOWED ? '可见 Chrome 窗口（前台）' : 'headless=new',
         viewport: results[VIEWS[0]].width + 'x' + results[VIEWS[0]].height,
         deviceScaleFactor: 1,
-        cpu: 'Apple M4', gpu: results[VIEWS[0]].gpu
+        cpu: 'Apple M4', gpu: results[VIEWS[0]].gpu,
+        quality: results[VIEWS[0]].quality
       },
       query: 'seed=1&nofade=1&time=noon&still=1&labelgroup=',
       resolutionScale: 1.0,
@@ -277,7 +281,9 @@ function stats(all) {
       caveat: (WINDOWED
         ? '可见 Chrome 窗口前台采样，最接近用户可见帧率；窗口尺寸受系统栏影响，viewport 以 environment.viewport 为准。每个机位单独采样，见各自 capturedAt。'
         : 'headless 真实墙钟采样，rAF 被 vsync 量化（约 16.7 / 33.3 ms），只用于同环境前后对照；不等同于前台窗口的用户可见帧率。') +
-        (ANGLE === 'swiftshader' ? ' 本档为软渲染观察值，不与 Metal 基线逐帧比。' : ''),
+        (ANGLE === 'swiftshader'
+          ? ' 本档为软渲染观察值，不与 Metal 基线逐帧比。注意 still=1 会冻结 DRS 且脚本显式钉住 res=1，低配档的动态降倍率收益在此口径下测不到；这个数字只说明极端软渲染的绝对成本，不能用来判断低配预设是否有效。'
+          : ''),
       views
     };
     fs.mkdirSync(path.dirname(OUT), { recursive: true });

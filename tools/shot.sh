@@ -193,6 +193,9 @@ QEXTRA="&nofade=1"
 QEXTRA="$QEXTRA&labelgroup="
 [ "$STILL" = "1" ] && QEXTRA="$QEXTRA&still=1"
 [ "$SEED" = "1" ] && QEXTRA="$QEXTRA&seed=1"
+# v3.3 E14：给整批截图追加同一参数，例如 EXTRA_Q=quality=low 出低配十机位。
+# 默认空，保证 v3.0 基线口径不变。
+[ -n "${EXTRA_Q:-}" ] && QEXTRA="$QEXTRA&$EXTRA_Q"
 ok=0
 fail=0
 for spec in "${SPECS[@]}"; do

@@ -1,6 +1,6 @@
 # 开发工具与截图回归
 
-> 适用版本：工作区 v3.2（最新 tag v3.0，引擎 Three.js r187）。只讲「怎么验」，不讲架构与产品。
+> 适用版本：工作区 v3.3（最新 tag v3.0，引擎 Three.js r187）。只讲「怎么验」，不讲架构与产品。
 > **分工**：架构见 [architecture.md](architecture.md)，硬约束速查见 [AGENTS.md](../AGENTS.md)，未完成事项见 [ROADMAP.md](../ROADMAP.md)。
 
 ---
@@ -36,9 +36,16 @@ ROOT=/path/to/old-copy tools/shot.sh tools/baseline/v2.0  # 给旧代码目录�
 # v3.2 转场中点出图：?transit=<路线>:<站号>:<进度>，面板与「正在前往」提示一同入画
 ANGLE=metal STILL=1 BUDGET=4000 NOSANDBOX=1 tools/shot.sh tools/after/v3.2 \
   "transit_inner:transit=inner:5:0.5" "transit_outer:transit=outer:3:0.5"
+
+# v3.3：整批追加同一参数（默认空，不改变 v3.0 基线口径）
+EXTRA_Q=quality=low tools/shot.sh tools/after/v3.3/low      # 低配十机位
+EXTRA_Q=noblend=1 tools/shot.sh tools/after/v3.3/env-hard \
+  "e1:view=close&time=0.3332" "e2:view=close&time=0.3358"  # 硬切对照序列
 ```
 
 `transit` 是截图 / 探针专用的预览态：把相机钉在两站转场弧线的指定进度处，显示导览面板但不自动推进；与 `start` / `tour` 互斥。弧线由 `Views.transitPose()` 计算，与真实飞行是同一份控制点。
+
+`EXTRA_Q` 拼在 `QEXTRA` 末尾，对**每一张**生效；低配出图、跨档对照都靠它保持同一批规格，不要改 `shot.sh` 的默认十机位。`?noblend=1` 只关环境贴图跨档混合，其余质量参数一概不动——拿它当硬切对照，不会被阴影图 / 分辨率差异污染（用 `quality=low` 做对照就会）。`?quality=low` 也可单独写进某张的查询串，但整批用 `EXTRA_Q` 更不容易漏。
 
 拍**信息卡**（`?view=close&select=太和殿`）时 `BUDGET` 要给到 12000：`#info` 的 `opacity` 过渡由真实时间驱动，虚拟时间预算太短会把半透明的卡片截进画面（6000 时卡片还淡着，12000 才完全不透明）。这是截图工具的限制，不是界面 bug。
 
@@ -151,7 +158,10 @@ tools/probe.sh v25      # 搜索 / 标签分组 / 深链 / 命中原因 / 播报
 tools/probe.sh entry 'q=start=1'   # 首次路径、折叠组头、清单空间顺序、模拟新人走完一组
 tools/probe.sh cards    # 6 类信息卡：形制示意图 / 字段分组 / 语义互链 / 双语 aria
 tools/probe.sh tour     # 字幕口径、六宫线 / 京师线逐站、抬升转场、续播、切线进度、预览出图
-tools/probe.sh lod      # LOD：块数、各机位 farBlocks、draw call、REG 完整性
+tools/probe.sh lod      # LOD：块数、等级代理（重檐副檐 / 三色瓦）、各机位 farBlocks、draw call、REG 完整性
+tools/probe.sh env      # E12：跨档边界权重单调、混合贴图对象不抖动、正午基线不混合
+tools/probe.sh quality  # E14：高档 / 低配两档的有效值、阴影、粒子、LOD 阈值、envBlend
+tools/probe.sh quality 'q=quality=low%26weather=snow'   # 同上，走低配分支
 tools/probe.sh deepLink 'q=start%3D1%26weather%3Dsnow%26era%3Dming%26quest%3D1%26labelgroup%3D%E4%B8%9C%E8%B7%AF'
                         # URL 状态回读（含 ?start=1）；q= 里的 & 必须编码成 %26
 node tools/file-check.js # file:// 直开模拟（非真人双击）
@@ -208,6 +218,19 @@ WINDOWED=1 VIEWS=capital node tools/fps-bench.js    # 可见窗口前台复核�
   与 v3.1-sim、r187 A/B **逐位一致**。v3.2 只改 UI DOM 与相机飞行曲线，`still=1` 采样下没有新增场景几何，
   这是 E8「无新增场景几何回退」的量化依据。十机位结构 RMSE 对 v3.0 基线最大 **1.179%**（`corner`，阈值 2.0%），
   差异集中在侧栏条目文字（`.li-name` 包装 + 空的命中原因标签）与水面掠射角，不是几何变化。
+
+- **v3.3 工程读数**（2026-11-09，`fps-v3.3.json`）：Metal `capital` 60.1 / `overview` 46.3 fps，
+  但 `capital` 的 p90 16.7 ms 触发脚本自带的「疑似 headless rAF 空转」告警，**这一档只核对 calls / tris，不做帧率基线**；
+  另一次采样为 49.8 / 42.2，波动属 headless 常态。硬指标 draw call 1904 / 3205、三角形 2 764 490 / 3 669 895，
+  比 v3.2 多约 1% 三角形，来自 E11 的副檐实例与 E13 的垛口 / 屋脊，**无数量级回退**。
+  十机位对 v3.0 基线最大结构 RMSE **1.555%**（`capital`）。
+  注意 `probe.sh lod` 在 `capital` 读到 1905 call，与 `fps-bench.js` 的 1904 差 1，是两次渲染时刻的可见块不同，不是矛盾。
+- **软渲染档位自证**：`fps-bench.js` 的 BENCH 现在把 `GG.quality.name` 写进每个机位与 `environment.quality`，
+  产物能自证落在哪一档（SwiftShader 不传 `?quality=` 也会由 `Stage.autoDetect()` 自动落 `low`），别靠文件名猜。
+  `fps-v3.3-low-swiftshader.json` 的 `capital` 仍 **0.6 fps**：`still=1` 冻结 DRS、脚本又显式钉住 `res=1`，
+  低配的动态降倍率收益在此口径下测不到；这个数字只说明极端软渲染的绝对成本，**不能用来判断低配预设是否有效**。
+  E14 的有效性由低配十机位不白屏与 `quality` 探针断言，见 [release-checklist.md](release-checklist.md)。
+
 - rAF 被 vsync 量化到约 16.7 / 33.3 ms，`p50` 常在 33.3、`p90` 33.4，属正常。
 - **B16 原判据无法追溯**：原写「T7.3 开工前记录、完成后同机位复测，降幅 ≤15%」，开工前那次没测。这份是 v2.4 完成后的基线，用于后续对照，不要拿 `v2.3` tag 跟它比——中间相差五轮场景内容。
 - 改渲染 / 布局后比较 `fps` 与 `calls` / `tris`；出现数百 draw call 或数十万三角形回退，按 `AGENTS.md` 第七节处理。
@@ -268,13 +291,20 @@ python3 tools/diff.py tools/baseline/v3.0 tools/after/r187-final --map /tmp/diff
 
 ```bash
 tools/verify.sh                # 静态档：node --check / 加载顺序 / stats / search-check / 文档数字 / vendor
-tools/verify.sh --browser      # 追加探针 pick / v24 / v25 / entry / cards / tour / deepLink / lod + file:// 直开模拟
-tools/verify.sh --visual       # 再追加十机位出图 + 对 v3.0 基线做结构 RMSE 回归
+tools/verify.sh --browser      # 追加 pick / v24 / v25 / entry / cards / tour / deepLink / lod / env / quality×2 + file:// 直开模拟
+tools/verify.sh --visual       # 再追加十机位 RMSE、E12 定点序列（混合 + 硬切对照）、E14 低配十机位白屏检查
 tools/verify.sh --verbose      # 打印每项完整输出
 DIFF_PY=/tmp/venv-pillow/bin/python tools/verify.sh --visual   # pillow 只在临时 venv 里
 ```
 
 静态档不需要浏览器与 GPU；浏览器档依赖本机 Chrome；视觉档还依赖 ANGLE Metal 与 pillow（缺了标 `[SKIP]` 并写明原因，不静默放过；用 `DIFF_PY=` 指向临时 venv 的 python）。单个探针的看门狗默认 150 s（v3.2 新增两个探针后 90 s 偶发超时，可用 `PROBE_WATCHDOG=` 覆盖）。任一项失败即以非零码退出。
+
+**v3.3 新增的两个量化检查**都在 `tools/visual-check.py`（同样用 `DIFF_PY` 的 python 跑）：
+
+- `blend <mixed_dir> <hard_dir>`：E12 在 `dayT=0.18` 档边界两侧各取 5 个定点（`t = 0.3332 … 0.3468`），混合档与 `?noblend=1` 硬切档同一渲染配置。判据不是「差越小越好」（时间轴在动，天空本来就在变），而是**硬切序列出现单步阶跃、混合序列不出现**：要求硬切最大相邻差 ≥ 中位数 ×1.8，且混合最大相邻差 < 硬切最大值 ×0.75。
+- `white <dir>`：E14 低配十机位，逐张查均值 / 标准差 / 体积，排除白屏、黑屏、纯色与加载页。
+
+`verify.sh --visual` 现在会出 30 张图（十机位 + 5 混合 + 5 硬切 + 10 低配），比 v3.2 慢约三倍；只想快验静态与探针时用 `--browser`。
 
 | 脚本 | 作用 | 失败时 |
 | --- | --- | --- |

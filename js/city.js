@@ -22,6 +22,8 @@
   const HC = { x: 1120, s: 800, n: -1700, h: 7.5, t: 3.2 };
   const NC = { x: 3300, s: 1650, n: -2400, h: 12.5, t: 10 };
   const WC = { x: 3900, s: 4400, n: 1650, h: 10.5, t: 8 };
+  /* v3.3 E13：垛距 / 垛宽与远景屋脊档位只从 CONFIG 读 */
+  const CITY = GG.CONFIG.city || {};
 
   /* 城内树位：由 scatterLayer 统一并进实例化，省 draw call */
   const treeSpots = { pine: [], cyp: [] };
@@ -819,6 +821,7 @@
       rm.receiveShadow = true;
       wm.frustumCulled = false;
       rm.frustumCulled = false;
+      const ridge = CITY.ridgeSteps || [0.84, 0.96, 1.08, 1.20];
       far.forEach((p, i) => {
         dummy.position.set(p.x, 0, p.z);
         dummy.rotation.set(0, p.rot, 0);
@@ -827,6 +830,11 @@
         else dummy.scale.set(p.sx * p.sc, p.sc, p.sc);
         dummy.updateMatrix();
         wm.setMatrixAt(i, dummy.matrix);
+        /* B21：屋脊四档。只改屋顶矩阵的 y 缩放、墙身矩阵不变，
+           连排不再是一条等高直线；整数哈希取值，不碰 Math.random，
+           不新增实例也不新增 draw call。 */
+        dummy.scale.y *= ridge[((i * 2654435761) >>> 0) % ridge.length];
+        dummy.updateMatrix();
         rm.setMatrixAt(i, dummy.matrix);
         const v = 0.8 + ((i * 41) % 13) / 42;
         col.setRGB(v, v, v * 1.01);
@@ -986,8 +994,14 @@
       treeLine(-HC.x + 90, -1580, -HC.x + 90, 700, 26, 0.66, 0.45);
 
       /* ---------- 内城 ---------- */
+      /* B20：视觉垛距 15 → 7.5 m、垛宽 5.5 → 3.3 m。
+         几何创建步长仍是 15（见 CONFIG.city）：每个 G.box() 内含两排垛，
+         BufferGeometry 数量与 v3.2 逐位一致，?seed=1 随机流不漂移。
+         宫城城墙的 2.2 m 品字垛不动（那是近景，另有规格）。 */
       const ncWall = {
-        h: NC.h, t: NC.t, crenel: true, pitch: 15, merlon: 5.5, merlonH: 2.1,
+        h: NC.h, t: NC.t, crenel: true,
+        pitch: CITY.merlonBasePitch || 15, merlon: CITY.merlonW || 3.3,
+        merlonSplit: CITY.merlonSplit || 2, merlonH: 2.1,
         innerParapet: false, mat: grayWall, capMat: M.stone, ridgeMat: M.stone
       };
       wallLine(scene, 'x', NC.s, -NC.x, NC.x, gapsFor(NC_GATES, NC.s, 'x'), ncWall);
@@ -1017,7 +1031,9 @@
 
       /* ---------- 外城 ---------- */
       const wcWall = {
-        h: WC.h, t: WC.t, crenel: true, pitch: 15, merlon: 5.5, merlonH: 2.0,
+        h: WC.h, t: WC.t, crenel: true,
+        pitch: CITY.merlonBasePitch || 15, merlon: CITY.merlonW || 3.3,
+        merlonSplit: CITY.merlonSplit || 2, merlonH: 2.0,
         innerParapet: false, mat: grayWall, capMat: M.stone, ridgeMat: M.stone
       };
       wallLine(scene, 'x', WC.s, -WC.x, WC.x, gapsFor(WC_GATES, WC.s, 'x'), wcWall);

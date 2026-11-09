@@ -26,7 +26,22 @@
       /* 阴影锚点：阴影视锥跟随注视点平移，同样大的阴影图覆盖可视区域，
          远景建筑才有影；偏移超过 anchorEps 米才重定向 */
       shadowDistance: 760,
-      shadowAnchorEps: 60
+      shadowAnchorEps: 60,
+      /* v3.3 E14：分档预设。high 沿用上面的默认值（空对象 = 不覆盖），
+         low 只列不同的项。?quality=high|low 强制；未指定时 Stage 检测
+         软渲染自动落 low。各模块一律通过 GG.quality.get() 读有效值。 */
+      presets: {
+        high: {},
+        low: {
+          pixelRatioCap: 1.0,
+          shadowMapSize: 1024,
+          drs: { scales: [0.8, 0.7, 0.6], downFps: 22, upFps: 40, needGood: 3 },
+          lodNearAll: 1200,
+          weatherParticles: false,
+          envBlend: false,
+          shadowSoft: false
+        }
+      }
     },
 
     camera: {
@@ -118,7 +133,35 @@
       nearAll: 3200,
       farDist: 900,
       hysteresis: 90,
-      cell: 620
+      cell: 620,
+      /* v3.3 E11：体量代理的等级差异。仍然是每块 2 个 InstancedMesh，
+         屋顶靠第二组实例画副檐，靠 instanceColor 逐建筑分瓦色。 */
+      tiers: {
+        doubleSpan: 26,        // 包围盒最大边 ≥ 此值才可能判重檐
+        eaveDrop: 0.24,        // 副檐相对屋顶段的下移量
+        eaveWide: 1.16,        // 副檐相对主檐的宽度倍率
+        eaveFlat: 0.42,        // 副檐相对主檐的高度倍率
+        /* 三色瓦取各材质自身 albedo 的近似值（黄 = M.tile.color）。
+           调太亮 / 太橙会让 capital 整片远景宫城偏离 v3.0 基线，
+           结构 RMSE 顶到 2% 阈值；等级差异靠色相而不是亮度拉开。 */
+        tile: { yellow: 0xb29b72, gray: 0x8a8a84, blue: 0x3f6391 }
+      }
+    },
+
+    /* ---------- 城市肌理（v3.3 E13） ----------
+       merlonBasePitch 是几何创建步长，**必须锁在 15**：G.box() 每建一个
+       BufferGeometry 就消耗一次 Math.random，改步长会挪走 ?seed=1 的
+       树位随机流（实测 garden 结构 RMSE 从 0.46% 涨到 5.05%）。
+       视觉加密靠 merlonSplit：在同一个 geometry 内复制出第二排垛，
+       等效垛距 = 15 / 2 = 7.5 m，对象创建次数不变。 */
+    city: {
+      merlonBasePitch: 15,
+      merlonSplit: 2,
+      merlonW: 3.3,
+      /* 远景连排屋脊档位：四选一、只让 1/4 的连排抬高 16%。
+         四档全变会把整片城市的像素级差异铺满 capital 机位（结构 RMSE
+         超 2%）；少数派抬高仍能打断「一条等高直线」，零随机、零新增实例。 */
+      ridgeSteps: [1, 1, 1, 1.16]
     },
 
     label: {
@@ -242,5 +285,51 @@
       { id: 'corner', label: '东南角', labelEn: 'Corner', name: '东南角', key: '9', p: [556, 300, 622], t: [-30, 14, 116] },
       { id: 'top', label: '俯瞰', labelEn: 'Top', name: '俯瞰', key: '8', p: [0, 980, 150], t: [0, 0, 16] }
     ]
+  };
+
+  /* ============================================================
+     分档质量（v3.3 E14）
+     唯一有效值入口：各模块不要直接读 CONFIG.quality 的字段，
+     一律用 GG.quality.get(key)，否则低配预设会漏项。
+     high 的默认值来自 CONFIG.quality / CONFIG.lod / true 开关，
+     low 只覆盖 presets.low 里写出的项。
+     ============================================================ */
+  const C = GG.CONFIG;
+  const Q = C.quality;
+  const forced = GG.query && GG.query.get('quality');
+  let preset = forced === 'low' || forced === 'high' ? forced : null;
+  const defaults = {
+    pixelRatioCap: Q.pixelRatioCap,
+    shadowMapSize: Q.shadowMapSize,
+    drs: Q.drs,
+    lodNearAll: C.lod.nearAll,
+    weatherParticles: true,
+    envBlend: true,
+    shadowSoft: true
+  };
+  GG.quality = {
+    auto: !preset,
+    get name() { return preset || 'high'; },
+    isLow() { return preset === 'low'; },
+    /** 显式指定档位（URL 或调试用） */
+    setPreset(n) {
+      if (n !== 'low' && n !== 'high') return;
+      preset = n;
+      this.auto = false;
+    },
+    /** Stage 拿到 GPU 名字后调用；URL 已指定时不覆盖 */
+    autoDetect(software) {
+      if (preset) return preset;
+      preset = software ? 'low' : 'high';
+      return preset;
+    },
+    get(k) {
+      /* ?noblend=1 只关环境贴图混合，其余配置一律不动：
+         E12 出「同一渲染配置下的硬切对照序列」时用它，
+         避免拿低配档做对照被阴影 / 分辨率差异污染结论。 */
+      if (k === 'envBlend' && GG.query.get('noblend') === '1') return false;
+      const o = Q.presets[preset || 'high'] || {};
+      return o[k] !== undefined ? o[k] : defaults[k];
+    }
   };
 })();
