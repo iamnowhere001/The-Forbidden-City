@@ -1037,9 +1037,14 @@
     /* 女墙：围着城台顶做一圈，不能是一块实心板。
        旧版是一整块 baseW × baseD 的红盒子，结果城台顶上多出一条
        通红的厚板，把城楼"抬"在一个墩子上，五凤楼、端门、神武门
-       全都带着这个毛病。 */
+       全都带着这个毛病。
+       v3.4：故宫博物院《紫禁城的城》记城台顶「周边嵌汉白玉石栏杆」，
+       城墙顶才是堞墙 + 品字垛 —— 两处不同制是对的，不给城台补垛口；
+       parapetStone 只把栏杆材质从红墙换成汉白玉，几何数量不变。 */
     {
       const t = 1.1, ph = 1.5, py = plinthH + baseH + 0.85;
+      const parapetMat = cfg.parapetStone ? M.marble : baseMat;
+      const parapetCap = cfg.parapetStone ? M.stone : M.ridge;
       const ring = [
         { w: baseW, d: t, x: 0, z: (baseD - t) / 2 },
         { w: baseW, d: t, x: 0, z: -(baseD - t) / 2 },
@@ -1053,7 +1058,7 @@
           x: r.x, y: py, z: r.z
         }));
       }
-      const pm2 = new THREE.Mesh(G.merge(parts), baseMat);
+      const pm2 = new THREE.Mesh(G.merge(parts), parapetMat);
       pm2.castShadow = true;
       pm2.receiveShadow = true;
       group.add(pm2);
@@ -1063,7 +1068,7 @@
           x: r.x, y: py + ph / 2 + 0.2, z: r.z
         }));
       }
-      group.add(new THREE.Mesh(G.merge(caps), M.ridge));
+      group.add(new THREE.Mesh(G.merge(caps), parapetCap));
     }
 
     /* 门洞。cfg.doorSpec 给的是实测尺寸（天安门中门 8.82 × 5.25），

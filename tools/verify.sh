@@ -149,8 +149,8 @@ if [ "$VISUAL" = "1" ]; then
     run "十机位出图（Metal / seed=1 / still=1）" \
       env ANGLE=metal STILL=1 BUDGET=4000 NOSANDBOX=1 WATCHDOG=120 \
       tools/shot.sh "$TMPWORK/visual"
-    run "结构 RMSE ≤ 2.0%（对 v3.0 基线）" \
-      "$DIFF_PY" tools/diff.py tools/baseline/v3.0 "$TMPWORK/visual" --map "$TMPWORK/diffmap"
+    run "结构 RMSE ≤ 2.0%（对 v3.4 基线）" \
+      "$DIFF_PY" tools/diff.py tools/baseline/v3.4 "$TMPWORK/visual" --map "$TMPWORK/diffmap"
     printf '         差异图：%s（如已清理，重跑时加 --verbose 保留路径）\n' "$TMPWORK/diffmap"
 
     # v3.3 E12：0.18 档边界（t=0.34）左右各取五个定点，

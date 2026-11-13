@@ -147,6 +147,57 @@
       desc: '御花园东北隅的太湖石假山，明万历十一年（1583）堆筑，上建御景亭。清代帝后于重阳节登高至此，可俯瞰紫禁城全景。'
     },
 
+    /* v3.4：御花园东西两路依墙楼阁。形制只做示意，不写未考订的尺寸；
+       六条都挂到场景实体，清单另立「园中楼阁」一组接住。 */
+    jiangxuexuan: {
+      py: 'jiangxuexuan', pyi: 'jxx',
+      rel: ['wanchunting', 'qinandian'],
+      name: '绛雪轩', en: 'Pavilion of Crimson Snow', cat: '后寝', year: '明代',
+      form: '硬山顶，前接抱厦（示意）',
+      scale: '面阔五间',
+      desc: '御花园东南，座东面西，黄琉璃瓦硬山顶，前出歇山卷棚抱厦。轩前琉璃花坛叠石栽牡丹，原有海棠五株，花瓣飘落如雪故名，花坛前立木化石盆景。'
+    },
+    yangxingzhai: {
+      py: 'yangxingzhai', pyi: 'yxz',
+      rel: ['qianqiuting', 'weiyuzhai'],
+      name: '养性斋', en: 'Lodge of Nurturing Character', cat: '后寝', year: '清乾隆十九年（1754）改建',
+      form: '两层转角楼（示意）',
+      scale: '上下两层',
+      desc: '御花园西南，原为七间楼阁，清乾隆十九年改建为凹形转角楼，黄琉璃瓦转角庑殿顶。斋前叠石环抱，与东路绛雪轩遥相对望。'
+    },
+    chizaotang: {
+      py: 'chizaotang', pyi: 'czt',
+      rel: ['duixiushan', 'wanchunting'],
+      name: '摛藻堂', en: 'Hall of Literary Elegance', cat: '后寝', year: '明代',
+      form: '硬山顶，依北墙（示意）',
+      scale: '面阔五间',
+      desc: '御花园东北，堆秀山东侧，依园墙南向，黄琉璃瓦硬山顶。清乾隆四十四年后在此贮藏《四库全书荟要》，是园中少有的藏书之所。'
+    },
+    weiyuzhai: {
+      py: 'weiyuzhai', pyi: 'wyz',
+      rel: ['yanhuige', 'qianqiuting'],
+      name: '位育斋', en: 'Lodge of Cosmic Harmony', cat: '后寝', year: '明代',
+      form: '硬山顶（示意）',
+      scale: '面阔五间',
+      desc: '御花园西北，初名对育轩，明嘉靖间更名玉芳轩，清代改称位育斋。黄琉璃瓦硬山顶，雍正年间曾用作佛堂，与东路摛藻堂东西相对。'
+    },
+    yanhuige: {
+      py: 'yanhuige', pyi: 'yhg',
+      rel: ['duixiushan', 'weiyuzhai'],
+      name: '延晖阁', en: 'Pavilion of Lasting Sunlight', cat: '后寝', year: '明代',
+      form: '外观两层，歇山顶（示意）',
+      scale: '三开间',
+      desc: '御花园西北，北倚宫墙，初称清望阁，清代改延晖阁。外观上下两层、中设暗层，黄琉璃瓦歇山顶，与东部堆秀山形成左右均衡的格局。'
+    },
+    sishenci: {
+      py: 'sishenci', pyi: 'ssc',
+      rel: ['qianqiuting', 'qinandian'],
+      name: '四神祠', en: 'Shrine of the Four Deities', cat: '后寝', year: '明代',
+      form: '小型祠宇（示意）',
+      scale: '一间',
+      desc: '御花园西路的小型祠宇，与井亭、鹿台同属园中附属点景。祠南一带黄太湖石假山绵延逶迤，掇山构洞、花木扶疏，与园中古柏相映。'
+    },
+
     /* ---------------- 前朝两翼 ---------------- */
     tirenge: {
       py: 'tirenge', pyi: 'trg',

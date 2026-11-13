@@ -66,6 +66,23 @@
         items: ['duixiushan', 'wanchunting', 'qianqiuting', 'qinandian', 'jiaolou']
       },
 
+      /* v3.4：御花园东西两路补齐依墙楼阁后，六座可交互楼阁单列一组。
+         区域词条「御花园」仍无实体，不进清单——点开会是空卡。 */
+      {
+        id: 'gardenHalls',
+        title: { zh: '园中楼阁', en: 'Garden Lodges' },
+        short: { zh: '楼阁', en: 'Lodges' },
+        hint: {
+          zh: '御花园东西两路依墙而建的轩、斋、堂、阁。',
+          en: 'Lodges and halls along the east and west edges of the Imperial Garden.'
+        },
+        done: {
+          zh: '园中楼阁都看过了',
+          en: 'All the garden lodges visited'
+        },
+        items: ['jiangxuexuan', 'yangxingzhai', 'chizaotang', 'weiyuzhai', 'yanhuige', 'sishenci']
+      },
+
       /* v2.5：把导览之外的散点按空间分组接住。
          区域词条「御花园」没有实体，不进清单——点开会是空卡。 */
       {

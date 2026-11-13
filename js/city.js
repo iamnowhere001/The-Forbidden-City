@@ -81,8 +81,10 @@
     return g;
   }
 
-  function cornerTower(scene, x, z, h) {
-    const base = new THREE.Mesh(new THREE.BoxGeometry(26, h, 26), grayWall);
+  /* v3.4：角楼墩台随所接城墙取材质。皇城是红墙，内 / 外城才是灰砖；
+     旧版四座皇城角楼一律硬编码灰砖，和整段红墙接不上。 */
+  function cornerTower(scene, x, z, h, mat) {
+    const base = new THREE.Mesh(new THREE.BoxGeometry(26, h, 26), mat || grayWall);
     base.position.set(x, h / 2, z);
     base.castShadow = true;
     base.receiveShadow = true;
@@ -983,7 +985,7 @@
       for (const g of HC_GATES) gate(scene, g);
       for (const sx of [-1, 1]) {
         for (const sz of [-1, 1]) {
-          cornerTower(scene, sx * HC.x, sz < 0 ? HC.n : HC.s, HC.h);
+          cornerTower(scene, sx * HC.x, sz < 0 ? HC.n : HC.s, HC.h, M.wall);
         }
       }
       /* 皇城墙内的行道树：红墙下面一条绿带，宫城才不孤零零 */
@@ -1018,15 +1020,18 @@
         x: 0, z: 1745, ry: 0, w: 64, d: 26, h: 11.5,
         mw: 36, md: 12, mh: 8, rh: 6.6, doors: 3, city: true
       });
+      /* v3.4：瓮城只比内城主墙略低、略薄，垛口形制必须同源。
+         旧版另写一套 pitch 8 / merlon 3.5 / 无 merlonSplit，和 ncWall
+         的 15 / 3.3 / 双排加密完全对不上，接线处像换了一道墙。 */
+      const barbican = {
+        h: 11, t: 7, crenel: true,
+        pitch: CITY.merlonBasePitch || 15, merlon: CITY.merlonW || 3.3,
+        merlonSplit: CITY.merlonSplit || 2, merlonH: 1.4,
+        innerParapet: false, mat: grayWall, capMat: M.stone, ridgeMat: M.stone
+      };
       for (const sx of [-1, 1]) {
-        wallSeg(scene, sx * 52, NC.s, sx * 52, 1745, {
-          h: 11, t: 7, crenel: true, pitch: 8, merlon: 3.5, merlonH: 1.4,
-          innerParapet: false, mat: grayWall, capMat: M.stone, ridgeMat: M.stone
-        });
-        wallSeg(scene, sx * 52, 1745, sx * 32, 1745, {
-          h: 11, t: 7, crenel: true, pitch: 8, merlon: 3.5, merlonH: 1.4,
-          innerParapet: false, mat: grayWall, capMat: M.stone, ridgeMat: M.stone
-        });
+        wallSeg(scene, sx * 52, NC.s, sx * 52, 1745, barbican);
+        wallSeg(scene, sx * 52, 1745, sx * 32, 1745, barbican);
       }
 
       /* ---------- 外城 ---------- */

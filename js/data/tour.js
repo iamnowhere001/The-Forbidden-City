@@ -93,6 +93,12 @@
           },
           {
             target: '万春亭', dwell: 9000,
+          },
+          {
+            target: '延晖阁', dwell: 8000,
+          },
+          {
+            target: '绛雪轩', dwell: 8000,
           }
         ]
       },

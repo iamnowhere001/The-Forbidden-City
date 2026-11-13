@@ -171,12 +171,22 @@
     const cols = [0xc0453f, 0xd2793a, 0xcfc06a, 0xb8548a];
     for (let i = 0; i < 9; i++) {
       const a = Math.random() * Math.PI * 2, rr = Math.random() * (r - 0.6);
-      bloom.push(GG.geo.xform(new THREE.SphereGeometry(0.34 + Math.random() * 0.2, 6, 5), {
+      const fg = GG.geo.xform(new THREE.SphereGeometry(0.34 + Math.random() * 0.2, 6, 5), {
         x: Math.cos(a) * rr, y: 0.78 + Math.random() * 0.22, z: Math.sin(a) * rr,
         sx: 1.2, sy: 0.7
-      }));
+      });
+      /* v3.4：四色走顶点色，不拆 merge、不新增 BufferGeometry，
+         palaces() 段的几何数量与 Math.random 调用逐位不变。 */
+      const c = new THREE.Color(cols[i % cols.length]);
+      const vc = new Float32Array(fg.attributes.position.count * 3);
+      for (let k = 0; k < fg.attributes.position.count; k++) {
+        vc[k * 3] = c.r; vc[k * 3 + 1] = c.g; vc[k * 3 + 2] = c.b;
+      }
+      fg.setAttribute('color', new THREE.BufferAttribute(vc, 3));
+      bloom.push(fg);
     }
-    const bm = new THREE.Mesh(GG.geo.merge(bloom), new THREE.MeshStandardMaterial({ color: 0xc0453f, roughness: 0.9 }));
+    const bm = new THREE.Mesh(GG.geo.merge(bloom),
+      new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, roughness: 0.9 }));
     g.add(bm);
     g.position.set(x, 0, z);
     scene.add(g);
@@ -278,8 +288,9 @@
   }
 
   // 一段院墙（两端带瓦顶，随调用摆放）；ry = 0 时沿 X 向
-  function wallRun(scene, len, x, z, ry, h) {
-    const w = GG.build.createWall({ length: len, h: h || 5.5, t: 1.2 });
+  // v3.4：t 可选。接皇城墙的段落必须传皇城规格 3.2 m，不能沿用院墙的 1.2 m。
+  function wallRun(scene, len, x, z, ry, h, t) {
+    const w = GG.build.createWall({ length: len, h: h || 5.5, t: t || 1.2 });
     w.position.set(x, 0, z);
     w.rotation.y = ry || 0;
     scene.add(w);
@@ -328,6 +339,13 @@
     const tick = async (pct) => { if (step) step(pct); await new Promise((r) => setTimeout(r, 16)); };
 
     const HALL = (o) => hall(scene, o);
+
+    /* v3.4：东西六宫院心坐标的唯一来源。scatterLayer() 的院内树位与
+       layout 尾部的院内铺装 / 盆花 / 铜缸共用这一份，别再各写一套。 */
+    const SIX_COURTS = [
+      [150, -150], [150, -212], [150, -274], [224, -150], [224, -212], [224, -274],
+      [-150, -150], [-150, -212], [-150, -274], [-224, -150], [-224, -212], [-224, -274]
+    ];
 
     /* ---------- 地面（材质全局共享，平铺密度写进几何 UV） ----------
        视野扩到京师全城（约 8×7 km）后，地平线必须后退到 15 km 外，
@@ -773,7 +791,9 @@
             pw.push(GG.geo.box(w, 1.05, 0.4, { x: cx, y: H + 0.95, z: cz + sz * (d / 2 - 0.2) }));
             pw.push(GG.geo.box(0.4, 1.05, d, { x: cx + sz * (w / 2 - 0.2), y: H + 0.95, z: cz }));
           }
-          const pm = new THREE.Mesh(GG.geo.merge(pw), M.wall);
+          /* v3.4：城台顶是汉白玉栏板，不是红墙女墙，也不做品字垛
+             （《紫禁城的城》：堞墙与品字垛只属于城垣顶）。 */
+          const pm = new THREE.Mesh(GG.geo.merge(pw), M.marble);
           pm.castShadow = true;
           g.add(pm);
           const pc = [];
@@ -781,7 +801,7 @@
             pc.push(GG.geo.box(w + 0.5, 0.24, 0.78, { x: cx, y: H + 1.6, z: cz + sz * (d / 2 - 0.2) }));
             pc.push(GG.geo.box(0.78, 0.24, d + 0.5, { x: cx + sz * (w / 2 - 0.2), y: H + 1.6, z: cz }));
           }
-          const pcm = new THREE.Mesh(GG.geo.merge(pc), M.tileCapYellow);
+          const pcm = new THREE.Mesh(GG.geo.merge(pc), M.stone);
           pcm.castShadow = true;
           g.add(pcm);
         };
@@ -849,6 +869,16 @@
           gal.position.set(sx * (mainW / 2 - wingW / 2), H + 0.4, mainD / 2 + 22);
           gal.rotation.y = Math.PI / 2;
           g.add(gal);
+        }
+
+        /* v3.4：内侧登城马道。故宫博物院《紫禁城的城》记「午门内侧城台
+           左、右各有 3 段三折马道」；这里按模型体量折成左右各一道斜坡
+           示意，不做逐段考订 —— 有马道，城台才和两侧城墙连成一条线。 */
+        for (const sx of [-1, 1]) {
+          const rp = GG.build.createRamp({ w: 6, len: 26, rise: H });
+          rp.position.set(sx * 32, 0, -mainD / 2 - 12);
+          rp.rotation.y = Math.PI;   // 高端朝南抵住城台北面
+          g.add(rp);
         }
 
         /* 整体南移 33 m：城台南面要对上宫城南墙（z=480），两翼伸到
@@ -934,11 +964,22 @@
         tiers: 1, tierH: 1.4, eave: 1.8
       });
 
-      // 神武门
+      /* 神武门：北京市文物局记「城台与城墙同高，高约 9.9 m，深 19 m，
+         辟 3 个券洞门」，城楼重檐庑殿顶、四周围白石栏，内侧左右各两段马道。
+         v3.4 前写成 1 个门洞、台高 12 m 且没有马道，与相邻的 9.9 m 城墙
+         断开，也和词条「城台开三门」自相矛盾。 */
       const swm = GG.build.createGateTower({
-        w: 62, d: 26, h: 12,
+        w: 62, d: 19, h: 9.9,
+        plinthH: 1.0,
         mainW: 42, mainD: 16, mainH: 10, roofH: 8,
-        doors: 1, wings: false, info: INFO.shenwumen, plaque: '神武门'
+        doors: 3, wings: false, style: 'hip', parapetStone: true,
+        doorSpec: [
+          { x: 0, w: 5.2, h: 6.4 },
+          { x: 13, w: 4.4, h: 5.6 },
+          { x: -13, w: 4.4, h: 5.6 }
+        ],
+        ramps: { w: 6, len: 22 },
+        info: INFO.shenwumen, plaque: '神武门'
       });
       add(scene, swm, { x: 0, z: -462 });
 
@@ -1346,15 +1387,27 @@
         courtyard(scene, { x, z, w: 62, d: 66, info });
       }
 
-      /* ================= 东西华门 & 附属值房 ================= */
+      /* ================= 东西华门 & 附属值房 =================
+         故宫博物院《东华门》《西华门》：「平面矩形，红色城台，汉白玉须弥座，
+         当中辟 3 座券门……城台上建有城楼，黄琉璃瓦重檐庑殿顶」；
+         文物局记二门「城台、城楼形制与神武门略同」。
+         v3.4 前这里只是一座 createHall 殿宇，32 m 城墙缺口里既没有城台也
+         没有门洞，与两侧 9.9 m 带垛口的宫墙完全接不上。 */
       for (const sx of [-1, 1]) {
-        const g = GG.build.createHall({
-          w: 22, d: 14, h: 8.5, roofH: 7, style: 'xieshan', double: true,
-          tiers: 2, tierH: 1.4, eave: 2.0,
+        const g = GG.build.createGateTower({
+          w: 32, d: 19, h: 9.9,
+          plinthH: 1.0,
+          mainW: 26, mainD: 12, mainH: 8.4, roofH: 6.4,
+          doors: 3, wings: false, style: 'hip', parapetStone: true,
+          doorSpec: [
+            { x: 0, w: 4.6, h: 6.0 },
+            { x: 8.4, w: 3.8, h: 5.2 },
+            { x: -8.4, w: 3.8, h: 5.2 }
+          ],
           info: sx > 0 ? INFO.donghuamen : INFO.xihuamen,
           plaque: sx > 0 ? '东华门' : '西华门'
         });
-        g.position.set(sx * 376, 0, 196);   // 落在城墙缺口上，两侧不再被实墙挡住
+        g.position.set(sx * 376, 0, 196);   // w=32 正好填满 z 180…212 的缺口
         g.rotation.y = Math.PI / 2;
         scene.add(g);
         REG.push(g);
@@ -1576,13 +1629,16 @@
           })
         );
       }
+      /* v3.4：堆秀山在御花园**东北**隅、北倚宫墙（故宫博物院《御花园》），
+         与西北的延晖阁左右均衡；旧版放在 x=-52 的西侧，方位正好反了。
+         只改 position、不增删几何，随机流不变。 */
       const rockMesh = new THREE.Mesh(GG.geo.merge(rocks), rockMat);
-      rockMesh.position.set(-52, 0, GARDEN_Z - 58);
+      rockMesh.position.set(52, 0, GARDEN_Z - 58);
       rockMesh.castShadow = true;
       rockMesh.receiveShadow = true;
       scene.add(rockMesh);
       const yjt = GG.build.createPavilion({ w: 7, h: 4, roofH: 4.2, tiers: 1, info: INFO.duixiushan });
-      add(scene, yjt, { x: -52, y: 10, z: GARDEN_Z - 58 });
+      add(scene, yjt, { x: 52, y: 10, z: GARDEN_Z - 58 });
 
       /* ---------- 御花园的地面：草坪 / 甬路 / 水池 / 花坛 / 井亭 ---------- */
       // 整园铺草，殿宇台基从草里长出来
@@ -1598,16 +1654,39 @@
       // 花坛若干（避开殿宇台基、水池与神武门）
       for (const [bx, bz] of [
         [0, GARDEN_Z - 30], [-62, GARDEN_Z + 6], [62, GARDEN_Z + 6],
-        [-58, GARDEN_Z - 56], [58, GARDEN_Z - 56], [44, GARDEN_Z - 58]
+        [-58, GARDEN_Z - 56], [34, GARDEN_Z + 26], [-34, GARDEN_Z + 26]
       ]) {
         bed(scene, bx, bz, 3.0);
       }
-      // 四角井亭（园内四角的小亭）
+      /* 井亭：v3.4 从园北半部 (±66, -442/-460) 让到东西两侧偏南，
+         把北端腾给依墙楼阁与堆秀山。只改坐标，几何数量不变。 */
       for (const sx of [-1, 1]) {
-        for (const zoff of [-32, -50]) {
+        for (const zoff of [20, 0]) {
           const jt = GG.build.createPavilion({ w: 5, h: 3.2, roofH: 3.0, tiers: 1, info: null, green: true });
-          add(scene, jt, { x: sx * 66, z: GARDEN_Z + zoff });
+          add(scene, jt, { x: sx * 72, z: GARDEN_Z + zoff });
         }
+      }
+
+      /* ---------- v3.4：依墙楼阁 ----------
+         故宫博物院《御花园》记全园近 20 座建筑，东路绛雪轩、摛藻堂，
+         西路养性斋、位育斋、延晖阁，另有四神祠、井亭、鹿台。旧版园内
+         只有 1 殿 4 亭 4 井亭，缺的正是这一圈依围墙布置的楼阁。
+         这里补 6 座可交互楼阁并配词条；形制按「示意」处理，不做逐间考订，
+         也不挂匾额（匾额口径保持 85 块不变）。 */
+      const gardenHalls = [
+        { info: INFO.jiangxuexuan, x: 72, z: -370, ry: -Math.PI / 2, w: 20, d: 8, h: 6.2, roofH: 4.4, style: 'gable' },
+        { info: INFO.yangxingzhai, x: -72, z: -370, ry: Math.PI / 2, w: 20, d: 8, h: 7.4, roofH: 5.0, style: 'xieshan' },
+        { info: INFO.chizaotang, x: 72, z: -452, ry: -Math.PI / 2, w: 20, d: 8, h: 6.4, roofH: 4.6, style: 'gable' },
+        { info: INFO.weiyuzhai, x: -72, z: -452, ry: Math.PI / 2, w: 20, d: 8, h: 6.4, roofH: 4.6, style: 'gable' },
+        { info: INFO.yanhuige, x: -52, z: -470, ry: 0, w: 16, d: 9, h: 8.6, roofH: 5.6, style: 'xieshan' },
+        { info: INFO.sishenci, x: -72, z: -430, ry: Math.PI / 2, w: 10, d: 7, h: 5.2, roofH: 3.8, style: 'xieshan' }
+      ];
+      for (const h of gardenHalls) {
+        HALL({
+          x: h.x, z: h.z, ry: h.ry, info: h.info,
+          w: h.w, d: h.d, h: h.h, roofH: h.roofH, style: h.style,
+          tiers: 1, tierH: 1.0, eave: 1.4
+        });
       }
 
     }
@@ -2240,10 +2319,12 @@
           tileMat: M.tileGray, ridgeMat: M.darkStone, noGlow: true, info: null
         });
         add(scene, f, { x: sx * (36 + QB_FL / 2), z: QB_Z0 - 4, ry: Math.PI });
-        /* 折廊东 / 西端离长安门还有 32 m，用一段同高的红墙接到门侧，
-           「东接长安左门、西接长安右门」才不是一句空话。 */
+        /* 折廊东 / 西端离长安门还有 32 m，用一段红墙接到门侧，
+           「东接长安左门、西接长安右门」才不是一句空话。
+           v3.4：这一段属 T 字外郛，必须用皇城规格 h 7.5 / t 3.2；
+           旧版沿用院墙 5.5 / 1.2，墙顶与两端长安门城台接不上。 */
         const joinLen = CA_X - 36 - QB_FL;
-        wallRun(scene, joinLen, sx * (CA_X - joinLen / 2), QB_Z0 - 4, 0, 5.5);
+        wallRun(scene, joinLen, sx * (CA_X - joinLen / 2), QB_Z0 - 4, 0, HC_WALL.h, HC_WALL.t);
       }
 
 
@@ -2283,6 +2364,10 @@
       const hcRun = (len, x, z, ry) => {
         const w = GG.build.createWall({
           length: len, h: HC_WALL.h, t: HC_WALL.t, crenel: false,
+          /* v3.4：与 city.js 的皇城墙帽同源（0.95 / 0.85）。
+             旧版漏传这两个值，工厂回落 0.46 / 0.55，两段墙在 z=800
+             接线处坡度与出檐突然变窄，看得出是两截拼起来的。 */
+          capRise: 0.95, capOver: 0.85,
           capMat: M.tileCapYellow, ridgeMat: M.ridge
         });
         w.position.set(x, 0, z);
@@ -2679,12 +2764,8 @@
       scatter(pinePos, 30, 210, 380, 662, 780, 0.7, 1.1);
       scatter(cypPos, 12, 210, 380, 662, 780, 0.68, 1.0);
       scatter(cypPos, 26, -380, -210, 662, 780, 0.7, 1.1);
-      // 东西六宫各院前庭
-      const sixCourts = [
-        [150, -150], [150, -212], [150, -274], [224, -150], [224, -212], [224, -274],
-        [-150, -150], [-150, -212], [-150, -274], [-224, -150], [-224, -212], [-224, -274]
-      ];
-      for (const [cx, cz] of sixCourts) {
+      // 东西六宫各院前庭（院心坐标见 layout 顶部的 SIX_COURTS）
+      for (const [cx, cz] of SIX_COURTS) {
         scatter(cypPos, 2, cx - 18, cx + 18, cz + 6, cz + 24, 0.5, 0.78);
         scatter(pinePos, 1, cx - 18, cx + 18, cz + 6, cz + 24, 0.5, 0.75);
       }
@@ -2724,6 +2805,31 @@
         for (const p of GG.city.treeSpots.cyp) cypPos.push(p);
       }
 
+      /* v3.4：御花园补植古树。史实园内现存古树 160 余株，旧版只有 36 棵
+         松柏；这里按连理柏、坤宁门古楸、十八罗汉柏、驼峰柏、龙爪槐的
+         名义补 30 株示意树位（固定坐标，不调用 Math.random）。
+         追加在所有 scatter 与京师 treeSpots 之后：前序随机流逐位不变，
+         新实例只消耗各自末尾的旋转 / 着色随机数，不挪任何既有树位。 */
+      const gardenTrees = [
+        [0, -386, 1.15, 0],                     // 连理柏（天一门内、中轴）
+        [8, -368, 0.95, 0], [-8, -368, 0.95, 0],  // 坤宁门前古楸
+        [40, -396, 1.0, 0], [28, -414, 0.9, 0],   // 驼峰柏 / 凤凰柏
+        [60, -372, 1.1, 0], [-60, -372, 1.1, 0],  // 东南 / 西南龙爪槐
+        [18, -382, 0.92, 0], [-18, -382, 0.92, 0],
+        [18, -396, 0.88, 0], [-18, -396, 0.88, 0],
+        [18, -410, 0.9, 0], [-18, -410, 0.9, 0],
+        [18, -418, 0.86, 0], [-18, -418, 0.86, 0],
+        [18, -450, 0.92, 0], [-18, -450, 0.92, 0],
+        [18, -462, 0.88, 0], [-18, -462, 0.88, 0],
+        [46, -386, 0.85, 0], [-46, -386, 0.85, 0],
+        [48, -452, 0.9, 0], [-48, -452, 0.9, 0],
+        [0, -466, 0.95, 0],
+        [34, -440, 0.86, 0], [-34, -440, 0.86, 0]
+      ];
+      for (const p of gardenTrees) cypPos.push(p);
+      for (const p of [[24, -400, 0.8, 0], [-24, -400, 0.8, 0],
+                       [26, -456, 0.82, 0], [-26, -456, 0.82, 0]]) pinePos.push(p);
+
       const dummy = new THREE.Object3D();
       const _tc = new THREE.Color();
       function inst(geo, mat, list, shadow, tint) {
@@ -2756,9 +2862,12 @@
 
       /* ================= 华表 / 铜狮 之类的小品（简） ================= */
       const ornament = [];
-      // 太和门前的铜狮（体仁阁 / 弘义阁也各有一对）
+      // 太和门前的铜狮
       for (const sx of [-1, 1]) lion(scene, sx * 14, 318, sx > 0 ? -0.2 : 0.2);
-      for (const sx of [-1, 1]) lion(scene, sx * 66, 140, sx > 0 ? -0.2 : 0.2);
+      /* v3.4：这一对原置于体仁阁 / 弘义阁前，故宫博物院《故宫的铜狮》
+         记载的六对里没有这个位置；改置长春宫前——六宫中唯一有铜狮的院落。
+         只改坐标、不增删 lion() 调用，几何数量与随机流次数逐位不变。 */
+      for (const sx of [-1, 1]) lion(scene, -224 + sx * 10, -173, sx > 0 ? -0.2 : 0.2);
       // 午门前的陈设（嘉量亭 / 日晷原在阙门内，这里只留一对石碑）
       for (const sx of [-1, 1]) {
         ornament.push(GG.geo.xform(new THREE.CylinderGeometry(0.7, 0.9, 8, 10), { x: sx * 30, y: 4, z: 634 }));
@@ -2854,6 +2963,100 @@
     glow.renderOrder = 4;
     scene.add(glow);
     GG.build.MAT.lanternGlow = glowMat;
+
+    /* ============================================================
+       v3.4 后宫与御花园陈设（纯装饰，不进 REG）
+       ------------------------------------------------------------
+       与宫灯同属 layout 尾部：scatterLayer() 的树位、实例旋转与着色
+       随机流已全部走完，这里只新增几何与固定坐标，?seed=1 下宫城树位
+       逐位不变；新增陈设一概不挂 info，避免变成「点得开、空卡」的幽灵条目。
+       史实口径：紫禁城铜狮共 6 对（太和门 / 乾清门 / 养心门 / 长春宫 /
+       宁寿门 / 养性门），东西六宫门前并无石狮；宫中因防火、防刺客，
+       除园苑外树木稀少，六宫院内只补铺装、盆花、铜缸，不成片种树。
+       ============================================================ */
+    {
+      const BR = GG.build.createBronzeSet;
+
+      /* 补齐史实六对铜狮中尚缺的三对；长春宫那一对由 scatterLayer 改坐标迁入 */
+      const lionSpots = [
+        [-88 - 9, -108, 0.2], [-88 + 9, -108, -0.2],     // 养心门
+        [236 - 11, -312, 0.2], [236 + 11, -312, -0.2],   // 宁寿门（皇极门位）
+        [236 - 10, -422, 0.2], [236 + 10, -422, -0.2]    // 养性门
+      ];
+      for (const [lx, lz, ry] of lionSpots) lion(scene, lx, lz, ry);
+
+      /* 六宫院内：铺装 + 四盆盆花 + 一口太平缸。
+         院宽 62、深 66，正殿在北、配殿贴东西，空地只有中轴南半条；
+         点位压在 x ±26、z +2…+24 之间，不穿台基也不挡院门。 */
+      const potSpots = [];
+      for (const [cx, cz] of SIX_COURTS) {
+        yardPave(scene, 50, 54, cx, cz, 0.012);
+        potSpots.push([cx - 15, cz + 2], [cx + 15, cz + 2],
+                      [cx - 15, cz + 16], [cx + 15, cz + 16]);
+        const vat = BR('vat', cx + 26, cz + 20);
+        vat.scale.setScalar(0.85);
+        scene.add(vat);
+      }
+
+      /* 御花园：盆景、奇石、天一门前的铜香炉 */
+      for (const [px, pz] of [
+        [-30, -396], [30, -396], [-30, -452], [30, -452],
+        [-58, -426], [58, -426], [-12, -462], [12, -462]
+      ]) potSpots.push([px, pz]);
+      const incense = BR('ding', 0, -386);
+      incense.scale.setScalar(0.8);
+      scene.add(incense);
+
+      /* 盆花：两个 InstancedMesh、固定坐标、零 Math.random */
+      const potGeo = new THREE.CylinderGeometry(0.95, 0.72, 1.0, 10);
+      const bloomGeo = new THREE.SphereGeometry(1.12, 8, 6);
+      const potMesh = new THREE.InstancedMesh(potGeo, M.marble, potSpots.length);
+      const bloomMesh = new THREE.InstancedMesh(
+        bloomGeo,
+        new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9 }),
+        potSpots.length
+      );
+      const _pd = new THREE.Object3D();
+      const _pc = new THREE.Color();
+      const petalCols = [0xc0453f, 0xd2793a, 0xcfc06a, 0xb8548a];
+      potSpots.forEach(([px, pz], i) => {
+        _pd.position.set(px, 0.5, pz);
+        _pd.scale.setScalar(1);
+        _pd.updateMatrix();
+        potMesh.setMatrixAt(i, _pd.matrix);
+        _pd.position.set(px, 1.62, pz);
+        _pd.scale.set(1, 0.78, 1);
+        _pd.updateMatrix();
+        bloomMesh.setMatrixAt(i, _pd.matrix);
+        bloomMesh.setColorAt(i, _pc.setHex(petalCols[i % petalCols.length]));
+      });
+      potMesh.instanceMatrix.needsUpdate = true;
+      bloomMesh.instanceMatrix.needsUpdate = true;
+      if (bloomMesh.instanceColor) bloomMesh.instanceColor.needsUpdate = true;
+      potMesh.castShadow = true;
+      bloomMesh.castShadow = true;
+      scene.add(potMesh);
+      scene.add(bloomMesh);
+
+      /* 奇石：园中散布的太湖石示意，固定坐标零随机 */
+      const rockSpots = [
+        [-24, -388], [24, -388], [-46, -440], [46, -440],
+        [-62, -410], [62, -410], [-36, -466], [36, -466]
+      ];
+      const rockMesh = new THREE.InstancedMesh(
+        new THREE.DodecahedronGeometry(1.7, 0), M.stone, rockSpots.length
+      );
+      rockSpots.forEach(([rx, rz], i) => {
+        _pd.position.set(rx, 1.2, rz);
+        _pd.scale.set(0.8 + (i % 3) * 0.18, 1 + (i % 2) * 0.35, 0.85);
+        _pd.updateMatrix();
+        rockMesh.setMatrixAt(i, _pd.matrix);
+      });
+      rockMesh.instanceMatrix.needsUpdate = true;
+      rockMesh.castShadow = true;
+      rockMesh.receiveShadow = true;
+      scene.add(rockMesh);
+    }
 
     return REG;
   };

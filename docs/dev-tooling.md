@@ -13,8 +13,8 @@
 # 1. 给当前代码出图（脚本默认带 seed=1 / nofade=1）
 ANGLE=metal STILL=1 BUDGET=4000 NOSANDBOX=1 WATCHDOG=120 tools/shot.sh tools/after/head
 
-# 2. 与当前对照基准比（tools/baseline/v3.0/，十张）
-tools/diff.py tools/baseline/v3.0 tools/after/head --map /tmp/diffmap
+# 2. 与当前对照基准比（tools/baseline/v3.4/，十张）
+tools/diff.py tools/baseline/v3.4 tools/after/head --map /tmp/diffmap
 
 # 3. 看差异图，确认只出现在预期位置
 open /tmp/diffmap
@@ -37,7 +37,7 @@ ROOT=/path/to/old-copy tools/shot.sh tools/baseline/v2.0  # 给旧代码目录�
 ANGLE=metal STILL=1 BUDGET=4000 NOSANDBOX=1 tools/shot.sh tools/after/v3.2 \
   "transit_inner:transit=inner:5:0.5" "transit_outer:transit=outer:3:0.5"
 
-# v3.3：整批追加同一参数（默认空，不改变 v3.0 基线口径）
+# v3.3：整批追加同一参数（默认空，不改变 v3.4 基线口径）
 EXTRA_Q=quality=low tools/shot.sh tools/after/v3.3/low      # 低配十机位
 EXTRA_Q=noblend=1 tools/shot.sh tools/after/v3.3/env-hard \
   "e1:view=close&time=0.3332" "e2:view=close&time=0.3358"  # 硬切对照序列
@@ -86,7 +86,7 @@ EXTRA_Q=noblend=1 tools/shot.sh tools/after/v3.3/env-hard \
 
 ```bash
 python3 -m venv /tmp/venv-pillow && /tmp/venv-pillow/bin/pip install pillow
-/tmp/venv-pillow/bin/python tools/diff.py tools/baseline/v3.0 tools/after/head --map /tmp/diffmap
+/tmp/venv-pillow/bin/python tools/diff.py tools/baseline/v3.4 tools/after/head --map /tmp/diffmap
 ```
 
 pillow 不进项目依赖，临时虚拟环境即可。参数：两个位置参数分别是基线 / 待测目录；`--max-rmse 2.0`（结构 RMSE 上限，默认 **2.0**，超过判失败）、`--scale 8`（降采样倍数，默认 8）、`--map DIR`（输出放大 8 倍的差异图）。
@@ -110,9 +110,9 @@ pillow 不进项目依赖，临时虚拟环境即可。参数：两个位置参�
 - 每个基线必须与当时默认机位数一致、**一张不缺**才可用于回归（v2.4 起十张，v2.1 及以前九张）；缺图只能做单机位对照。
 - 截图必须带 `?seed=1`；给旧代码截图用 `ROOT=` 指向快照目录。单版基线约 15 MB，仓库只保留「最近一个完整基线 + 历史对照」，更早的按需从 tag 重建。
 
-**当前对照基准：`tools/baseline/v3.0/` 十张**，Metal + `seed=1` + `nofade=1` + `still=1` + `time=noon` + `BUDGET=4000` + `CHECK=1`，十张 1.2–2.1 MB。v2.4 / v2.6 – v3.0 各十张同为 Metal 历史对照（逐版本间有几何变化，不能逐像素比）；`v0.9` / `v1.2` / `v2.1` 是 SwiftShader 历史基线；`v2.0` / `v2.3` / `v2.5` 未归档；`v2.2` 只有一张自查图。v2.5 给工具条新增分组按钮后，`v2.4` 十张的**界面区域**不再逐像素可比（B24），渲染区域仍是有效参考。
+**当前对照基准：`tools/baseline/v3.4/` 十张**（2026-11-11 重拍），Metal + `seed=1` + `nofade=1` + `labelgroup=` 空值 + `still=1` + `BUDGET=4000` + `CHECK=1`，与 `tools/verify.sh --visual` 的十机位调用参数逐项一致。v3.4 改了宫城四门形制（门洞数 / 须弥座 / 马道 / 工厂分支），布局期 `BufferGeometry` 数量变化会把 `?seed=1` 树位整体挪走，**与 v3.0 已不可逐像素比**，故按维护者拍板新建基线；`verify.sh --visual` 的 diff 目标同步改指 v3.4。`v3.0` 及 `v2.4` / `v2.6` – `v2.9` 各十张保留作 Metal 历史对照；`v0.9` / `v1.2` / `v2.1` 是 SwiftShader 历史基线；`v2.0` / `v2.3` / `v2.5` 未归档；`v2.2` 只有一张自查图。v2.5 给工具条新增分组按钮后，`v2.4` 十张的**界面区域**不再逐像素可比（B24），渲染区域仍是有效参考。
 
-**引擎升级验收产物**：`tools/after/r187-final/` 十张（2026-11-07，r149 → r187），与 v3.0 同口径出图并比对，最大结构 RMSE **1.117%**、通过。它是 `after` 快照、**不是新基线**：不新建 `tools/baseline/r187/`，v3.0 继续有效。命令与逐机位数值见第八节。
+**引擎升级验收产物**：`tools/after/r187-final/` 十张（2026-11-07，r149 → r187），与 v3.0 同口径出图并比对，最大结构 RMSE **1.117%**、通过。它是 `after` 快照、**不是新基线**：不新建 `tools/baseline/r187/`，当时 v3.0 继续有效（现已由 v3.4 接替为当前基准）。命令与逐机位数值见第八节。
 
 > **跨版本比较的两个陷阱**：v2.2 把 `t` 从「日出到日落」改成「深夜到深夜」，`?time=0.9` 语义已变，跨 v2.1 / v2.2 必须显式写 `time=noon`；v2.2 还新增了宫灯与窗纸自发光，即使 `time=noon` 也多了实例几何，与 v2.1 的差异不可能只落在预期位置。
 
