@@ -330,7 +330,8 @@
         : cfg.blackTile ? M.tileBlack
           : cfg.green ? M.tileGreen : M.tile;
     const ridgeMat = cfg.blue ? M.ridgeBlue
-      : cfg.blackTile ? M.ridgeGreen : M.ridge;
+      : cfg.blackTile ? M.ridgeGreen
+        : cfg.grayTile ? M.darkStone : M.ridge;
     const endMat = cfg.blue ? M.tileEndBlue
       : cfg.grayTile || cfg.blackTile ? M.tileEndGreen : M.tileEnd;
     const tierN = cfg.tiers == null ? 1 : cfg.tiers;
@@ -780,7 +781,50 @@
       group.add(tm);
     }
 
-    buildBody(W, D, H1, bodyY, true);
+    /* 三层以上的楼阁（畅音阁）：逐层建屋身，每层顶上一圈腰檐，
+       顶层交给下面的标准屋顶。cfg.h 在这一支里是**每层**屋身高度，
+       不是总高；dbl（重檐）与 storeys 互斥，不会同时成立。 */
+    let roofBase = bodyY + H1;
+    let roofW = W, roofD = D, eaveR = eave;
+    const storeys = cfg.storeys || 0;
+    if (storeys >= 2) {
+      let base = bodyY;
+      let bw = W, bd = D;
+      for (let i = 0; i < storeys; i++) {
+        buildBody(bw, bd, H, base, i === 0);
+        base += H;
+        if (i < storeys - 1) {
+          const hwS = bw / 2 + eave * 1.1;
+          const hdS = bd / 2 + eave * 1.1;
+          const skirtH = Math.max(1.9, H * 0.36);
+          const skirtLift = Math.min(hwS, hdS) * 0.042;
+          const sg = G.roofGeometry({
+            hw: hwS, hd: hdS,
+            topX: bw / 2 - 0.6, topZ: bd / 2 - 0.6,
+            h: skirtH, curv: 1.08,
+            lift: skirtLift, liftExp: 3.0,
+            uSeg: Math.max(10, Math.round(hwS * 0.5)), vSeg: 4,
+            withSides: true, sideVMax: 1
+          });
+          const sm = new THREE.Mesh(sg, tileMat);
+          sm.position.y = base;
+          sm.castShadow = true;
+          sm.receiveShadow = true;
+          group.add(sm);
+          // 平座栏杆：每层腰檐之上有一圈可凭倚的外廊
+          addMesh(group, G.railingGeometry(hwS * 1.62, hdS * 1.7, 0.72, 0.8), M.marble, false, false);
+          base += skirtH * 0.52;
+        }
+        bw -= 1.4;
+        bd -= 0.9;
+      }
+      roofBase = base;
+      roofW = bw;
+      roofD = bd;
+      eaveR = eave * 0.9;
+    } else {
+      buildBody(W, D, H1, bodyY, true);
+    }
 
     /* 筒瓦立体起伏：起伏周期必须与瓦垄贴图一致（tileCanvas 是 8 垄 / 4.2 m，
        即 0.525 m 一垄），否则几何波纹和贴图纹路互相打架，近看是摩尔纹。
@@ -791,9 +835,6 @@
       uSeg: Math.min(360, Math.round((2 * rhw) / TILE_PITCH * 2.0)),
       sideUSeg: Math.min(220, Math.round((2 * rhd) / TILE_PITCH * 2.0))
     } : {});
-
-    let roofBase = bodyY + H1;
-    let roofW = W, roofD = D, eaveR = eave;
 
     /* ---------- 腰檐 + 上层屋身 ---------- */
     if (dbl) {
@@ -861,6 +902,11 @@
     } else if (style === 'pyramid') {
       topX = 0;
       topZ = 0;
+    } else if (style === 'lu') {
+      /* 盝顶：四面坡收到一块矩形平顶，平顶四周压围脊、不设正脊。
+         钦安殿是紫禁城现存唯一的盝顶殿，旧版按普通歇山建，形制不对。 */
+      topX = hw * 0.36;
+      topZ = hd * 0.30;
     }
     const lift = Math.min(hw, hd) * RC.liftRatio;
     const rg = G.roofGeometry(Object.assign({
@@ -911,12 +957,29 @@
 
     const ridges = G.ridgeGeometry({
       hw: hw, hd: hd, topX: topX, topZ: topZ, h: roofH, lift: lift, curv: RC.curv,
+      noMainRidge: style === 'lu',
       beasts: cfg.beasts != null ? cfg.beasts : (cfg.hexi ? 7 : (dbl ? 5 : 3))
     });
     const rm2 = new THREE.Mesh(ridges, ridgeMat);
     rm2.position.y = roofBase;
     rm2.castShadow = true;
     group.add(rm2);
+
+    /* 盝顶平顶：一圈围脊 + 平顶铺瓦。四坡收到平顶之后，顶上不能空着，
+       否则从上往下看是一个洞。围脊用四条盒子拼成矩形（不是正脊）。 */
+    if (style === 'lu') {
+      const plateW = topX * 2 + 1.2, plateD = topZ * 2 + 1.2;
+      addMesh(group, G.box(plateW, 0.36, plateD, { y: roofBase + roofH - 0.16 }), tileMat, true, true);
+      const rimH = Math.max(0.5, roofH * 0.11);
+      const rimY = roofBase + roofH + rimH * 0.2;
+      const rimT = 0.55;
+      addMesh(group, G.merge([
+        G.box(plateW + rimT, rimH, rimT, { y: rimY, z: topZ + 0.42 }),
+        G.box(plateW + rimT, rimH, rimT, { y: rimY, z: -(topZ + 0.42) }),
+        G.box(rimT, rimH, plateD + rimT, { x: topX + 0.42, y: rimY }),
+        G.box(rimT, rimH, plateD + rimT, { x: -(topX + 0.42), y: rimY })
+      ]), ridgeMat, true, false);
+    }
 
     /* 攒尖顶宝顶：中和殿 / 交泰殿这类方亭式殿宇，四脊交汇处
        原先只有一个尖角，加露盘 + 宝珠才收得住 */
@@ -1277,28 +1340,74 @@
   }
 
   /* ============================================================
-     亭（御花园 / 角楼）
+     亭（御花园 / 角楼 / 景山五亭）
      ============================================================ */
+  /* 八角 / 圆亭的攒尖顶：把屋面轮廓旋转成多边形（8 段）或圆（32 段）。
+     方形亭仍走 G.roofGeometry，几何口径不变。顶面半径 topR > 0 时
+     收成平顶（多层亭的腰檐），= 0 时收成尖顶。
+     顶点色沿用 roofGeometry 的檐口压暗，否则圆亭会比旁边的方亭亮一块。 */
+  function radialRoofGeometry(r, h, seg, topR) {
+    const pts = [];
+    const N = 10;
+    for (let i = 0; i <= N; i++) {
+      const t = i / N;
+      const radius = Math.max(0.02, r + (topR - r) * t);
+      pts.push(new THREE.Vector2(radius, h * Math.pow(t, 1.45)));
+    }
+    const geo = new THREE.LatheGeometry(pts, seg);
+    const pos = geo.attributes.position;
+    const cols = new Float32Array(pos.count * 3);
+    for (let i = 0; i < pos.count; i++) {
+      const v = h > 0 ? Math.min(1, Math.max(0, pos.getY(i) / h)) : 0;
+      const s = 1 - 0.3 * Math.pow(1 - v, 1.7);
+      cols[i * 3] = cols[i * 3 + 1] = cols[i * 3 + 2] = s;
+    }
+    geo.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3));
+    return geo;
+  }
+
   function createPavilion(cfg) {
     const RC = GG.CONFIG.roof;
     const M = buildMaterials();
     const group = new THREE.Group();
     const W = cfg.w || 10, H = cfg.h || 5;
     const tierH = cfg.tierH || 1.2;
+    /* sides：4 = 方亭（旧口径），8 = 八角亭，0 = 圆亭。
+       景山五亭正是三种攒尖形制 + 三种瓦色：万春亭四角（三层）、
+       观妙 / 辑芳八角、周赏 / 富览圆，分别压黄、绿、蓝琉璃。 */
+    const sides = cfg.sides == null ? 4 : cfg.sides;
+    const radial = sides !== 4;
+    const seg = sides === 0 ? 32 : sides;
+    const tileMat = cfg.blue ? M.tileBlue : cfg.green ? M.tileGreen : M.tile;
 
     // 台基
     const t = G.terraceGeometry(W + 3, W + 3, tierH, 1);
     addMesh(group, t.geo, M.stone, true, true);
 
-    // 柱
-    addMesh(group, G.columnRing(W, W, H, 3.4), M.column, true, true);
-
-    // 坐凳栏
-    const rail = G.railingGeometry(W - 1.4, W - 1.4, 0.55, 0.7);
-    addMesh(group, G.xform(rail, { y: 0.55 }), M.column, false, false);
-
-    // 斗拱
-    addMesh(group, G.dougongRing(W, W, H - 0.5, 0.75), M.dougong, true, false);
+    if (!radial) {
+      addMesh(group, G.columnRing(W, W, H, 3.4), M.column, true, true);
+      const rail = G.railingGeometry(W - 1.4, W - 1.4, 0.55, 0.7);
+      addMesh(group, G.xform(rail, { y: 0.55 }), M.column, false, false);
+      addMesh(group, G.dougongRing(W, W, H - 0.5, 0.75), M.dougong, true, false);
+    } else {
+      // 八角 / 圆亭：柱子沿多边形周圈立，坐凳栏是一圈开口筒
+      const cols = [];
+      for (let i = 0; i < seg; i++) {
+        const a = ((i + 0.5) / seg) * Math.PI * 2;
+        cols.push(G.xform(new THREE.CylinderGeometry(0.26, 0.28, H, 6), {
+          x: Math.cos(a) * (W / 2 - 0.5), y: H / 2, z: Math.sin(a) * (W / 2 - 0.5)
+        }));
+      }
+      addMesh(group, G.merge(cols), M.column, true, true);
+      addMesh(group, G.xform(
+        new THREE.CylinderGeometry(W / 2 - 0.7, W / 2 - 0.7, 0.55, seg, 1, true),
+        { y: 0.55 }
+      ), M.column, false, false);
+      addMesh(group, G.xform(
+        new THREE.CylinderGeometry(W / 2 + 0.35, W / 2 + 0.2, 0.5, seg, 1, true),
+        { y: H - 0.7 }
+      ), M.dougong, true, false);
+    }
 
     // 攒尖顶
     const layers = cfg.tiers || 1;
@@ -1306,14 +1415,17 @@
     let ww = W / 2 + 1.6;
     let hh = cfg.roofH || W * 0.62;
     for (let i = 0; i < layers; i++) {
-      const rg = G.roofGeometry({
-        hw: ww, hd: ww, topX: i === layers - 1 ? 0 : ww * 0.34, topZ: i === layers - 1 ? 0 : ww * 0.34,
-        h: hh, curv: RC.curv, lift: ww * 0.06,
-        uSeg: 12, vSeg: layers === 1 ? 8 : 4,
-        withSides: true,
-        sideVMax: 1
-      });
-      const rm = new THREE.Mesh(rg, cfg.green ? M.tileGreen : M.tile);
+      const topR = i === layers - 1 ? 0 : ww * 0.34;
+      const rg = radial
+        ? radialRoofGeometry(ww, hh, seg, topR)
+        : G.roofGeometry({
+          hw: ww, hd: ww, topX: topR, topZ: topR,
+          h: hh, curv: RC.curv, lift: ww * 0.06,
+          uSeg: 12, vSeg: layers === 1 ? 8 : 4,
+          withSides: true,
+          sideVMax: 1
+        });
+      const rm = new THREE.Mesh(rg, tileMat);
       rm.position.y = yy;
       rm.castShadow = true;
       group.add(rm);
@@ -1334,6 +1446,113 @@
     group.userData.info = cfg.info || {};
     group.userData.isBuilding = true;
     group.userData.labelY = yy + hh + 3;
+    group.userData.pickRadius = W * 0.9;
+    return group;
+  }
+
+  /* ============================================================
+     上圆下方亭（御花园万春亭 / 千秋亭）
+     ============================================================
+     下方层是方形屋身、四面各出一间抱厦（十字抱厦），上圆层是圆形
+     亭身与圆攒尖顶。这两座是全园唯一的「上圆下方」式，形制不能
+     用普通方亭近似，所以单独一个工厂，不往 createPavilion 里堆分支。 */
+  function createCrossPavilion(cfg) {
+    const M = buildMaterials();
+    const group = new THREE.Group();
+    const W = cfg.w || 11, H = cfg.h || 5.4;
+    const tierH = cfg.tierH || 1.4;
+    const roofH = cfg.roofH || 6;
+    const tileMat = cfg.blue ? M.tileBlue : cfg.green ? M.tileGreen : M.tile;
+
+    // 台基
+    const t = G.terraceGeometry(W + 3.2, W + 3.2, tierH, 1);
+    addMesh(group, t.geo, M.stone, true, true);
+
+    const H1 = H * 0.62;                       // 下方层高
+    const R2 = W * 0.30;                       // 上圆层半径（明显小于下方方形，才看得出"上圆下方"）
+    const H2 = H * 0.5;                        // 上圆层高
+    const skirtH = 1.5;
+
+    // 方形下层：柱、坐凳栏、斗拱
+    addMesh(group, G.columnRing(W, W, H1, 3.4), M.column, true, true);
+    addMesh(group, G.xform(G.railingGeometry(W - 1.4, W - 1.4, 0.55, 0.7), { y: 0.55 }),
+      M.column, false, false);
+    addMesh(group, G.dougongRing(W, W, H1 - 0.4, 0.72), M.dougong, true, false);
+
+    /* 四面抱厦：每面挑出一小间，各带一顶小屋面。
+       抱厦进深方向永远朝外（rotation.y 把局部 +z 转到该面法线）。 */
+    const pw = W * 0.42, pd = 2.8;
+    for (let i = 0; i < 4; i++) {
+      const a = (i * Math.PI) / 2;
+      const nx = Math.sin(a), nz = Math.cos(a);
+      const cx = nx * (W / 2 + pd / 2 - 0.2);
+      const cz = nz * (W / 2 + pd / 2 - 0.2);
+      const body = new THREE.Mesh(
+        G.fitUV(new THREE.BoxGeometry(pw, H1 * 0.62, pd), 0.3, H1), M.wall
+      );
+      body.position.set(cx, H1 * 0.31, cz);
+      body.rotation.y = a;
+      body.castShadow = true;
+      body.receiveShadow = true;
+      group.add(body);
+      const rw = pw / 2 + 1.1, rd = pd / 2 + 1.1;
+      const prg = G.roofGeometry({
+        hw: rw, hd: rd, topX: Math.max(0.2, rw - rd * 0.7), topZ: 0,
+        h: 2.0, curv: 1.35, lift: 0.32,
+        uSeg: 10, vSeg: 4, withSides: true, sideVMax: 1
+      });
+      const prm = new THREE.Mesh(prg, tileMat);
+      prm.position.set(cx + nx * 0.5, H1 * 0.62, cz + nz * 0.5);
+      prm.rotation.y = a;
+      prm.castShadow = true;
+      group.add(prm);
+    }
+
+    /* 下层顶的一圈圆腰檐：把方形下层收到圆形上层，
+       半径正好卡住圆形亭身，方与圆之间才有过渡。 */
+    const skirt = radialRoofGeometry(W / 2 + 1.1, skirtH, 24, R2 + 0.35);
+    const skm = new THREE.Mesh(skirt, tileMat);
+    skm.position.y = H1;
+    skm.castShadow = true;
+    skm.receiveShadow = true;
+    group.add(skm);
+
+    const upperBase = H1 + skirtH * 0.75;
+    // 上圆层：一圈柱、坐凳栏、斗拱
+    const cols = [];
+    for (let i = 0; i < 16; i++) {
+      const a = ((i + 0.5) / 16) * Math.PI * 2;
+      cols.push(G.xform(new THREE.CylinderGeometry(0.22, 0.24, H2, 6), {
+        x: Math.cos(a) * (R2 - 0.3), y: upperBase + H2 / 2, z: Math.sin(a) * (R2 - 0.3)
+      }));
+    }
+    addMesh(group, G.merge(cols), M.column, true, true);
+    addMesh(group, G.xform(
+      new THREE.CylinderGeometry(R2 - 0.4, R2 - 0.4, 0.5, 16, 1, true),
+      { y: upperBase + 0.5 }
+    ), M.column, false, false);
+    addMesh(group, G.xform(
+      new THREE.CylinderGeometry(R2 + 0.32, R2 + 0.18, 0.45, 16, 1, true),
+      { y: upperBase + H2 - 0.6 }
+    ), M.dougong, true, false);
+
+    // 圆攒尖顶 + 宝顶
+    const rrm = new THREE.Mesh(radialRoofGeometry(R2 + 1.0, roofH, 24, 0), tileMat);
+    rrm.position.y = upperBase + H2;
+    rrm.castShadow = true;
+    rrm.receiveShadow = true;
+    group.add(rrm);
+    const orb = new THREE.Mesh(new THREE.SphereGeometry(0.65, 12, 9), M.gold);
+    orb.position.y = upperBase + H2 + roofH + 0.4;
+    group.add(orb);
+    const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.15, 1.5, 6), M.gold);
+    rod.position.y = upperBase + H2 + roofH + 0.95;
+    group.add(rod);
+
+    const totalH = upperBase + H2 + roofH;
+    group.userData.info = cfg.info || {};
+    group.userData.isBuilding = true;
+    group.userData.labelY = totalH + 3;
     group.userData.pickRadius = W * 0.9;
     return group;
   }
@@ -1814,7 +2033,7 @@
   }
 
   GG.build = {
-    buildMaterials, createHall, createGateTower, createPavilion,
+    buildMaterials, createHall, createGateTower, createPavilion, createCrossPavilion,
     createCorridor, createWall, createRamp, treeGeometries, createBronzeSet,
     groundMaterial, upgradeCinematic, refineGateRamps,
     get MAT() { return MAT; }

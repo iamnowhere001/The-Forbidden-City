@@ -1369,7 +1369,7 @@
     /* ===== 六宫 / 外东西路 / 宁寿宫 / 御花园（v3.5 C8 已搬到 js/plan-palaces.js） =====
        这里只组装 ctx。段内所有几何创建与 Math.random 消耗顺序都在那个文件里，
        本函数不许多做任何事——多一次 new 就会挪走 ?seed=1 的随机流，
-       用 `node tools/rng-check.js` 对 tools/baseline/rng-v3.11.json 对账。 */
+       用 `node tools/rng-check.js` 对 tools/baseline/rng-v4.0.json 对账。 */
     function palaces() {
       const gardenZ = { z: 0 };
       GG.planPalaces({
@@ -1647,19 +1647,26 @@
         const dd = dx * dx + dz * dz;
         return dd >= 1 ? 0 : Math.max(0, HILL.h * Math.sqrt(1 - dd) - 1.2);
       };
-      // 山巅万春亭
-      const wz = GG.build.createPavilion({ w: 9, h: 5, roofH: 5.6, tiers: 2, info: null });
+      // 山巅万春亭：三重檐四角攒尖，黄琉璃瓦（景山五亭中最高的一座）
+      const wz = GG.build.createPavilion({ w: 9, h: 5, roofH: 5.6, tiers: 3, info: null });
       wz.position.set(HILL.x, HILL.h - 0.6, HILL.z);
       scene.add(wz);
       // 山肩四亭：周赏 / 观妙 / 辑芳 / 富览
+      /* 五亭沿东西山脊一字排开：东起周赏、观妙，中峰万春，
+         西起富览、辑芳。旧版把辑芳 / 富览放到南北，俯瞰时不在山脊上。
+         v4.0 第 3 期补上形制与瓦色三档：外侧周赏 / 富览为圆攒尖压蓝瓦，
+         内侧观妙 / 辑芳为八角攒尖压绿瓦，与中峰万春亭的黄瓦区分开。 */
       const hillPav = [
-        { x: 150, z: -880, p: '周赏亭' },
-        { x: -150, z: -880, p: '观妙亭' },
-        { x: 0, z: -1010, p: '辑芳亭' },
-        { x: 0, z: -750, p: '富览亭' }
+        { x: 150, z: -880, p: '周赏亭', sides: 0, blue: true },
+        { x: 80, z: -880, p: '观妙亭', sides: 8, green: true },
+        { x: -80, z: -880, p: '辑芳亭', sides: 8, green: true },
+        { x: -150, z: -880, p: '富览亭', sides: 0, blue: true }
       ];
       for (const hp of hillPav) {
-        const p = GG.build.createPavilion({ w: 8, h: 4.4, roofH: 5, tiers: 1, info: null });
+        const p = GG.build.createPavilion({
+          w: 8, h: 4.4, roofH: 5, tiers: 2,
+          sides: hp.sides, blue: hp.blue, green: hp.green, info: null
+        });
         add(scene, p, { x: hp.x, y: hillY(hp.x, hp.z), z: hp.z });
       }
       // 寿皇殿建筑群：景山正北，与神武门—景山同处一条中轴

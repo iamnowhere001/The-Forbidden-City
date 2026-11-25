@@ -299,7 +299,7 @@
       py: 'changyinge', pyi: 'cyg',
       rel: ['leshoutang', 'juanqinzhai'],
       name: '畅音阁', en: 'Pavilion of Clear Sound', cat: '东路', year: '清乾隆四十一年（1776）',
-      form: '重檐三层攒尖顶戏台',
+      form: '三层歇山顶大戏台',
       scale: '面阔、进深各三间',
       desc: '宁寿宫区的三层大戏台，与阅是楼相对，为清代宫廷观戏场所。台上设天井、地井可作升降布景，是紫禁城内保存最完整的宫廷戏台。'
     },

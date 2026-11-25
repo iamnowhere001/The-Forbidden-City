@@ -1,0 +1,65 @@
+{
+  "version": "v4.0",
+  "capturedAt": "2026-11-25T10:17:13.479Z",
+  "method": "CDP Runtime.evaluate 读 window.__marks（seed=1 的 LCG 消耗计数）",
+  "query": "seed=1&nofade=1&labelgroup=",
+  "caveat": "只对同一种子 20261018 有效。改 LEGACY_RNG_LEAD 或 vendor 版本后需整体重录。",
+  "marks": [
+    [
+      "layout-start",
+      2785788
+    ],
+    [
+      "ground",
+      2785804
+    ],
+    [
+      "hillRing",
+      2786140
+    ],
+    [
+      "pre-frontCourt",
+      2912384
+    ],
+    [
+      "frontCourt",
+      3646004
+    ],
+    [
+      "palaces",
+      4190646
+    ],
+    [
+      "defenses",
+      4228542
+    ],
+    [
+      "environs",
+      4907718
+    ],
+    [
+      "scatterLayer",
+      4994691
+    ],
+    [
+      "pre-merge",
+      4996343
+    ],
+    [
+      "pre-worldmerge",
+      5082943
+    ],
+    [
+      "post-worldmerge",
+      5096915
+    ],
+    [
+      "post-merge",
+      5096915
+    ],
+    [
+      "first-frame-done",
+      5097703
+    ]
+  ]
+}

@@ -1,6 +1,6 @@
 # 开发工具与截图回归
 
-> 适用版本：工作区 v3.9（最新 tag v3.0，引擎 Three.js r187）。只讲「怎么验」，不讲架构与产品。
+> 适用版本：工作区 v4.0（最新 tag v3.0，引擎 Three.js r187）。只讲「怎么验」，不讲架构与产品。
 > **分工**：架构见 [architecture.md](architecture.md)，硬约束速查见 [AGENTS.md](../AGENTS.md)，未完成事项见 [ROADMAP.md](../ROADMAP.md)。
 
 ---
@@ -13,7 +13,7 @@
 # 1. 给当前代码出图（脚本默认带 seed=1 / nofade=1）
 ANGLE=metal STILL=1 BUDGET=4000 NOSANDBOX=1 WATCHDOG=120 tools/shot.sh tools/after/head
 
-# 2. 与当前对照基准比（tools/baseline/v3.9/，十张）
+# 2. 与当前对照基准比（tools/baseline/v4.2/，十张）
 tools/diff.py tools/baseline/v3.4 tools/after/head --map /tmp/diffmap
 
 # 3. 看差异图，确认只出现在预期位置
@@ -65,7 +65,7 @@ EXTRA_Q=noblend=1 tools/shot.sh tools/after/v3.3/env-hard \
 | `CHECK` / `REUSE` | `1` / `0` | `--dump-dom` 预检 JS 错误 / 复用已运行的服务器 |
 | `ANGLE` / `NOSANDBOX` | `swiftshader` / `0` | 渲染后端（`metal` 走本机 GPU）/ 给 Chrome 加 `--no-sandbox` |
 
-脚本已处理：自起服务器并带 `--protocol HTTP/1.1`（否则 Chrome 复用连接被抢断，截出来是加载页而日志全是 200）、`--dump-dom` 预检、体积闸门、串行执行（共用 profile 会互相打架）、单张超时强杀。`?still=1` 冻结相机、导览推进、昼夜流转、云层与水面动画，是截图确定性工具，不是「暂停按钮」。v3.1 起 `QEXTRA` 固定带 `labelgroup=`（空值）：默认标注已是「前朝」，只有显式回到「全部」才能让十机位与当前基线（`tools/baseline/v3.9/`）同口径；删掉它会让整批 RMSE 因标签数量变化而失真。
+脚本已处理：自起服务器并带 `--protocol HTTP/1.1`（否则 Chrome 复用连接被抢断，截出来是加载页而日志全是 200）、`--dump-dom` 预检、体积闸门、串行执行（共用 profile 会互相打架）、单张超时强杀。`?still=1` 冻结相机、导览推进、昼夜流转、云层与水面动画，是截图确定性工具，不是「暂停按钮」。v3.1 起 `QEXTRA` 固定带 `labelgroup=`（空值）：默认标注已是「前朝」，只有显式回到「全部」才能让十机位与当前基线（`tools/baseline/v4.2/`）同口径；删掉它会让整批 RMSE 因标签数量变化而失真。
 
 ### 必须知道的坑
 
@@ -111,7 +111,7 @@ pillow 不进项目依赖，临时虚拟环境即可。参数：两个位置参�
 - 每个基线必须与当时默认机位数一致、**一张不缺**才可用于回归（v2.4 起十张，v2.1 及以前九张）；缺图只能做单机位对照。
 - 截图必须带 `?seed=1`；给旧代码截图用 `ROOT=` 指向快照目录。单版基线约 15 MB，仓库只保留「最近一个完整基线 + 历史对照」，更早的按需从 tag 重建。
 
-**当前对照基准：`tools/baseline/v3.9/` 十张**（2026-11-25 重拍），Metal + `seed=1` + `nofade=1` + `labelgroup=` 空值 + `still=1` + `BUDGET=4000` + `CHECK=1`，与 `tools/verify.sh --visual` 的十机位调用参数逐项一致。v3.4 改了宫城四门形制（门洞数 / 须弥座 / 马道 / 工厂分支），布局期 `BufferGeometry` 数量变化会把 `?seed=1` 树位整体挪走，**与 v3.0 已不可逐像素比**，故按维护者拍板新建基线（当时 diff 目标改指 v3.4）。v3.8 再重拍的原因是 v3.7 树形 / 水面 / 桥券改动叠加 v3.8「金水桥」按钮让导航栏从 10 个变 11 个，对 v3.4 的结构 RMSE 越过 2% 阈值，diff 目标当时改指 v3.8。v3.9 又因午门 / 神武门对准墙线与四墙堞墙翻面重拍，diff 目标现改指 v3.9。`v3.8` / `v3.0` / `v3.4` 及 `v2.4` / `v2.6` – `v2.9` 各十张保留作 Metal 历史对照；`v0.9` / `v1.2` / `v2.1` 是 SwiftShader 历史基线；`v2.0` / `v2.3` / `v2.5` 未归档；`v2.2` 只有一张自查图。v2.5 给工具条新增分组按钮后，`v2.4` 十张的**界面区域**不再逐像素可比（B24），渲染区域仍是有效参考。
+**当前对照基准：`tools/baseline/v4.2/` 十张**（2026-11-25 重拍），Metal + `seed=1` + `nofade=1` + `labelgroup=` 空值 + `still=1` + `BUDGET=4000` + `CHECK=1`，与 `tools/verify.sh --visual` 的十机位调用参数逐项一致。v4.2 因第 3 期形制补全（钦安殿重檐盝顶、万春 / 千秋上圆下方、畅音阁三层、符望阁重檐、景山五亭三形制三瓦色）重拍；v4.1 因外西路 / 宁寿宫后区方位归位与景山五亭回山脊重拍；v4.0 因城门灰瓦 / 单门洞、中和殿三间、寿皇殿庑殿、寿安宫单檐、太和殿外檐匾额与文渊阁黑瓦重拍；再往前，v3.9 因午门 / 神武门对准墙线与四墙堞墙翻面重拍，v3.8 因树形 / 水面 / 桥券与导航按钮布局变化重拍，v3.4 因宫城四门形制改动重拍。`v3.9` / `v3.8` / `v3.0` / `v3.4` 及 `v2.4` / `v2.6` – `v2.9` 各十张保留作 Metal 历史对照；`v0.9` / `v1.2` / `v2.1` 是 SwiftShader 历史基线；`v2.0` / `v2.3` / `v2.5` 未归档；`v2.2` 只有一张自查图。v2.5 给工具条新增分组按钮后，`v2.4` 十张的**界面区域**不再逐像素可比（B24），渲染区域仍是有效参考。
 
 **引擎升级验收产物**：`tools/after/r187-final/` 十张（2026-11-07，r149 → r187），与 v3.0 同口径出图并比对，最大结构 RMSE **1.117%**、通过。它是 `after` 快照、**不是新基线**：不新建 `tools/baseline/r187/`，当时 v3.0 继续有效（现已由 v3.4 接替为当前基准）。命令与逐机位数值见第八节。
 
@@ -256,7 +256,7 @@ WINDOWED=1 VIEWS=capital node tools/fps-bench.js    # 可见窗口前台复核�
 只要碰布局期代码（`palace.js` / `plan-palaces.js` / `buildings.js` / `geo.js`），先跑这一条：
 
 ```bash
-node tools/rng-check.js                    # 对 tools/baseline/rng-v3.11.json
+node tools/rng-check.js                    # 对 tools/baseline/rng-v4.2.json
 node tools/rng-check.js --record           # 确实要改布局时重录
 ```
 

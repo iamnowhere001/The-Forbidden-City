@@ -482,8 +482,9 @@
     const hipWidth = Math.max(0.7, Math.min(1.85, hw * 0.048));
 
     // 正脊：太和殿实物脊高约 1.5 m，之前按 1.9 倍脊宽做出来将近 3 m，
-    // 从近景看是一条粗金条，压住了屋面
-    if (topX > 0.6) {
+    // 从近景看是一条粗金条，压住了屋面。
+    // 盝顶传 noMainRidge：平顶上不设正脊，围脊由 createHall 沿平顶四周补。
+    if (topX > 0.6 && !o.noMainRidge) {
       parts.push(box(topX * 2 + hipWidth * 2.2, hipWidth * 1.05, hipWidth * 0.95, { y: h + hipWidth * 0.5 }));
       // 脊上小兽列
       const n = Math.max(2, Math.round(topX * 2 / 2.6));
@@ -504,7 +505,7 @@
          脊却停在低处，近看会裂开一道缝。中间控制点带一点
          起翘衰减，曲线才贴着屋面走。 */
       const pts = [
-        new THREE.Vector3(topX * sx, h + hipWidth * 0.7, topZ * sz * 0.2),
+        new THREE.Vector3(topX * sx, h + hipWidth * 0.7, topZ * sz),
         new THREE.Vector3(lerp(topX, hw, 0.45) * sx, h * Math.pow(0.58, curv) + lift * 0.06 + hipWidth * 0.55, lerp(topZ, hd, 0.45) * sz),
         new THREE.Vector3(lerp(topX, hw, 0.8) * sx, h * Math.pow(0.24, curv) + hipWidth * 0.35, lerp(topZ, hd, 0.8) * sz),
         new THREE.Vector3(cx * 0.985, lift + hipWidth * 0.18, cz * 0.985)

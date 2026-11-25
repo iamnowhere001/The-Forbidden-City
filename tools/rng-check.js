@@ -12,8 +12,9 @@
      node tools/rng-check.js --record            # 存档当前工作区
      node tools/rng-check.js                     # 对存档比对
      node tools/rng-check.js --against <file>    # 对指定存档比对
-   默认存档：tools/baseline/rng-v3.11.json（v3.11 台阶细部后的随机流快照）
-   旧快照 rng-v3.5-pre.json 保留作历史对照，可用 --against 指定。
+   默认存档：tools/baseline/rng-v4.2.json（v4.0 第 3 期钦安殿盝顶 / 万春千秋上圆下方 /
+   畅音阁三层 / 符望阁重檐 / 景山五亭形制后）
+   旧快照 rng-v3.5-pre.json / rng-v4.0.json 保留作历史对照，可用 --against 指定。
 
    注意：只有 ?seed=1 时 debug.js 才会装 __mark，其它情况 __marks 为空，
    这里会直接报错而不是给出「0 个检查点、通过」的假绿。
@@ -31,7 +32,7 @@ const RECORD = process.argv.includes('--record');
 const ai = process.argv.indexOf('--against');
 const OUT = ai > 0 && process.argv[ai + 1]
   ? path.resolve(ROOT, process.argv[ai + 1])
-  : path.join(ROOT, 'tools/baseline/rng-v3.11.json');
+  : path.join(ROOT, 'tools/baseline/rng-v4.2.json');
 
 const MIME = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8',

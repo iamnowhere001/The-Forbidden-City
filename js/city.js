@@ -423,8 +423,9 @@
     water.userData.pickRadius = 190;
     mark(water, 'zhongnanhai');
 
-    /* 瀛台：湖心主岛，抬高到 4 m，上面一组殿宇 */
-    const YT = { x: cx - 20, z: cz - 250, r: 46, h: 4.2 };
+    /* 瀛台在**南海**（南半湖），不在中海；岛北石桥连岸。
+       旧版放在 cz-250，等于把瀛台挪到了北面的中海。 */
+    const YT = { x: cx - 20, z: cz + 250, r: 46, h: 4.2 };
     lakeIsland(scene, {
       cx: YT.x, cz: YT.z, r: YT.r, h: YT.h, sx: 1.25, sz: 0.85, color: 0x60734b
     });
@@ -443,9 +444,10 @@
       side.rotation.y = Math.PI / 2;
       scene.add(side);
     }
-    /* 小洲（南海） */
+    /* 中海小洲：瀛台回到南海后，原来的南湖小洲移到中海，
+       保持湖面两处岛影，不增删几何。 */
     lakeIsland(scene, {
-      cx: cx + 10, cz: cz + 250, r: 30, h: 2.6, sx: 1.2, sz: 0.85, color: 0x62744c
+      cx: cx + 10, cz: cz - 300, r: 30, h: 2.6, sx: 1.2, sz: 0.85, color: 0x62744c
     });
 
     /* 湖腰石桥：中海与南海之间唯一的陆路，桥面微拱 */

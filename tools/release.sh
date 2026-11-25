@@ -71,7 +71,7 @@ if [ "$DRYRUN" = "1" ]; then
   echo "  dry-run：不打 tag，上面的分发包已生成"
   exit 0
 fi
-git tag -a "${TAG}" -m "${TAG} · 南轴收口 + v2.4–v3.0 七段内容 + Three.js r187" -m "自动验收：${VERIFY_NOTE}。" -m "人工验收：${MANUAL_NOTE}。清单与记录见 docs/release-checklist.md。" -m "分发包：dist/forbidden-city-${TAG}.zip（不入库）。"
+git tag -a "${TAG}" -m "${TAG} · v3.1–v4.0：进门 / 读得下去 / 耐看且稳 / 清账 / 史实细节核查与形制补全" -m "自动验收：${VERIFY_NOTE}。" -m "人工验收：${MANUAL_NOTE}。清单与记录见 docs/release-checklist.md。" -m "分发包：dist/forbidden-city-${TAG}.zip（不入库）。"
 echo "  已打本地 tag：${TAG}（未 push）"
 echo
 echo "下一步由维护者决定："

@@ -13,7 +13,7 @@
    BufferGeometry 都会消耗 Math.random，`?seed=1` 的随机流对着
    `window.__rng` 计数走。增删或调换任何一个 new，树位与程序化贴图
    会整体错位，十机位 RMSE 立刻跳几个百分点。改完必须跑
-   `node tools/rng-check.js`（对 tools/baseline/rng-v3.11.json）：
+   `node tools/rng-check.js`（对 tools/baseline/rng-v4.0.json）：
    14 个 __mark 检查点的 __rng 必须逐位相同。
 
    ctx 由 palace.js 的 palaces() 组装，全部是布局期已有的辅助函数：
@@ -146,8 +146,10 @@
       w: 30, d: 16, h: 8, roofH: 6.4, style: 'xieshan',
       tiers: 1, tierH: 1.5, eave: 1.9
     });
+    /* 英华殿在寿安宫以北、近西墙；v4.0 第 2 期把整组外西路按
+       「慈宁宫 → 寿安宫 → 英华殿」的南北次序归位。 */
     HALL({
-      x: -290, z: 60, info: INFO.yinghuadian, plaque: '英华殿',
+      x: -300, z: -240, info: INFO.yinghuadian, plaque: '英华殿',
       w: 26, d: 16, h: 8.5, roofH: 6.5, style: 'xieshan',
       tiers: 1, tierH: 1.5, eave: 1.9
     });
@@ -166,33 +168,33 @@
 
     /* ---------- 西路：寿安宫 + 慈宁宫花园 ---------- */
     HALL({
-      x: -245, z: -25, info: INFO.shouangong, plaque: '寿安宫',
+      x: -286, z: -150, info: INFO.shouangong, plaque: '寿安宫',
       w: 26, d: 16, h: 8.5, roofH: 6.5, style: 'xieshan', double: false,
       tiers: 1, tierH: 1.6, eave: 2.0
     });
-
-    // 慈宁宫花园：咸若馆 / 临溪亭 / 含清斋 围一方水池
-    const CNG = { x: -318, z: -135, w: 90, d: 150 };
+    /* 慈宁宫花园：慈宁宫以南，南北 132 m、东西 52 m。
+       旧版放在慈宁宫以北并把长宽写反，俯瞰时整组外西路的次序是倒的。 */
+    const CNG = { x: -245, z: 35, w: 52, d: 132 };
     yardPave(scene, CNG.w - 6, CNG.d - 6, CNG.x, CNG.z);
     wallBox(scene, CNG.x, CNG.z, CNG.w, CNG.d, 5.5, 18);
     HALL({
-      x: CNG.x, z: -196, info: null, plaque: '咸若馆',
+      x: CNG.x, z: -15, info: null, plaque: '咸若馆',
       w: 20, d: 12, h: 8, roofH: 6, style: 'xieshan',
       tiers: 1, tierH: 1.4, eave: 1.8
     });
     const lxt = GG.build.createPavilion({
       w: 9, h: 4.6, roofH: 5, tiers: 1, info: INFO.linxiting
     });
-    add(scene, lxt, { x: CNG.x, z: -152 });
+    add(scene, lxt, { x: CNG.x, z: 30 });
     HALL({
-      x: CNG.x, z: -100, info: null, plaque: '含清斋',
+      x: CNG.x, z: 75, info: null, plaque: '含清斋',
       w: 22, d: 13, h: 8, roofH: 6, style: 'xieshan',
       tiers: 1, tierH: 1.4, eave: 1.8
     });
-    pool(scene, 22, 34, CNG.x, -128);
-    lawn(scene, CNG.w - 14, 32, CNG.x, -128);
-    bed(scene, CNG.x - 26, -100, 2.6);
-    bed(scene, CNG.x + 26, -100, 2.6);
+    pool(scene, 22, 34, CNG.x, 30);
+    lawn(scene, CNG.w - 14, 32, CNG.x, 30);
+    bed(scene, CNG.x - 18, 75, 2.6);
+    bed(scene, CNG.x + 18, 75, 2.6);
 
     /* ---------- 东路：宁寿宫区（乾隆内廷） + 乾隆花园 ---------- */
     const NS = { x: 236, z: -398, w: 120, d: 152 };
@@ -222,62 +224,66 @@
       w: 28, d: 16, h: 9, roofH: 7, style: 'xieshan', double: true,
       tiers: 1, tierH: 1.6, eave: 2.0
     });
-    // 乐寿堂：东路
+    // 乐寿堂：后寝中路，养性殿以北
     HALL({
-      x: 272, z: -412, info: INFO.leshoutang, plaque: '乐寿堂',
+      x: 236, z: -460, info: INFO.leshoutang, plaque: '乐寿堂',
       w: 36, d: 23, h: 8.5, roofH: 7.5, style: 'xieshan',
       tiers: 1, tierH: 1.4, eave: 1.8
     });
-    // 畅音阁：西路大戏台，三层檐
+    /* 畅音阁：三层大戏台（福台 / 禄台 / 寿台），每层各有一圈腰檐。
+       旧版只有一重屋身加三层台基，看上去是个普通殿。 */
     HALL({
-      x: 200, z: -374, info: INFO.changyinge, plaque: '畅音阁',
-      w: 20, d: 13, h: 8.5, roofH: 6.5, style: 'xieshan',
-      tiers: 3, tierH: 1.6, eave: 1.9
+      x: 282, z: -430, info: INFO.changyinge, plaque: '畅音阁',
+      w: 20, d: 13, h: 5.6, roofH: 5.2, style: 'xieshan', storeys: 3,
+      tiers: 1, tierH: 1.6, eave: 1.9
     });
-    // 倦勤斋：西路
+    // 倦勤斋：乾隆花园西北角
     HALL({
-      x: 200, z: -432, info: INFO.juanqinzhai, plaque: '倦勤斋',
+      x: 136, z: -465, info: INFO.juanqinzhai, plaque: '倦勤斋',
       w: 18, d: 12, h: 7, roofH: 5.5, style: 'gable',
       tiers: 1, tierH: 1.2, eave: 1.5
     });
     lawn(scene, NS.w - 26, 30, NS.x, -400);
 
-    // 乾隆花园：符望阁 / 古华轩 / 禊赏亭 + 假山
-    const QLG = { x: 336, z: -375, w: 76, d: 92 };
+    /* 乾隆花园：宁寿宫后区**西路**、西北角，南北 160 m、东西 37 m。
+       v4.0 第 2 期把花园从宁寿宫东侧挪回西侧，并把符望阁放回北端。 */
+    const QLG = { x: 150, z: -398, w: 48, d: 160 };
     yardPave(scene, QLG.w - 6, QLG.d - 6, QLG.x, QLG.z);
     wallBox(scene, QLG.x, QLG.z, QLG.w, QLG.d, 4.6, 14);
+    /* 符望阁：方形二层楼阁，重檐攒尖顶（旧版只有单檐 + 两层台基） */
     HALL({
-      x: QLG.x, z: -390, info: INFO.fuwangge, plaque: '符望阁',
-      w: 14, d: 14, h: 7, roofH: 6.5, style: 'pyramid',
+      x: 152, z: -450, info: INFO.fuwangge, plaque: '符望阁',
+      w: 14, d: 14, h: 9, roofH: 6.0, style: 'pyramid', double: true,
       tiers: 2, tierH: 1.6, eave: 2.0, green: true
     });
     const ghx = GG.build.createPavilion({
       w: 10, h: 4.6, roofH: 4.4, tiers: 2, info: null, green: true
     });
-    add(scene, ghx, { x: 322, z: -352 });
+    add(scene, ghx, { x: 150, z: -350 });
     const xst = GG.build.createPavilion({
       w: 7, h: 4, roofH: 4, tiers: 1, info: null, green: true
     });
-    add(scene, xst, { x: 354, z: -398 });
+    add(scene, xst, { x: 166, z: -398 });
     rockery(scene, QLG.x, -414, 8, 12, 2);
     lawn(scene, QLG.w - 16, 34, QLG.x, -366);
-    bed(scene, 312, -396, 2.2);
+    bed(scene, 130, -396, 2.2);
 
     /* ================= 御花园 ================= */
     GZ.z = -410;
-    // 钦安殿
+    // 钦安殿：紫禁城现存唯一的盝顶殿，重檐（上檐盝顶、下檐腰檐）
     HALL({
       x: 0, z: GZ.z + 12, info: INFO.qinandian, plaque: '钦安殿',
-      w: 20, d: 14, h: 8, roofH: 5.5, style: 'xieshan', double: true,
+      w: 20, d: 14, h: 8, roofH: 5.0, style: 'lu', double: true,
       tiers: 2, tierH: 1.2, eave: 2.0
     });
-    // 万春亭 / 千秋亭
-    const wc = GG.build.createPavilion({
-      w: 11, h: 5.4, roofH: 7, tiers: 2, info: INFO.wanchunting
+    /* 万春亭 / 千秋亭：上圆下方、四面各出抱厦，是御花园里唯一的
+       「上圆下方」式亭。旧版与普通方亭同源，形制看不出来。 */
+    const wc = GG.build.createCrossPavilion({
+      w: 11, h: 5.4, roofH: 5.8, info: INFO.wanchunting
     });
     add(scene, wc, { x: 40, z: GZ.z - 4 });
-    const qq = GG.build.createPavilion({
-      w: 11, h: 5.4, roofH: 7, tiers: 2, info: INFO.qianqiuting
+    const qq = GG.build.createCrossPavilion({
+      w: 11, h: 5.4, roofH: 5.8, info: INFO.qianqiuting
     });
     add(scene, qq, { x: -40, z: GZ.z - 4 });
     // 浮碧亭 / 澄瑞亭
