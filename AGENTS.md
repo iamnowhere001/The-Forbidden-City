@@ -2,7 +2,7 @@
 
 > 面向接手本项目的 AI 编码代理。先读 [README.md](./README.md)、[docs/architecture.md](docs/architecture.md)、[docs/dev-tooling.md](docs/dev-tooling.md)。
 > 本文件只写「是什么、改哪里、怎么验、哪里会炸」。事实以当前工作区为准；所有计数先跑脚本，不要手抄旧文档。
-> 已打的最新 tag 是 `v3.0`（v2.4 – v3.0 七段内容一次发版，2026-11-07）；工作区已完成 **v3.1 · 进门 / v3.2 · 读得下去 / v3.3 · 耐看且稳 / v3.4 · 核心宫殿群细节核查**，四版按维护者指令都不打 tag（v3.1 的 A1 / A5 / `file://` 直开以脚本模拟代，人工记录栏未打勾）。发版见 `tools/release.sh`，人工验收与模拟记录见 `docs/release-checklist.md`，未完成计划见 `ROADMAP.md`。
+> 已打的最新 tag 是 `v4.0`（2026-11-25，一次收口 v3.1 – v4.0）。发版时 A1 / A5 / `file://` 直开三项人工记录栏仍空，由维护者以 `--confirm-manual` 声明按人工检查处理（`docs/release-checklist.md` 记录栏保持空白，模拟不能代打勾）。发版流程见 `tools/release.sh`，未完成计划见 `ROADMAP.md`。
 
 **文档分工（一份事实只写一处）**：README 是产品与操作；本文件是硬约束索引；`architecture.md` 管代码结构、渲染管线与扩展步骤；`dev-tooling.md` 管验证脚本与基线口径；`content-guide.md` 管词条与匾额规范；`CHANGELOG.md` 是历史档案；`ROADMAP.md` 只写未完成的事；`audit-v3.4.md` 是 v3.4 时点的梳理快照（问题清单来源，不是长期规范）。改文档前先确认内容该落在哪一份，不要两边都写一遍。
 
@@ -16,7 +16,7 @@
 | 打开 `index.html` 即运行 | 需要 `npm install` / 构建链的项目 |
 | 原生 JS + 本地 Three.js r187（自打 IIFE） | TypeScript、ES Module、运行时打包器 |
 
-当前内容量（`node tools/stats.js`，2026-11-25）：104 条词条，103 条挂载到场景实体（`御花园` 为区域词条），85 块匾额（73 显式 + 六宫 12 自动），5 条导览线 / 61 站、7 组清单 / 65 项，引导覆盖 103 / 104，17977 行 JS。工作区已完成 v3.1 + v3.2 + v3.3 + v3.4 + v3.7 + v3.8 + v3.9 + v4.0 第 1–3 期（均未打 tag），v3.5 · 清账已做到 C8（剩 C9）。宫城四面墙的 `ry` 与四门坐标口径见 ROADMAP 第五节（v3.9 表），`defenses()` 不改用 `geo.wallLine`（会把西墙翻面）。A1 / A5 / `file://` 直开的人工记录栏仍空：v3.1 按维护者指令以**模拟**代替，结果与「非人工验收」标注见 [人工验收清单](docs/release-checklist.md)，脚本不代打勾；其余验收由 `tools/verify.sh` 闭环。见 [CHANGELOG.md](./CHANGELOG.md)。
+当前内容量（`node tools/stats.js`，2026-11-25）：104 条词条，103 条挂载到场景实体（`御花园` 为区域词条），85 块匾额（73 显式 + 六宫 12 自动），5 条导览线 / 61 站、7 组清单 / 65 项，引导覆盖 103 / 104，17977 行 JS。工作区已完成 v3.1 + v3.2 + v3.3 + v3.4 + v3.7 + v3.8 + v3.9 + v4.0 第 1–3 期，已一次打 tag `v4.0`；v3.5 · 清账已做到 C8（剩 C9）。宫城四面墙的 `ry` 与四门坐标口径见 ROADMAP 第五节（v3.9 表），`defenses()` 不改用 `geo.wallLine`（会把西墙翻面）。A1 / A5 / `file://` 直开的人工记录栏仍空：v3.1 按维护者指令以**模拟**代替，结果与「非人工验收」标注见 [人工验收清单](docs/release-checklist.md)，脚本不代打勾；其余验收由 `tools/verify.sh` 闭环。见 [CHANGELOG.md](./CHANGELOG.md)。
 
 ## 二、运行与版本
 
@@ -215,7 +215,7 @@ tools/release.sh <tag>         # 验证 → 人工检查关卡 → 分发包 →
 - **A5 前台窗口帧率复核未做**：headless 数字不等于前台读数；用 `WINDOWED=1 VIEWS=capital node tools/fps-bench.js` 单视图复核。v3.1 只补了 headless 模拟（Metal 43.5 / 37.3 fps，与 r187 同场次 A/B 44.1 / 36.7 在 ±5% 内，draw call 零回退；SwiftShader 0.6 fps），**不覆盖 v2.6 存档基线、也不算前台读数**，见 [release-checklist.md](docs/release-checklist.md)。
 - **截图基线**：当前基准 **`tools/baseline/v4.2/` 十张（Metal）**。v4.2 因第 3 期形制补全（钦安殿重檐盝顶、万春 / 千秋上圆下方、畅音阁三层、符望阁重檐、景山五亭三形制三瓦色）重拍；v4.1 因外西路 / 宁寿宫后区方位归位与景山五亭回山脊重拍；v4.0 因城门灰瓦 / 单门洞、中和殿三间、寿皇殿庑殿、寿安宫单檐、太和殿外檐匾额与文渊阁黑瓦重拍；v3.9 因午门 / 神武门对准墙线、四墙堞墙翻面重拍；v3.8 因 v3.7 树形 / 水面 / 桥券改动与导航按钮布局变化重拍；v3.4 改了城门形制（`doors` / `plinthH` / `ramps` / 东西华门换工厂）。`v3.9` / `v3.8` / `v3.0` 及 `v2.4` / `v2.6` – `v2.9` 各十张保留作 Metal 历史对照，`v0.9` / `v1.2` / `v2.1` 是 SwiftShader 历史基线。r187 升级验收产物在 `tools/after/r187-final/`（对 v3.0 最大结构 RMSE 1.117%）。**跨 v4.0 的回归一律对新基线比，不要再拿 v3.9 / v3.0 / v3.4 / v3.8 的数字当阈值结论**。
 - **版本号**：已打 `v3.0`，另叠加一次不占内容版本号的 r149 → r187 引擎升级；`tools/vendor.json` 是引擎版本唯一来源。
-- **人工验收**：A1 / A5 / `file://` 直开按 [release-checklist.md](docs/release-checklist.md) 以人工检查处理，结果以记录栏为准，自动化部分由 `verify.sh` 闭环。v3.1 按维护者指令用 `entry` 探针 / `fps-bench.js` 模拟档 / `file-check.js` 做了**模拟**，三张人工记录栏仍为空白；模拟不能代为打勾。v3.2 / v3.3 本身没有真人验收项，但 v3.1 的人工门槛未关闭，**v3.1 / v3.2 / v3.3 / v3.4 都未打 tag**，也不生成 `dist/`。
+- **人工验收**：A1 / A5 / `file://` 直开按 [release-checklist.md](docs/release-checklist.md) 以人工检查处理，结果以记录栏为准，自动化部分由 `verify.sh` 闭环。v3.1 按维护者指令用 `entry` 探针 / `fps-bench.js` 模拟档 / `file-check.js` 做了**模拟**，三张人工记录栏仍为空白；模拟不能代为打勾。v4.0 发版时维护者以 `--confirm-manual` 显式声明三项按人工检查处理，`tools/release.sh` 已打本地 tag `v4.0` 并生成 `dist/forbidden-city-v4.0.zip`；**记录栏仍是空的，不得据此宣称 P0 全绿**。
 - **v3.3 帧率口径**：`fps-v3.3.json` 的 `capital` 60.1 fps 触发「疑似 headless rAF 空转」告警，不作帧率基线；硬指标只看 draw call / 三角形。SwiftShader 自动低配档仍 0.6 fps（`still=1` 冻结 DRS，测不到动态降倍率收益），**低配档让极端软渲染走完导览的目标未达成**，见 [release-checklist.md](docs/release-checklist.md)。
 
 CHANGELOG 历史条目里保留着当时的旧计数，是版本记录、不是现状；引用现状一律以 `node tools/stats.js`、`tools/probe.sh city` 与 README 为准。
