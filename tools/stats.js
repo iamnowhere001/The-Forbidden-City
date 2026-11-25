@@ -10,9 +10,9 @@
 
    口径：
      词条总数     js/data/info.js 的键数
-     挂载          palace.js 里 INFO.<key> 的引用去重数
+     挂载          布局源（LAYOUT_SRC）里 INFO.<key> 的引用去重数
      已阅分母     挂载数（侧栏按 info.name 去重，同名角楼只算一次）
-     显式匾额     palace.js 里 plaque 字面量 + 三元分支展开
+     显式匾额     布局源里 plaque 字面量 + 三元分支展开
      自动匾额     六宫 12 院由院落名生成，每院一块
    ============================================================ */
 const fs = require('fs');
@@ -28,7 +28,12 @@ const INFO = window.GG.INFO;
 const infoKeys = Object.keys(INFO);
 
 /* ---------- 2. 挂载 ---------- */
-const palaceSrc = read('js/palace.js');
+/* 布局源白名单：词条引用与匾额字面量只出现在「真正摆建筑」的文件里。
+   v3.5 C8 把 palaces() 段从 palace.js 搬到 plan-palaces.js，当时这里
+   只读 palace.js，于是显式匾额从 73 静默掉到 53、挂载数也跟着少。
+   再拆布局段时必须把这个数组一起改，否则统计会安静地变少。 */
+const LAYOUT_SRC = ['js/palace.js', 'js/plan-palaces.js'];
+const palaceSrc = LAYOUT_SRC.map(read).join('\n');
 const citySrc = read('js/city.js');
 const tiantanSrc = read('js/tiantan.js');
 const usedKeys = new Set(

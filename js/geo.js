@@ -475,7 +475,9 @@
 
   /* 正脊 + 垂脊 + 吻兽 */
   function ridgeGeometry(o) {
-    const { hw, hd, topX, topZ = 0, h, lift, curv = 1.55 } = o;
+    /* v3.5 C4：举折曲率的默认值读 CONFIG.roof.curv，不再抄一份 1.55。
+       调用方显式传 curv 时以传入值为准。 */
+    const { hw, hd, topX, topZ = 0, h, lift, curv = GG.CONFIG.roof.curv } = o;
     const parts = [];
     const hipWidth = Math.max(0.7, Math.min(1.85, hw * 0.048));
 
@@ -943,10 +945,46 @@
     };
   }
 
+  /* ============================================================
+     墙段布置原语（v3.5 C2）
+     city.js 与 tiantan.js 曾各抄一份**逐字节相同**的实现，改一处漏
+     一处时接线处的坡度 / 出檐会突变，只有截图才看得出来。合并到这里。
+
+     ⚠️ 宫城墙不走这两个函数：palace.js 的 defenses() 用 `rampart: true`
+     墙（外侧在局部 -Z），四面墙的 ry 按城外方向分别取南 π / 北 0 /
+     东 -π/2 / 西 +π/2；本函数对 z 向统一用 -π/2，会把西墙的堞墙翻到内侧。
+     顺手「统一」属视觉改动，口径见 ROADMAP 第五节。
+     ============================================================ */
+  function wallSeg(scene, x1, z1, x2, z2, cfg) {
+    const dx = x2 - x1, dz = z2 - z1;
+    const len = Math.hypot(dx, dz);
+    if (len < 2) return;
+    const g = GG.build.createWall(Object.assign({ length: len }, cfg));
+    g.position.set((x1 + x2) / 2, 0, (z1 + z2) / 2);
+    g.rotation.y = Math.atan2(-dz, dx);
+    scene.add(g);
+  }
+
+  /** 沿轴走一段墙，gaps 是沿墙方向的 [a,b] 区间（城门洞） */
+  function wallLine(scene, axis, fixed, from, to, gaps, cfg) {
+    const gs = (gaps || []).slice().sort((a, b) => a[0] - b[0]);
+    let cur = from;
+    const seg = (a, b) => {
+      if (b - a < 2) return;
+      if (axis === 'x') wallSeg(scene, a, fixed, b, fixed, cfg);
+      else wallSeg(scene, fixed, a, fixed, b, cfg);
+    };
+    for (const g of gs) {
+      if (g[0] > cur) seg(cur, g[0]);
+      cur = Math.max(cur, g[1]);
+    }
+    seg(cur, to);
+  }
+
   GG.geo = {
     merge, xform, box, fitUV, uvScale, roofGeometry, gableGeometry, ridgeGeometry,
     terraceGeometry, terracePath, railingGeometry, stairsGeometry, columnRing, columnBases, dougongRing,
     dougongRingDetailed, eaveEdgeGeometry,
-    mergeGroup, optimizeStatics, mergeWorldStatics, lerp
+    optimizeStatics, mergeWorldStatics, wallSeg, wallLine
   };
 })();

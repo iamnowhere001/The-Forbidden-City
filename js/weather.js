@@ -18,14 +18,14 @@
     snow: {
       fogMul: 2.6, fogColor: 0xc2cbd6, cloudMul: 1.35, sunMul: 0.52,
       skyTop: 0x7f8c9c, skyBottom: 0xc6d0da,
-      /* 雪压屋顶：靠颜色提亮 + 提高粗糙度，不做积雪几何 */
-      tile: 0xdde4ea, tileGreen: 0xc8d4d0, tileCap: 0xc9d3d2,
+      /* 雪压屋顶：冷色抵消瓦贴图固有的黄褐，避免白雪仍像金色 */
+      tile: 0xb8cde0, tileGreen: 0xa8c3c0, tileCap: 0xd7e2e8,
       wall: 0xa84a3c, paving: 0xc6cfd7,
       leaf: 0x40503f, leaf2: 0x4b5c48,
       particle: 'snow'
     },
     rain: {
-      fogMul: 3.4, fogColor: 0x8d9aa6, cloudMul: 1.55, sunMul: 0.32,
+      fogMul: 2.65, fogColor: 0x8d9aa6, cloudMul: 1.55, sunMul: 0.42,
       skyTop: 0x53626f, skyBottom: 0x8e9aa4,
       tile: 0x8f8a80, tileGreen: 0x6f8070, tileCap: 0x74827a,
       wall: 0x8a3628, paving: 0x767b80,
@@ -66,8 +66,13 @@
     const M = GG.build && GG.build.MAT;
     if (!M) return;
     base = {};
-    for (const k of ['tile', 'tileGreen', 'tileCap', 'wall', 'paving', 'leaf', 'leaf2']) {
-      if (M[k] && M[k].color) base[k] = M[k].color.clone();
+    for (const k of ['tile', 'tileGreen', 'tileBlue', 'tileCap', 'tileCapYellow', 'tileGray', 'wall', 'stone', 'paving', 'column', 'leaf', 'leaf2']) {
+      if (M[k] && M[k].color) base[k] = {
+        color: M[k].color.clone(),
+        roughness: M[k].roughness,
+        metalness: M[k].metalness || 0,
+        clearcoatRoughness: M[k].clearcoatRoughness
+      };
     }
   }
 
@@ -77,16 +82,29 @@
     if (!M) return;
     for (const k of Object.keys(base)) {
       const hex = p[k];
-      if (hex == null) M[k].color.copy(base[k]);
-      else M[k].color.copy(_c.setHex(hex));
+      M[k].color.copy(hex == null ? base[k].color : _c.setHex(hex));
+      M[k].roughness = base[k].roughness;
+      M[k].metalness = base[k].metalness;
+      if (base[k].clearcoatRoughness != null) M[k].clearcoatRoughness = base[k].clearcoatRoughness;
+      if (M[k].userData.snowCover) M[k].userData.snowCover.value = p.particle === 'snow' ? 1 : 0;
     }
+    const wet = {
+      tile: [0.4, 0.09], tileGreen: [0.42, 0.08], tileBlue: [0.34, 0.12],
+      tileCapYellow: [0.44, 0.07], tileGray: [0.66, 0.02],
+      stone: [0.64, 0.01], paving: [0.6, 0.0], column: [0.45, 0.02]
+    };
     /* 雪面 / 湿地：同时调粗糙度，避免"白色但还是釉面反光" */
     if (p.particle === 'snow') {
-      M.tile.roughness = 0.95;
-      M.tileGreen.roughness = 0.95;
-    } else {
-      M.tile.roughness = 0.7;
-      M.tileGreen.roughness = 0.7;
+      for (const k of ['tile', 'tileGreen', 'tileCapYellow', 'tileGray']) M[k].roughness = 0.95;
+      M.tileBlue.roughness = 0.84;
+      M.stone.roughness = 0.98;
+      M.paving.roughness = 0.96;
+    } else if (p.particle === 'rain') {
+      for (const k of Object.keys(wet)) {
+        M[k].roughness = wet[k][0];
+        M[k].metalness = Math.min(0.24, base[k].metalness + wet[k][1]);
+        if (M[k].clearcoatRoughness != null) M[k].clearcoatRoughness = 0.08;
+      }
     }
   }
 
@@ -98,6 +116,36 @@
     }
     layers.length = 0;
   }
+
+  const PARTICLE_VERT = `
+    uniform float size;
+    void main(){
+      vec4 mv = modelViewMatrix * vec4(position, 1.0);
+      gl_Position = projectionMatrix * mv;
+      gl_PointSize = size;
+    }`;
+  const PARTICLE_FRAG = `
+    uniform vec3 color;
+    uniform float opacity;
+    uniform float kind;
+    void main(){
+      vec2 p = gl_PointCoord - 0.5;
+      float a;
+      if(kind < 0.5){
+        float streak = exp(-p.x * p.x * 210.0) * smoothstep(-0.5, 0.22, p.y) * (1.0 - smoothstep(0.28, 0.5, p.y));
+        a = streak * opacity;
+      } else if(kind < 1.5){
+        float d = length(p) * 2.0;
+        a = pow(max(0.0, 1.0 - d), 1.45) * opacity;
+        a += exp(-abs(p.x) * 70.0) * exp(-abs(p.y) * 8.0) * 0.08 * opacity;
+      } else {
+        vec2 q = mat2(0.8, -0.6, 0.6, 0.8) * p;
+        float d = abs(q.x) * 1.5 + abs(q.y) * 0.85;
+        a = (1.0 - smoothstep(0.28, 0.58, d)) * opacity;
+      }
+      if(a < 0.01) discard;
+      gl_FragColor = vec4(color, a);
+    }`;
 
   /** 建一层粒子：span 是水平域边长，follow 是跟随相机的取整步长 */
   function makeLayer(k, scene, o) {
@@ -112,16 +160,20 @@
     }
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-    const m = new THREE.PointsMaterial({
-      color: isRain ? 0xaebccc : isLeaf ? 0xc08a3a : 0xffffff,
-      size: o.size,
+    const m = new THREE.ShaderMaterial({
+      uniforms: {
+        color: { value: new THREE.Color(isRain ? 0xc1d2df : isLeaf ? 0xd19a42 : 0xffffff) },
+        opacity: { value: o.opacity },
+        kind: { value: isRain ? 0 : isLeaf ? 2 : 1 },
+        size: { value: o.size }
+      },
+      vertexShader: PARTICLE_VERT,
+      fragmentShader: PARTICLE_FRAG,
       transparent: true,
-      opacity: o.opacity,
       depthWrite: false,
-      /* 近层随距离衰减（近大远小）；远层固定像素，否则俯视时
-         粒子层就在脚下百来米，一朵雪花会被放大成白纸片 */
-      sizeAttenuation: o.attenuation !== false,
-      fog: false
+      blending: isLeaf ? THREE.NormalBlending : THREE.AdditiveBlending,
+      fog: false,
+      toneMapped: false
     });
     const p = new THREE.Points(g, m);
     p.frustumCulled = false;
@@ -138,8 +190,8 @@
     makeLayer(k, scene, {
       n: isRain ? 900 : isLeaf ? 260 : 1500,
       span: 520, height: 160, follow: 40,
-      size: isRain ? 1.7 : isLeaf ? 2.4 : 2.0,
-      opacity: isRain ? 0.42 : isLeaf ? 0.8 : 0.9,
+      size: isRain ? 12 : isLeaf ? 3.2 : 2.4,
+      opacity: isRain ? 0.52 : isLeaf ? 0.82 : 0.92,
       attenuation: false
     });
     /* 远层：铺到 2.2 公里，粒子更大更淡。远处本来就看不清单颗雪，
@@ -147,8 +199,8 @@
     makeLayer(k, scene, {
       n: isRain ? 1600 : isLeaf ? 420 : 2600,
       span: 2200, height: 300, follow: 200,
-      size: isRain ? 1.2 : isLeaf ? 1.8 : 1.7,
-      opacity: isRain ? 0.16 : isLeaf ? 0.26 : 0.32,
+      size: isRain ? 7 : isLeaf ? 2.1 : 1.9,
+      opacity: isRain ? 0.22 : isLeaf ? 0.3 : 0.38,
       attenuation: false
     });
   }

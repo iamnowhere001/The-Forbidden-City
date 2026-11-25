@@ -64,28 +64,20 @@
        setSun（太阳移动）/ setShadowAnchor（锚点移动）时置 needsUpdate。 */
     renderer.shadowMap.autoUpdate = false;
     renderer.shadowMap.needsUpdate = true;
-    /* 阴影模式按运行环境选：
-       软渲染（SwiftShader / llvmpipe）下 PCFSoftShadowMap 不出影，
-       截图回归会得到"没有阴影"的假基线，所以自动退回硬边 PCF。
-       真机默认用软阴影；?shadow=hard|soft 可强制覆盖。 */
     const gl = renderer.getContext();
     const dbgInfo = gl.getExtension('WEBGL_debug_renderer_info');
     const gpuName = dbgInfo ? String(gl.getParameter(dbgInfo.UNMASKED_RENDERER_WEBGL)) : '';
     const isSoftware = /swiftshader|llvmpipe|software rasterizer/i.test(gpuName);
-    /* v3.3 E14：URL 未指定档位时按 GPU 自动选。决策必须早于阴影图尺寸
-       与 pixelRatio 的二次应用；soft 阴影在软渲染 / 低配档下不出影，直接走硬边。 */
     const autoPreset = GG.quality.autoDetect(isSoftware);
     if (autoPreset === 'low') {
       renderer.setPixelRatio(Math.min(window.devicePixelRatio, GG.quality.get('pixelRatioCap')));
     }
     GG.debug.quality = GG.quality.name;
     GG.debug.software = isSoftware;
-    const shadowPref = GG.query.get('shadow');
-    const useSoft = shadowPref === 'soft' ||
-      (shadowPref !== 'hard' && GG.quality.get('shadowSoft') && !isSoftware);
-    renderer.shadowMap.type = useSoft ? THREE.PCFSoftShadowMap : THREE.PCFShadowMap;
-    GG.debug.shadow = useSoft ? 'soft' : 'hard';
     GG.debug.gpu = gpuName;
+    /* r187 移除了 PCFSoftShadowMap；统一使用 PCF，软渲染同样保持稳定。 */
+    renderer.shadowMap.type = THREE.PCFShadowMap;
+    GG.debug.shadow = 'pcf';
 
     const scene = new THREE.Scene();
     /* r163 起 scene.environment 的强度取自 scene.environmentIntensity，
@@ -453,6 +445,7 @@
       u.moonDir.value.copy(moonDirV);
       u.moonColor.value.copy(cMoon);
       u.uNight.value = night;
+      u.uCinema.value = GG.Cinematic && GG.Cinematic.enabled ? 1 : 0;
       u.cloudAmt.value = (S.cloudBase + k * S.cloudGain) *
         (wx ? wx.cloudMul : 1) * (1 - night * 0.45);
 
@@ -532,6 +525,39 @@
 
   Stage.prototype.resolutionScale = function () { return this._resF; };
 
+  /** 动态分辨率结算：每秒一次，掉帧先降档、稳定两窗再升档。
+      v3.5 C5：策略从 app.js 搬进 Stage——它只改 resolutionScale，
+      和 setResolutionScale 放一起才能被 quality 探针单独断言。 */
+  Stage.prototype.autoResolution = function (dt) {
+    if (GG.query.get('still') === '1') return;
+    if (!this._drs) this._drs = { i: 0, acc: 0, frames: 0, good: 0 };
+    const drs = this._drs;
+    drs.acc += dt;
+    drs.frames++;
+    if (drs.acc < 1) return;
+    const fps = drs.frames / drs.acc;
+    drs.acc = 0;
+    drs.frames = 0;
+    const DRS = GG.quality.get('drs');
+    const n = DRS.scales.length;
+    /* 档位切换会让 scales 变短，索引先夹回合法范围再取值 */
+    drs.i = Math.min(drs.i, n - 1);
+    if (fps < DRS.downFps && drs.i < n - 1) {
+      drs.i++;
+      drs.good = 0;
+      this.setResolutionScale(DRS.scales[drs.i]);
+    } else if (fps >= DRS.upFps && drs.i > 0) {
+      drs.good++;
+      if (drs.good >= DRS.needGood) {
+        drs.i--;
+        drs.good = 0;
+        this.setResolutionScale(DRS.scales[drs.i]);
+      }
+    } else {
+      drs.good = 0;
+    }
+  };
+
   /**
    * 布局完成后统一压低未显式设置的材质的环境反射强度。
    * 否则 envMapIntensity 默认 1.0 会把地面 / 假山 / 铺装整片打白。
@@ -564,6 +590,10 @@
   };
 
   Stage.prototype.render = function () {
+    if (GG.Cinematic && GG.Cinematic.enabled && GG.Cinematic.render) {
+      GG.Cinematic.render();
+      return;
+    }
     this.renderer.render(this.scene, this.camera);
   };
 

@@ -14,6 +14,7 @@ const path = require('path');
 
 global.window = {};
 require(path.resolve(__dirname, '../js/search.js'));
+require(path.resolve(__dirname, '../js/util.js'));
 require(path.resolve(__dirname, '../js/data/info.js'));
 const INFO = window.GG.INFO;
 const SEARCH = window.GG.search;
@@ -253,6 +254,25 @@ check('除区域词条外全部被点名', unguided.every((v) => NO_ENTITY.has(v
 check('被点名数 = 词条数 − 无实体词条数',
   guidedNames.size === Object.keys(INFO).length - NO_ENTITY.size,
   `${guidedNames.size} / ${Object.keys(INFO).length}`);
+
+console.log('\nURL 取值解析（v3.5 C7）');
+const U = window.GG.util;
+check('parseVec3 三段正常值', String(U.parseVec3('0,80,300')) === '0,80,300');
+check('parseVec3 负值与小数', String(U.parseVec3('-12.5,0,3')) === '-12.5,0,3');
+check('parseVec3 不足三段返回 null', U.parseVec3('1,2') === null);
+check('parseVec3 非数字返回 null', U.parseVec3('a,b,c') === null);
+check('parseVec3 空值返回 null', U.parseVec3('') === null);
+const _t1 = U.parseTransit('outer:3:0.5');
+check('parseTransit 正常解析', _t1.route === 'outer' && _t1.index === 3 && _t1.u === 0.5);
+const _t2 = U.parseTransit('inner:0');
+check('parseTransit 缺省 u 落 0.5', _t2.index === 0 && _t2.u === 0.5);
+check('parseTransit u 越界夹到 1', U.parseTransit('axis:2:9').u === 1);
+check('parseTransit 负数站号夹到 0', U.parseTransit('axis:-5:0.5').index === 0);
+check('parseTransit 空值返回 null', U.parseTransit('') === null);
+/* 既有缺陷固化：`|| 0.5` 让 u=0 落成 0.5，`?transit=` 因此表达不出进度 0。
+   这是当前截图口径的一部分，修正会改变出图，见 ROADMAP Backlog（B39）。
+   断言写在这里是为了：有人顺手"修好"时，这条会红，提醒同步基线口径。 */
+check('parseTransit 保留 u=0 落成 0.5 的既有语义', U.parseTransit('x:1:0').u === 0.5);
 
 console.log(`\n结果：${pass} 通过，${fail} 失败\n`);
 process.exitCode = fail ? 1 : 0;

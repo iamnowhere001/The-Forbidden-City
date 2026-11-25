@@ -4,7 +4,7 @@
 > 本文件只写「是什么、改哪里、怎么验、哪里会炸」。事实以当前工作区为准；所有计数先跑脚本，不要手抄旧文档。
 > 已打的最新 tag 是 `v3.0`（v2.4 – v3.0 七段内容一次发版，2026-11-07）；工作区已完成 **v3.1 · 进门 / v3.2 · 读得下去 / v3.3 · 耐看且稳 / v3.4 · 核心宫殿群细节核查**，四版按维护者指令都不打 tag（v3.1 的 A1 / A5 / `file://` 直开以脚本模拟代，人工记录栏未打勾）。发版见 `tools/release.sh`，人工验收与模拟记录见 `docs/release-checklist.md`，未完成计划见 `ROADMAP.md`。
 
-**文档分工（一份事实只写一处）**：README 是产品与操作；本文件是硬约束索引；`architecture.md` 管代码结构、渲染管线与扩展步骤；`dev-tooling.md` 管验证脚本与基线口径；`content-guide.md` 管词条与匾额规范；`CHANGELOG.md` 是历史档案；`ROADMAP.md` 只写未完成的事。改文档前先确认内容该落在哪一份，不要两边都写一遍。
+**文档分工（一份事实只写一处）**：README 是产品与操作；本文件是硬约束索引；`architecture.md` 管代码结构、渲染管线与扩展步骤；`dev-tooling.md` 管验证脚本与基线口径；`content-guide.md` 管词条与匾额规范；`CHANGELOG.md` 是历史档案；`ROADMAP.md` 只写未完成的事；`audit-v3.4.md` 是 v3.4 时点的梳理快照（问题清单来源，不是长期规范）。改文档前先确认内容该落在哪一份，不要两边都写一遍。
 
 ## 一、项目是什么
 
@@ -16,7 +16,7 @@
 | 打开 `index.html` 即运行 | 需要 `npm install` / 构建链的项目 |
 | 原生 JS + 本地 Three.js r187（自打 IIFE） | TypeScript、ES Module、运行时打包器 |
 
-当前内容量（`node tools/stats.js`，2026-11-11）：104 条词条，103 条挂载到场景实体（`御花园` 为区域词条），85 块匾额（73 显式 + 六宫 12 自动），5 条导览线 / 61 站、7 组清单 / 65 项，引导覆盖 103 / 104，16369 行 JS。工作区已完成 v3.1 + v3.2 + v3.3 + v3.4（均未打 tag）。A1 / A5 / `file://` 直开的人工记录栏仍空：v3.1 按维护者指令以**模拟**代替，结果与「非人工验收」标注见 [人工验收清单](docs/release-checklist.md)，脚本不代打勾；其余验收由 `tools/verify.sh` 闭环。见 [CHANGELOG.md](./CHANGELOG.md)。
+当前内容量（`node tools/stats.js`，2026-11-25）：104 条词条，103 条挂载到场景实体（`御花园` 为区域词条），85 块匾额（73 显式 + 六宫 12 自动），5 条导览线 / 61 站、7 组清单 / 65 项，引导覆盖 103 / 104，17700 行 JS。工作区已完成 v3.1 + v3.2 + v3.3 + v3.4 + v3.7 + v3.8 + v3.9（均未打 tag），v3.5 · 清账已做到 C8（剩 C9）。宫城四面墙的 `ry` 与四门坐标口径见 ROADMAP 第五节（v3.9 表），`defenses()` 不改用 `geo.wallLine`（会把西墙翻面）。A1 / A5 / `file://` 直开的人工记录栏仍空：v3.1 按维护者指令以**模拟**代替，结果与「非人工验收」标注见 [人工验收清单](docs/release-checklist.md)，脚本不代打勾；其余验收由 `tools/verify.sh` 闭环。见 [CHANGELOG.md](./CHANGELOG.md)。
 
 ## 二、运行与版本
 
@@ -55,6 +55,7 @@ js/sky.js  js/water.js   天空穹顶 / 水面 ShaderMaterial 单例
 js/weather.js            天候预设与雪 / 雨 / 落叶粒子
 js/orbit.js              自实现轨道控制器（阻尼、触控、平移）
 js/renderer.js           Stage：renderer、camera、光照、雾、环境贴图、setSun
+js/cinematic.js          HDR 泛光 / 屏幕空间光束 / 景深 / 胶片调色 / 尘埃与飞鸟；首帧后懒创建
 js/views.js              从 CONFIG.views 生成按钮与相机飞行
 js/labels.js             标签 DOM、投影、避让、优先级；分组跳转与命中高亮
 js/picking.js            Raycaster 拾取、悬停高亮、地面光圈
@@ -68,10 +69,11 @@ js/geo.js                几何原语与静态合批，不碰材质
 js/buildings.js          殿/门/楼/亭/廊/墙工厂与材质单例 MAT
 js/tiantan.js            天坛坛域、坛墙、祈谷坛、圜丘、皇穹宇、斋宫、柏林
 js/city.js               皇城/内城/外城、城门、三海、先农坛、胡同四合院
-js/data/*.js             info（词条）/ tour（5 线 59 站）/ quests（6 组 59 项）/ eras（8 处差异）
+js/data/*.js             info（词条）/ tour（5 线 61 站）/ quests（7 组 65 项）/ eras（8 处差异）
 js/quests.js js/eras.js  清单面板与进度判定 / 朝代 tab 与信息卡注记
 js/fps.js                第一人称：WASD / 碰撞 / 抬头看匾 / 退出反算 orbit
-js/palace.js             总平面布置，内部五段函数；GG.layout 与 GG.REGISTRY
+js/plan-palaces.js      宫内各区建筑布置（v3.5 C8 从 palace.js 拆出，原 palaces() 段 324 行）
+js/palace.js             总平面布置，五段编排（palaces 段已外移）；GG.layout 返回建筑索引数组
 js/app.js                初始化编排、交互绑定、主循环，自执行
 docs/ tools/             文档（分工见开头） / 统计、断言、截图、探针、验证与发版
 ```
@@ -79,17 +81,17 @@ docs/ tools/             文档（分工见开头） / 统计、断言、截图�
 `index.html` 的加载顺序是硬契约，后加载模块依赖前面挂在 `window.GG` 上的对象，调换会直接白屏；完整顺序与依赖规则由 `tools/load-order.json` + `check-load-order.js` 守护：
 
 ```text
-head:  debug → config → i18n
-body:  three.min.js → sky → water → weather → orbit → renderer
+head:  debug → config → i18n → util
+body:  three.min.js → sky → water → weather → orbit → renderer → cinematic
        → views → labels → picking → lod → search → a11y → ui → tour → textures → geo
        → buildings → tiantan → city → data/info → data/tour
        → data/quests → data/eras → quests → eras → fps
-       → palace → app
+       → plan-palaces → palace → app
 ```
 
 模块统一写成 `(function () { const GG = (window.GG = window.GG || {}); /* 只挂 GG */ })();`。
 
-调试入口：`GG.CONFIG`（漫游 `CONFIG.fps`、标注分组 `CONFIG.label.groups`、LOD `CONFIG.lod`）、`GG.build.MAT`、`GG.getTextures()`、`GG.getPlaque()` / `GG.getStele()`、`GG.geo`、`GG.water`、`GG.city`、`GG.tiantan`、`GG.REGISTRY`、`GG.QUESTS`、`GG.ERAS`、`GG.Quests`、`GG.Eras`、`GG.FPS`、`GG.search`、`GG.a11y`；`app.js` 在布局完成后挂 `window.__dbg`（`stage` / `orbit` / `registry` / `picker` / `labels` / `views` / `ui` / `quests` / `eras` / `fps` / `lod` / `viewLink` / `setLabelGroup` / `updateSceneAlt` / `GG` / `THREE`）。`window.__mark` / `window.__cap` 只在 `?seed=1` 下存在，用于定位随机数消耗。
+调试入口：`GG.CONFIG`（漫游 `CONFIG.fps`、标注分组 `CONFIG.label.groups`、LOD `CONFIG.lod`）、`GG.build.MAT`、`GG.getTextures()`、`GG.getPlaque()` / `GG.getStele()`、`GG.geo`、`GG.water`、`GG.city`、`GG.tiantan`、`GG.QUESTS`、`GG.ERAS`、`GG.Quests`、`GG.Eras`、`GG.FPS`、`GG.search`、`GG.a11y`；`app.js` 在布局完成后挂 `window.__dbg`（`stage` / `orbit` / `registry` / `picker` / `labels` / `views` / `ui` / `quests` / `eras` / `fps` / `lod` / `viewLink` / `setLabelGroup` / `updateSceneAlt` / `GG` / `THREE`）。`window.__mark` / `window.__cap` 只在 `?seed=1` 下存在，用于定位随机数消耗。
 
 ## 四、坐标与内容约定（改之前先读）
 
@@ -114,6 +116,7 @@ body:  three.min.js → sky → water → weather → orbit → renderer
 ## 五、扩展要点（完整步骤见 architecture.md 第六节）
 
 - `GG.layout` 内部五段函数按 `frontCourt() → palaces() → defenses() → environs() → scatterLayer()` 顺序调用，**顺序不可调整**，否则 `?seed=1` 随机流变化、全部截图基线失效。新建筑放进对应分段，不要在 `return REG` 前临时追加。v3.4 例外只限**纯装饰、不进 REG** 的陈设（宫灯、园苑盆花 / 奇石 / 铺装）：这些放在 `scatterLayer()` 之后的 layout 尾部，用固定坐标 + `InstancedMesh`、零 `Math.random`，前序树位随机流逐位不变。
+- **电影画境资源必须在 `first-frame-done` 后创建**：`app.js` 先跑首帧、写随机流检查点，再调 `GG.Cinematic.ready()`。RT / quad / ShaderMaterial / 尘埃几何都会消耗 `Math.random`，提前到布局或首帧前会让 `rng-check.js` 的末位漂移。画境粒子用私有 LCG；`?still=1` 与低配默认关闭，以保住截图口径与软渲染性能。
 - 宫城建筑走 `HALL()`（内部辅助）→ `GG.build.createHall()` → `add()`；完整配置示例见 [architecture.md](docs/architecture.md)「加一座殿」。自定义 Group 没有导出的注册函数，要么在 `palace.js` 内调 `add(scene, g, cfg)`，要么按三件套手工设置 `userData` 再 `REG.push(g)` + `scene.add(g)`。
 - 城门 / 坛庙 / 三海走 `GG.city.build(scene, mark)`，天坛在 `tiantan.js` 内 `marks.push(...)` 后统一 flush；四合院、连排、街巷是实例化体块，不进索引。城内树位写进 `GG.city.treeSpots`，由 `scatterLayer()` 统一并入 `InstancedMesh`。
 - `GG.geo.xform(geo, opts)` 是几何变换的统一入口（内部 `clone()` 再烘矩阵）。不要对共享几何直接 `scale` / `applyMatrix4`，会改到所有引用者。
@@ -157,11 +160,11 @@ tools/release.sh <tag>         # 验证 → 人工检查关卡 → 分发包 →
 
 `verify.sh` 把 [ROADMAP.md](./ROADMAP.md) 变更控制章节的发版清单变成一条命令；静态档不需要浏览器与 GPU。加载顺序契约在 `tools/load-order.json`，改 `<script>` 顺序或新增模块必须同步它；文档数字由 `check-docs.js` 对 `stats.js --json` 校验。
 
-数据断言：`node tools/stats.js`（`--json` / `--plaques`）与 `node tools/search-check.js`（100 条）。改词条 / 挂载后跑前者并同步 README 状态表；改拼音、分类、导览站点、清单分组、`rel`、`js/search.js` 后跑后者。搜索断言直接 require `js/search.js`，**不要在测试里另写一套命中规则**；v3.2 起 `field` / `reason` 也在这里断言。`stats.js` 靠正则扫挂载写法，新增写法要同步脚本，否则静默漏计。
+数据断言：`node tools/stats.js`（`--json` / `--plaques`）与 `node tools/search-check.js`（111 条）。改词条 / 挂载后跑前者并同步 README 状态表；改拼音、分类、导览站点、清单分组、`rel`、`js/search.js` 后跑后者。搜索断言直接 require `js/search.js`，**不要在测试里另写一套命中规则**；v3.2 起 `field` / `reason` 也在这里断言。`stats.js` 靠正则扫挂载写法，新增写法要同步脚本，否则静默漏计。
 
-运行时探针：`tools/probe.sh pick | layers | stats | water | city | fps | v24 | v25 | entry | cards | tour | deepLink <q> | lod | env | quality`，另有 `node tools/file-check.js` 做 `file://` 直开模拟（**不是真人双击**）；逐项用途与 `q=` 的编码要求见 [dev-tooling.md](docs/dev-tooling.md) 第六节。`entry` 断言真实默认状态（前朝分组 / 中轴机位 / 折叠组头），`v25` 开头显式 `setLabelGroup('')` 回到「全部」以沿用 v2.5 口径，两者不要合并；`cards` 抽查 6 类信息卡，`tour` 逐站走完六宫线 / 京师线并核对转场弧线，`env` 检查跨档权重连续性与正午不混合，`quality` 按档位分支检查高 / 低配有效值（低配传 `q=quality=low%26weather=snow`）。转场出图用 `?transit=<路线>:<站号>:<进度>`（`tools/shot.sh "name:transit=outer:3:0.5"`），与 `start` / `tour` 互斥。整批追加参数用 `EXTRA_Q=`（低配十机位 / `noblend=1` 硬切对照），不要改默认十机位规格。截图回归：`tools/shot.sh <目录>` + `python3 tools/diff.py tools/baseline/v3.0 <目录>`，当前对照基准是 `tools/baseline/v3.0/`（Metal + `seed=1` + `still=1` + `time=noon`），结构 RMSE 阈值 2.0%；两套渲染后端不能跨后端逐像素比。`tools/visual-check.py` 的 `blend` / `white` 两个子命令分别量化 E12 阶跃与 E14 白屏，由 `verify.sh --visual` 调用。
+运行时探针：`tools/probe.sh pick | layers | stats | water | city | fps | v24 | v25 | entry | cards | tour | deepLink <q> | lod | env | quality`，另有 `node tools/file-check.js` 做 `file://` 直开模拟（**不是真人双击**）；逐项用途与 `q=` 的编码要求见 [dev-tooling.md](docs/dev-tooling.md) 第六节。`entry` 断言真实默认状态（前朝分组 / 中轴机位 / 折叠组头），`v25` 开头显式 `setLabelGroup('')` 回到「全部」以沿用 v2.5 口径，两者不要合并；`cards` 抽查 6 类信息卡，`tour` 逐站走完六宫线 / 京师线并核对转场弧线，`env` 检查跨档权重连续性与正午不混合，`quality` 按档位分支检查高 / 低配有效值（低配传 `q=quality=low%26weather=snow`）。转场出图用 `?transit=<路线>:<站号>:<进度>`（`tools/shot.sh "name:transit=outer:3:0.5"`），与 `start` / `tour` 互斥。整批追加参数用 `EXTRA_Q=`（低配十机位 / `noblend=1` 硬切对照），不要改默认十机位规格。截图回归：`tools/shot.sh <目录>` + `python3 tools/diff.py tools/baseline/v3.9 <目录>`，当前对照基准是 `tools/baseline/v3.9/`（Metal + `seed=1` + `still=1` + `time=noon`），结构 RMSE 阈值 2.0%；两套渲染后端不能跨后端逐像素比。`tools/visual-check.py` 的 `blend` / `white` 两个子命令分别量化 E12 阶跃与 E14 白屏，由 `verify.sh --visual` 调用。
 
-最低门槛：控制台无报错、`probe.sh pick` 无未命中、`search-check.js` 全绿；改 v2.4 三块交互补 `v24`，改搜索 / 标注 / 深链 / 无障碍补 `v25` 与 `deepLink`，改默认状态 / 主路径 / 清单折叠补 `entry`，改信息卡 / 示意图 / 互链补 `cards`，改导览字幕 / 转场 / 续播补 `tour`，改 `file://` 可运行性补 `file-check.js`，改 LOD / 代理 / 城市肌理补 `lod` + 十机位 RMSE，改环境贴图 / 昼夜档位补 `env` + 定点序列，改质量档 / 阴影 / DRS 补 `quality` + 低配十机位。单个探针看门狗默认 150 s（`PROBE_WATCHDOG=` 可覆盖）。`GG.errors` 收集脚本异常，页面顶部出现红色错误浮层时先修它。**任何改了布局期对象创建数量的提交，都必须用 `?seed=1` 的十机位 RMSE 反查树位是否漂移**（见第 13 / 17 条）。
+最低门槛：控制台无报错、`probe.sh pick` 无未命中、`search-check.js` 全绿；改 v2.4 三块交互补 `v24`，改搜索 / 标注 / 深链 / 无障碍补 `v25` 与 `deepLink`，改默认状态 / 主路径 / 清单折叠补 `entry`，改信息卡 / 示意图 / 互链补 `cards`，改导览字幕 / 转场 / 续播补 `tour`，改 `file://` 可运行性补 `file-check.js`，改 LOD / 代理 / 城市肌理补 `lod` + 十机位 RMSE，改环境贴图 / 昼夜档位补 `env` + 定点序列，改质量档 / 阴影 / DRS 补 `quality` + 低配十机位；改画境 / 后期 / 积雪着色补 `cinema` 与动态画面人工复核。单个探针看门狗默认 150 s（`PROBE_WATCHDOG=` 可覆盖）。`GG.errors` 收集脚本异常，页面顶部出现红色错误浮层时先修它。**任何改了布局期对象创建数量的提交，都必须用 `?seed=1` 的十机位 RMSE 反查树位是否漂移**（见第 13 / 17 条）。
 
 ## 九、易踩的坑
 
@@ -210,7 +213,7 @@ tools/release.sh <tag>         # 验证 → 人工检查关卡 → 分发包 →
 
 - **帧率**：`fps-v2.6.json` 是存档基线；r187 升级时做过 r149 / r187 同场次 A/B（42.4→44.1、35.7→36.7 fps），差在采样噪声内，**不覆盖基线、不作为性能结论**。60fps 只是交接口径。早期 `2830 draw call / 2.97 M 三角形` 来源机位已无法确认，以 `stats.js` / `probe.sh stats` 与 README 状态表为准。
 - **A5 前台窗口帧率复核未做**：headless 数字不等于前台读数；用 `WINDOWED=1 VIEWS=capital node tools/fps-bench.js` 单视图复核。v3.1 只补了 headless 模拟（Metal 43.5 / 37.3 fps，与 r187 同场次 A/B 44.1 / 36.7 在 ±5% 内，draw call 零回退；SwiftShader 0.6 fps），**不覆盖 v2.6 存档基线、也不算前台读数**，见 [release-checklist.md](docs/release-checklist.md)。
-- **截图基线**：当前基准 **`tools/baseline/v3.4/` 十张（Metal）**。v3.4 改了城门形制（`doors` / `plinthH` / `ramps` / 东西华门换工厂），布局期 `BufferGeometry` 数量必变、`?seed=1` 树位整体漂移，与 v3.0 已不可逐像素比，故按维护者拍板重拍新基线；`tools/verify.sh --visual` 与 `docs/dev-tooling.md` 的 diff 目标同步改指 v3.4。`v3.0` 及 `v2.4` / `v2.6` – `v2.9` 各十张保留作 Metal 历史对照，`v0.9` / `v1.2` / `v2.1` 是 SwiftShader 历史基线。r187 升级验收产物在 `tools/after/r187-final/`（对 v3.0 最大结构 RMSE 1.117%）。**跨 v3.4 的回归一律对新基线比，不要再拿 v3.0 的数字当阈值结论**。
+- **截图基线**：当前基准 **`tools/baseline/v3.9/` 十张（Metal）**。v3.9 因午门 / 神武门对准墙线、四墙堞墙翻面重拍；v3.8 因 v3.7 树形 / 水面 / 桥券改动与导航按钮布局变化重拍；v3.4 改了城门形制（`doors` / `plinthH` / `ramps` / 东西华门换工厂），布局期 `BufferGeometry` 数量必变、`?seed=1` 树位整体漂移，与 v3.0 已不可逐像素比，故按维护者拍板重拍新基线；`tools/verify.sh --visual` 与 `docs/dev-tooling.md` 的 diff 目标当时改指 v3.4，先改指 v3.8、现再改指 v3.9。`v3.8` / `v3.0` 及 `v2.4` / `v2.6` – `v2.9` 各十张保留作 Metal 历史对照，`v0.9` / `v1.2` / `v2.1` 是 SwiftShader 历史基线。r187 升级验收产物在 `tools/after/r187-final/`（对 v3.0 最大结构 RMSE 1.117%）。**跨 v3.9 的回归一律对新基线比，不要再拿 v3.0 / v3.4 / v3.8 的数字当阈值结论**。
 - **版本号**：已打 `v3.0`，另叠加一次不占内容版本号的 r149 → r187 引擎升级；`tools/vendor.json` 是引擎版本唯一来源。
 - **人工验收**：A1 / A5 / `file://` 直开按 [release-checklist.md](docs/release-checklist.md) 以人工检查处理，结果以记录栏为准，自动化部分由 `verify.sh` 闭环。v3.1 按维护者指令用 `entry` 探针 / `fps-bench.js` 模拟档 / `file-check.js` 做了**模拟**，三张人工记录栏仍为空白；模拟不能代为打勾。v3.2 / v3.3 本身没有真人验收项，但 v3.1 的人工门槛未关闭，**v3.1 / v3.2 / v3.3 / v3.4 都未打 tag**，也不生成 `dist/`。
 - **v3.3 帧率口径**：`fps-v3.3.json` 的 `capital` 60.1 fps 触发「疑似 headless rAF 空转」告警，不作帧率基线；硬指标只看 draw call / 三角形。SwiftShader 自动低配档仍 0.6 fps（`still=1` 冻结 DRS，测不到动态降倍率收益），**低配档让极端软渲染走完导览的目标未达成**，见 [release-checklist.md](docs/release-checklist.md)。

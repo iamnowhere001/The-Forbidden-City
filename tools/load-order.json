@@ -4,12 +4,14 @@
     "js/debug.js",
     "js/config.js",
     "js/i18n.js",
+    "js/util.js",
     "js/vendor/three.min.js",
     "js/sky.js",
     "js/water.js",
     "js/weather.js",
     "js/orbit.js",
     "js/renderer.js",
+    "js/cinematic.js",
     "js/views.js",
     "js/labels.js",
     "js/picking.js",
@@ -30,13 +32,18 @@
     "js/quests.js",
     "js/eras.js",
     "js/fps.js",
+    "js/plan-palaces.js",
     "js/palace.js",
+    "js/flora.js",
     "js/app.js"
   ],
   "vendor": "js/vendor/three.min.js",
   "last": "js/app.js",
   "rules": [
     { "before": "js/debug.js", "after": "js/config.js", "why": "错误浮层要尽早安装，脚本加载阶段的异常也要抓到" },
+    { "before": "js/util.js", "after": "js/ui.js", "why": "ui.js 的 esc 与已阅存取来自 GG.util（v3.5 C1）" },
+    { "before": "js/util.js", "after": "js/quests.js", "why": "quests.js 的清单完成态读写来自 GG.util" },
+    { "before": "js/util.js", "after": "js/eras.js", "why": "eras.js 的 esc 来自 GG.util" },
     { "before": "js/config.js", "after": "js/renderer.js", "why": "GG.CONFIG 由 config.js 挂出" },
     { "before": "js/config.js", "after": "js/views.js", "why": "机位表只有 CONFIG.views 一份" },
     { "before": "js/vendor/three.min.js", "after": "js/sky.js", "why": "THREE 全局要在任何渲染模块之前就绪" },
@@ -45,10 +52,12 @@
     { "before": "js/textures.js", "after": "js/buildings.js", "why": "buildings.js 依赖 GG.getTextures()" },
     { "before": "js/geo.js", "after": "js/buildings.js", "why": "GG.geo 是建筑工厂的几何原语" },
     { "before": "js/buildings.js", "after": "js/palace.js", "why": "palace.js 依赖 GG.build" },
+    { "before": "js/plan-palaces.js", "after": "js/palace.js", "why": "palace.js 的 palaces() 调 GG.planPalaces（v3.5 C8）；它自己在调用期才碰 GG.build，加载期只挂函数" },
     { "before": "js/city.js", "after": "js/palace.js", "why": "palace.js 依赖 GG.city" },
     { "before": "js/tiantan.js", "after": "js/palace.js", "why": "palace.js 依赖 GG.tiantan" },
     { "before": "js/data/info.js", "after": "js/palace.js", "why": "palace.js 依赖 GG.INFO" },
     { "before": "js/data/quests.js", "after": "js/quests.js", "why": "清单面板读 GG.QUESTS" },
-    { "before": "js/data/eras.js", "after": "js/eras.js", "why": "朝代面板读 GG.ERAS" }
+    { "before": "js/data/eras.js", "after": "js/eras.js", "why": "朝代面板读 GG.ERAS" },
+    { "before": "js/palace.js", "after": "js/flora.js", "why": "flora.js 用 GG.build.MAT，须在 palace.js 之后加载；它只挂 decorate()、不参与布局，故必须在 app.js 之前就位" }
   ]
 }

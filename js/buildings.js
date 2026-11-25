@@ -7,57 +7,139 @@
 
   let MAT = null;
 
+  const CINEMA_SURFACES = {
+    tile: [0.42, 0.16], tileGreen: [0.4, 0.18], tileBlue: [0.48, 0.14],
+    tileCap: [0.2, 0.3], tileCapYellow: [0.38, 0.18],
+    tileCapGreen: [0.2, 0.3], tileCapBlue: [0.2, 0.3], tileGray: [0.12, 0.5],
+    tileBlack: [0.3, 0.2], tileEndGreen: [0.5, 0.12], ridgeGreen: [0.45, 0.3],
+    column: [0.24, 0.28]
+  };
+
+  function addSnowCover(mat) {
+    const cover = { value: GG.weather && GG.weather.name === 'snow' ? 1 : 0 };
+    mat.userData.snowCover = cover;
+    mat.onBeforeCompile = (shader) => {
+      shader.uniforms.snowCover = cover;
+      shader.vertexShader = 'varying vec3 vSnowNormal;\n' + shader.vertexShader.replace(
+        '#include <beginnormal_vertex>',
+        `#include <beginnormal_vertex>
+        vec3 snowNormal = objectNormal;
+        #ifdef USE_INSTANCING
+          snowNormal = mat3(instanceMatrix) * snowNormal;
+        #endif
+        vSnowNormal = normalize(mat3(modelMatrix) * snowNormal);`
+      );
+      shader.fragmentShader = 'uniform float snowCover;\nvarying vec3 vSnowNormal;\n' +
+        shader.fragmentShader.replace('#include <map_fragment>',
+          `#include <map_fragment>
+          float snowFacing = smoothstep(0.08, 0.62, normalize(vSnowNormal).y);
+          float snowGrain = dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722));
+          vec3 snowColor = vec3(0.80, 0.88, 0.96) * (0.84 + snowGrain * 0.16);
+          diffuseColor.rgb = mix(diffuseColor.rgb, snowColor, snowCover * snowFacing * 0.94);`);
+    };
+    mat.customProgramCacheKey = () => 'palace-snow-cover-v1';
+  }
+
+  function surface(params, clearcoat, roughness, snow) {
+    const mat = GG.Cinematic && GG.Cinematic.enabled
+      ? new THREE.MeshPhysicalMaterial(Object.assign({}, params, {
+        clearcoat: clearcoat || 0,
+        clearcoatRoughness: roughness == null ? 0.2 : roughness
+      }))
+      : new THREE.MeshStandardMaterial(params);
+    if (snow && GG.Cinematic && GG.Cinematic.enabled) addSnowCover(mat);
+    return mat;
+  }
+
+  function upgradeCinematic(scene) {
+    if (!MAT || !scene) return;
+    const swap = new Map();
+    for (const key of Object.keys(CINEMA_SURFACES)) {
+      const old = MAT[key];
+      if (!old || old.isMeshPhysicalMaterial) continue;
+      const coat = CINEMA_SURFACES[key];
+      const next = new THREE.MeshPhysicalMaterial();
+      THREE.MeshStandardMaterial.prototype.copy.call(next, old);
+      next.defines = { STANDARD: '', PHYSICAL: '' };
+      next.clearcoat = coat[0];
+      next.clearcoatRoughness = coat[1];
+      if (key !== 'column') addSnowCover(next);
+      MAT[key] = next;
+      swap.set(old, next);
+    }
+    if (!swap.size) return;
+    scene.traverse((obj) => {
+      if (!obj.material) return;
+      obj.material = Array.isArray(obj.material)
+        ? obj.material.map((mat) => swap.get(mat) || mat)
+        : swap.get(obj.material) || obj.material;
+    });
+    swap.forEach((_next, old) => old.dispose());
+  }
+
   function buildMaterials() {
     if (MAT) return MAT;
     const t = GG.getTextures();
     MAT = {
-      tile: new THREE.MeshStandardMaterial({
+      tile: surface({
         map: t.tile, bumpMap: t.tileBump, bumpScale: 0.62, vertexColors: true,
         color: 0xb29b72, roughness: 0.7, metalness: 0.06
-      }),
-      tileGreen: new THREE.MeshStandardMaterial({
+      }, 0.42, 0.16, true),
+      tileGreen: surface({
         map: t.tileGreen, bumpMap: t.tileBumpGreen, bumpScale: 0.65, vertexColors: true,
         roughness: 0.7, metalness: 0.05
-      }),
+      }, 0.4, 0.18, true),
       /* 蓝琉璃：天坛祈谷坛 / 圜丘坛的正色，只有坛庙能用 */
-      tileBlue: new THREE.MeshStandardMaterial({
+      tileBlue: surface({
         map: t.tileBlue, bumpMap: t.tileBump, bumpScale: 0.6, vertexColors: true,
         roughness: 0.54, metalness: 0.1
-      }),
-      tileEndBlue: new THREE.MeshStandardMaterial({
+      }, 0.48, 0.14, true),
+      tileEndBlue: surface({
         color: 0x2c5f9c, roughness: 0.48, metalness: 0.14
-      }),
+      }, 0.5, 0.12),
       /* 墙帽 / 院墙压顶：不参与屋面顶点着色的绿琉璃 */
-      tileCap: new THREE.MeshStandardMaterial({
+      tileCap: surface({
         map: t.tileGreen, bumpMap: t.tileBumpGreen, bumpScale: 0.5,
         color: 0x6d8a6a, roughness: 0.72, metalness: 0.05
-      }),
+      }, 0.2, 0.3, true),
       /* 黄琉璃压顶：宫墙、皇城、院墙的正色。紫禁城的红墙一律压黄琉璃瓦，
          绿琉璃只给皇子居所与坛庙 */
-      tileCapYellow: new THREE.MeshStandardMaterial({
+      tileCapYellow: surface({
         map: t.tile, bumpMap: t.tileBump, bumpScale: 0.45,
         color: 0xbda872, roughness: 0.7, metalness: 0.06
-      }),
+      }, 0.38, 0.18, true),
       /* 瓦当 / 滴水：檐口的一圈圆瓦头。贴图在这么小的圆面上会糊成
          一团，改用纯釉色，靠几何轮廓读出"一排瓦头" */
-      tileEnd: new THREE.MeshStandardMaterial({
+      tileEnd: surface({
         color: 0xc8a545, roughness: 0.52, metalness: 0.14
-      }),
+      }, 0.5, 0.12),
+      /* 灰筒瓦城楼 / 文渊阁的绿剪边与黑瓦：京师城门是灰瓦绿檐，
+         文渊阁是黑瓦绿剪边；两者都不该沿用宫殿的黄琉璃。 */
+      tileBlack: surface({
+        map: t.tileGray, bumpMap: t.tileBumpGray, bumpScale: 0.5,
+        color: 0x3b3f42, roughness: 0.56, metalness: 0.1, vertexColors: true
+      }, 0.3, 0.2, true),
+      tileEndGreen: surface({
+        color: 0x3f7350, roughness: 0.5, metalness: 0.12
+      }, 0.5, 0.12),
+      ridgeGreen: surface({
+        color: 0x2e6b4a, roughness: 0.6, metalness: 0.14
+      }, 0.45, 0.3),
       /* 绿琉璃压顶：坛庙墙帽用，不带顶点色（墙面几何没有 color 属性） */
-      tileCapGreen: new THREE.MeshStandardMaterial({
+      tileCapGreen: surface({
         map: t.tileGreen, bumpMap: t.tileBumpGreen, bumpScale: 0.5,
         color: 0x7d9a72, roughness: 0.72, metalness: 0.05
-      }),
+      }, 0.2, 0.3, true),
       /* 蓝琉璃压顶：天坛内外坛墙、祈谷坛内壝、圜丘壝墙 */
-      tileCapBlue: new THREE.MeshStandardMaterial({
+      tileCapBlue: surface({
         map: t.tileBlue, bumpMap: t.tileBump, bumpScale: 0.5,
         color: 0xa9bed6, roughness: 0.6, metalness: 0.08
-      }),
+      }, 0.2, 0.3, true),
       /* 灰筒瓦：胡同四合院与城墙顶。不吃顶点色，颜色差异走 instanceColor */
-      tileGray: new THREE.MeshStandardMaterial({
+      tileGray: surface({
         map: t.tileGray, bumpMap: t.tileBumpGray, bumpScale: 0.5,
         color: 0xa9a9a1, roughness: 0.9, metalness: 0.02
-      }),
+      }, 0.12, 0.5, true),
       /* 灰砖：四合院院墙、影壁、城门城台 */
       brick: new THREE.MeshStandardMaterial({
         map: t.brickGray, bumpMap: t.brickGray, bumpScale: 0.22,
@@ -83,13 +165,14 @@
       wallPlain: new THREE.MeshStandardMaterial({
         color: 0x9c2b1e, roughness: 0.94, metalness: 0.0
       }),
-      column: new THREE.MeshStandardMaterial({
-        color: 0x5e221a, roughness: 0.78, metalness: 0.04
-      }),
+      column: surface({
+        color: 0x5e221a, roughness: 0.58, metalness: 0.04
+      }, 0.24, 0.28),
       lattice: new THREE.MeshStandardMaterial({
         map: t.lattice, roughness: 0.75, metalness: 0.12,
-        /* 窗纸透光：白天 intensity 为 0，入夜后由 Stage.setSun 拉到 0.85 */
-        emissive: 0xffb35c, emissiveMap: t.lattice, emissiveIntensity: 0
+        /* 窗纸透光：白天 intensity 为 0，入夜后由 Stage.setSun 拉到 0.85。
+           v3.5 C4：颜色读 CONFIG.day.windowGlow，不再抄一份字面值。 */
+        emissive: GG.CONFIG.day.windowGlow, emissiveMap: t.lattice, emissiveIntensity: 0
       }),
       /* 次要殿宇的窗纸：同一张贴图，夜间自发光上限更低（B14 夜窗分级） */
       latticeDim: null,
@@ -157,6 +240,9 @@
     MAT.tileBlue.envMapIntensity = 0.46;
     MAT.tileCapBlue.envMapIntensity = 0.4;
     MAT.tileEndBlue.envMapIntensity = 0.5;
+    MAT.tileBlack.envMapIntensity = 0.3;
+    MAT.tileEndGreen.envMapIntensity = 0.45;
+    MAT.ridgeGreen.envMapIntensity = 0.45;
     MAT.ridgeBlue.envMapIntensity = 0.45;
     MAT.tileCap.envMapIntensity = 0.38;
     MAT.tileEnd.envMapIntensity = 0.5;
@@ -236,11 +322,17 @@
     const eave = cfg.eave == null ? Math.max(1.7, Math.min(W, D) * 0.085) : cfg.eave;
     const roofH = cfg.roofH == null ? Math.max(3.0, Math.min(W, D) * 0.38) : cfg.roofH;
     const style = cfg.style || 'hip';
-    /* 屋面三色：黄（宫城）、绿（皇子居所 / 斋宫）、蓝（天坛坛庙）。
-       蓝瓦的瓦当、屋脊也必须是蓝的，混用金活会把坛庙读成宫殿。 */
-    const tileMat = cfg.blue ? M.tileBlue : cfg.green ? M.tileGreen : M.tile;
-    const ridgeMat = cfg.blue ? M.ridgeBlue : M.ridge;
-    const endMat = cfg.blue ? M.tileEndBlue : M.tileEnd;
+    /* 屋面五色：黄（宫城）、绿（皇子居所 / 斋宫）、蓝（天坛坛庙）、
+       灰（京师城门）、黑（文渊阁）。灰瓦配绿瓦当、黑瓦配绿脊，
+       对应「灰筒瓦绿剪边」与「黑琉璃瓦绿剪边」；不混用金脊。 */
+    const tileMat = cfg.blue ? M.tileBlue
+      : cfg.grayTile ? M.tileGray
+        : cfg.blackTile ? M.tileBlack
+          : cfg.green ? M.tileGreen : M.tile;
+    const ridgeMat = cfg.blue ? M.ridgeBlue
+      : cfg.blackTile ? M.ridgeGreen : M.ridge;
+    const endMat = cfg.blue ? M.tileEndBlue
+      : cfg.grayTile || cfg.blackTile ? M.tileEndGreen : M.tileEnd;
     const tierN = cfg.tiers == null ? 1 : cfg.tiers;
     const tierH = cfg.tierH == null ? Math.max(1.4, H * 0.16) : cfg.tierH;
     const dbl = !!cfg.double;
@@ -1072,41 +1164,67 @@
     }
 
     /* 门洞。cfg.doorSpec 给的是实测尺寸（天安门中门 8.82 × 5.25），
-       不给就按城台宽度推一个旧口径。 */
+       不给就按城台宽度推一个旧口径。
+       v3.10：旧版只在城台 +Z 面贴一块黑板，从宫内 / 背面看城台是整堵
+       实墙，没有门洞。改成薄盒贯穿城台进深，正反两面都露出券洞，
+       四个侧面埋在城台体内；券脸仍只做在朝外一面，与匾额同侧。
+       对象种类与数量不变（PlaneGeometry → BoxGeometry），随机流不漂。 */
     const doorSpec = cfg.doorSpec;
     const nDoor = doorSpec ? doorSpec.length : (cfg.doors || 3);
+    /* activeDoors 只控制「看得见几座门洞」，几何仍按 nDoor 全建。
+       京师内城 / 外城城台正中只有一座券门，但若少建几何，布局期
+       generateUUID 次数会变、?seed=1 的树位整体漂移；所以多余门洞
+       照建、只置 visible=false。 */
+    const activeDoors = cfg.activeDoors == null ? nDoor : Math.max(1, cfg.activeDoors);
     for (let i = 0; i < nDoor; i++) {
       const spec = doorSpec ? doorSpec[i] : null;
       const dw = spec ? spec.w : (i === Math.floor(nDoor / 2) ? baseW * 0.13 : baseW * 0.1);
       const dh = spec ? spec.h : baseH * 0.62;
       const x = spec ? spec.x : (i - (nDoor - 1) / 2) * baseW * 0.22;
+      const visible = activeDoors >= nDoor || i === Math.floor(nDoor / 2);
       const door = new THREE.Mesh(
-        new THREE.PlaneGeometry(dw, dh),
+        new THREE.BoxGeometry(dw, dh, baseD + 0.12),
         new THREE.MeshStandardMaterial({ color: 0x1a0f0a, roughness: 1 })
       );
-      door.position.set(x, plinthH + dh / 2, baseD / 2 + 0.06);
+      door.position.set(x, plinthH + dh / 2, 0);
+      door.visible = visible;
       group.add(door);
-      // 门洞券脸
+      // 门洞券脸（朝外一面）
       const arch = new THREE.Mesh(
         new THREE.RingGeometry(dw * 0.5, dw * 0.62, 12, 1, 0, Math.PI),
         M.stone
       );
       arch.position.set(x, plinthH + dh, baseD / 2 + 0.08);
+      arch.visible = visible;
       group.add(arch);
     }
 
-    /* 马道：城台东西两侧的登城梯道，俗称百级。
+    /* 马道：城台两侧的登城道，俗称百级。
        天安门城台"长 120 米"是把两侧马道算进去的 —— 城台本体约 72 m，
-       加两侧各 24 m 才是 120 m。没有马道的城台从侧面看就是一口箱子。 */
+       加两侧各 24 m 才是 120 m。没有马道的城台从侧面看就是一口箱子。
+       v3.10：旧版沿进深（局部 Z）摆，等于从城墙外侧穿墙而过，顶端
+       离台侧还差 0.2 m。改成沿城墙方向从城内地面升至台侧，高端
+       齐城台顶；cfg.ramps.side 指定城内在哪一侧（门洞朝外的反面）。
+       v3.11：布局期仍建 34 级草稿 —— G.stairsGeometry 每级要 new 三次
+       几何，改级数会挪动 ?seed=1 的树位与 14 个检查点。草稿标 noMerge
+       留在组里，首帧封账后由 refineGateRamps() 换成按史料细化的百级
+       台阶（踏面 0.24 m、级高 ≤ 0.15 m）并补两侧宇墙。 */
     if (cfg.ramps) {
       const rw = cfg.ramps.w || 9;
       const rl = cfg.ramps.len || baseD;
+      const inside = cfg.ramps.side || -1;
+      const rise = baseH + plinthH;
+      const steps = 34;
       for (const sx of [-1, 1]) {
-        const st = G.stairsGeometry(rw, baseH + plinthH, 34, rl, 's');
+        const st = G.stairsGeometry(rw, rise, steps, rl, 's');
         const sm = new THREE.Mesh(st, cfg.rampMat || M.brick);
-        sm.position.set(sx * (baseW / 2 + rw / 2 + 0.2), 0, -baseD / 2);
+        sm.position.set(sx * baseW / 2, 0, inside * (baseD / 2 + rw / 2 + 0.2));
+        sm.rotation.y = sx * Math.PI / 2;
         sm.castShadow = true;
         sm.receiveShadow = true;
+        /* 草稿必须躲过静态合批，否则首帧后没法原位替换 */
+        sm.userData.noMerge = true;
+        sm.userData.rampDraft = { rw, rl, rise, inside, sx, rampMat: cfg.rampMat || null };
         group.add(sm);
       }
     }
@@ -1126,7 +1244,9 @@
       eave: Math.max(1.6, mainD * 0.16),
       info: cfg.info,
       plaque: cfg.plaque,
-      dimWin: cfg.dimWin
+      dimWin: cfg.dimWin,
+      grayTile: cfg.grayTile,
+      blackTile: cfg.blackTile
     });
     hall.position.y = plinthH + baseH + 2.2;
     group.add(hall);
@@ -1568,20 +1688,51 @@
      树（松 / 柏）—— 两种树形，供实例化混植
      ============================================================ */
   function treeGeometries() {
-    // 松：挺拔，塔状分层树冠
-    const pTrunk = [G.xform(new THREE.CylinderGeometry(0.3, 0.52, 5.0, 6), { y: 2.5 })];
-    const pLeaf = [];
-    for (let i = 0; i < 4; i++) {
-      const r = 3.35 - i * 0.62;
-      const h = 3.8 - i * 0.4;
-      pLeaf.push(G.xform(new THREE.ConeGeometry(r, h, 9), { y: 4.9 + i * 1.95, ry: i * 0.55 }));
-    }
-    const pTop = [G.xform(new THREE.ConeGeometry(1.05, 2.3, 8), { y: 12.4 })];
+    /* v3.7：打破旧版「等距锥层」的圣诞树感。
+       硬约束——geometry 创建次数与 v3.4 完全相同（9 个），Math.random
+       消耗逐位不变；形态差异只来自参数与确定性顶点扰动（零随机），
+       所以 ?seed=1 的树位、旋转与着色全部不漂移。
+       冠缘参差用 sin(角度) 组合，不用随机；共享顶点扰动一致，锥尖不动。 */
+    const wobble = (g, amp, freq) => {
+      const p = g.attributes.position;
+      for (let i = 0; i < p.count; i++) {
+        const x = p.getX(i), y = p.getY(i), z = p.getZ(i);
+        const a = Math.atan2(z, x);
+        const k = 1 + amp * (
+          Math.sin(a * freq + i * 0.61) * 0.62 +
+          Math.sin(a * (freq + 2) - i * 1.17) * 0.38
+        );
+        p.setXYZ(i, x * k, y, z * k);
+      }
+      p.needsUpdate = true;
+      g.computeVertexNormals();
+      return g;
+    };
 
-    // 柏：细高紧凑，锥形冠
-    const cTrunk = [G.xform(new THREE.CylinderGeometry(0.24, 0.4, 3.4, 6), { y: 1.7 })];
-    const cLeaf = [G.xform(new THREE.ConeGeometry(1.75, 7.4, 8), { y: 5.4 })];
-    const cTop = [G.xform(new THREE.ConeGeometry(0.95, 5.0, 7), { y: 9.6 })];
+    // 松：挺拔，塔状分层树冠 —— 层不等距、冠幅不等比、冠缘参差、层心微偏
+    const pTrunk = [G.xform(new THREE.CylinderGeometry(0.28, 0.55, 5.2, 6), { y: 2.6, ry: 0.4 })];
+    const pLeaf = [];
+    const pineLayers = [
+      { r: 3.55, h: 3.4, y: 4.75, sx: 1.06, sz: 0.93, x: 0.10, z: -0.08, ry: 0.22, seg: 9 },
+      { r: 3.00, h: 3.5, y: 6.62, sx: 0.94, sz: 1.07, x: -0.14, z: 0.11, ry: 0.95, seg: 8 },
+      { r: 2.38, h: 3.0, y: 8.48, sx: 1.08, sz: 0.95, x: 0.16, z: -0.12, ry: 1.73, seg: 8 },
+      { r: 1.68, h: 2.7, y: 10.16, sx: 0.96, sz: 1.05, x: -0.09, z: 0.07, ry: 2.40, seg: 7 }
+    ];
+    for (const L of pineLayers) {
+      pLeaf.push(wobble(G.xform(new THREE.ConeGeometry(L.r, L.h, L.seg), {
+        x: L.x, y: L.y, z: L.z, sx: L.sx, sz: L.sz, ry: L.ry
+      }), 0.11, 5));
+    }
+    const pTop = [wobble(G.xform(new THREE.ConeGeometry(0.98, 2.5, 8), { y: 11.9, ry: 0.5 }), 0.08, 4)];
+
+    // 柏：细高紧凑，收分两段不再等锥
+    const cTrunk = [G.xform(new THREE.CylinderGeometry(0.22, 0.42, 3.5, 6), { y: 1.75 })];
+    const cLeaf = [wobble(G.xform(new THREE.ConeGeometry(1.68, 7.6, 9), {
+      y: 5.35, sx: 0.94, sz: 1.08
+    }), 0.09, 5)];
+    const cTop = [wobble(G.xform(new THREE.ConeGeometry(0.88, 5.2, 7), {
+      y: 9.7, sx: 1.06, sz: 0.95, ry: 0.7
+    }), 0.07, 4)];
 
     return {
       pine: { trunk: G.merge(pTrunk), leaf: G.merge(pLeaf), top: G.merge(pTop) },
@@ -1589,10 +1740,83 @@
     };
   }
 
+  /* ============================================================
+     登城台阶的细部替换 —— 首帧之后，随机流封账之后
+     ------------------------------------------------------------
+     史料依据（三处，互相补充而不是互相替代）：
+     ① 故宫博物院《马道》词条：「建于城台内侧的漫坡道，一般为左右
+        对称。坡道表面为陡砖砌法，利用砖的棱面形成涩脚，俗称『礓礤』，
+        便于马匹、车辆上下。」—— 马道的正制是缓坡，不是陡台阶。
+     ② 张雅平、范暄《紫禁城东华门马道的分析研究》（故宫博物院）：
+        实测东华门两侧「两跑礓礓马道，中设一缓台」，上侧坡度约 12°、
+        下侧约 13°；上口宽约 8.0 m、下口宽约 6.1 m，上宽下窄；
+        两侧宇墙内侧高 925 mm、厚 480 mm。文中并记午门 / 神武门马道
+        「部分礓礓改成台阶」，西华门已拆，只东华门保存原做法。
+     ③ 天安门「城台东西两侧各有一条长达百级、供上下城楼用的梯道，
+        俗称马道」，城台本体 72 m + 两侧各 24 m 才是「长 120 米」。
+        14.59 m ÷ 100 级 ≈ 0.146 m/级，踏面 24 m ÷ 100 ≈ 0.24 m，
+        正好是「百级」的常规做法。
+
+     因此按③把布局期的 34 级草稿换成百级台阶（踏面 0.24 m、
+     级高 ≤ 0.15 m，保留 G.stairsGeometry 自带的垂带石），并按②
+     补两侧宇墙 0.925 m 高 / 0.48 m 厚。①的礓礤缓坡是另一类形制，
+     本模型只在注释里标出，不把天安门的百级梯道误做成 12° 漫坡。
+
+     ⚠️ 必须在 __mark('first-frame-done') 之后调用：这里 new 出来的
+     几何会消耗 Math.random，放到布局期会挪走 ?seed=1 的树位。 */
+  function refineGateRamps(scene) {
+    if (!scene || scene.userData.rampsRefined) return 0;
+    scene.userData.rampsRefined = true;
+    const MM = buildMaterials();
+    const drafts = [];
+    scene.traverse((o) => {
+      if (o.userData && o.userData.rampDraft) drafts.push(o);
+    });
+    for (const draft of drafts) {
+      const spec = draft.userData.rampDraft;
+      const parent = draft.parent;
+      if (!parent) continue;
+      /* 百级：踏面 0.24 m；级高由城台总高均摊，天安门 ≈ 0.146 m */
+      const steps = Math.max(24, Math.round(spec.rl / 0.24));
+      const holder = new THREE.Group();
+      holder.position.copy(draft.position);
+      holder.rotation.copy(draft.rotation);
+      const stairs = new THREE.Mesh(
+        G.stairsGeometry(spec.rw, spec.rise, steps, spec.rl, 's'),
+        spec.rampMat || MM.brick
+      );
+      stairs.castShadow = true;
+      stairs.receiveShadow = true;
+      holder.add(stairs);
+
+      /* 两侧宇墙：东华门实测内侧高 925 mm、厚 480 mm，顺坡砌。
+         垂带石外侧起砌，不压在踏面上。 */
+      const ang = Math.atan2(spec.rise, spec.rl);
+      const slopeLen = Math.hypot(spec.rise, spec.rl) + 0.6;
+      for (const side of [-1, 1]) {
+        const wall = new THREE.Mesh(
+          G.box(0.48, 0.925, slopeLen, {
+            x: side * (spec.rw / 2 + 0.36 + 0.24),
+            y: spec.rise / 2 + 0.925 / 2,
+            z: spec.rl / 2,
+            rx: ang
+          }), MM.brick
+        );
+        wall.castShadow = true;
+        wall.receiveShadow = true;
+        holder.add(wall);
+      }
+      parent.add(holder);
+      parent.remove(draft);
+      if (draft.geometry) draft.geometry.dispose();
+    }
+    return drafts.length;
+  }
+
   GG.build = {
     buildMaterials, createHall, createGateTower, createPavilion,
     createCorridor, createWall, createRamp, treeGeometries, createBronzeSet,
-    groundMaterial,
+    groundMaterial, upgradeCinematic, refineGateRamps,
     get MAT() { return MAT; }
   };
 })();

@@ -18,7 +18,7 @@
     uniform vec3 sunDir; uniform vec3 sunColor;
     uniform vec3 moonDir; uniform vec3 moonColor;
     uniform float uTime; uniform float cloudAmt;
-    uniform float uNight;
+    uniform float uNight; uniform float uCinema;
     varying vec3 vDir;
 
     float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123); }
@@ -95,11 +95,33 @@
       c += sunColor * pow(sd, 9.0) * 0.20 * sunVis;
       c += sunColor * pow(sd, 2.0) * 0.05 * sunVis;
 
+      if (uCinema > 0.5) {
+        float horizonGlow = exp(-abs(h) * 7.5) * pow(sd, 5.0);
+        c += sunColor * horizonGlow * 0.23 * sunVis;
+        float aureole = pow(sd, 24.0) * smoothstep(-0.08, 0.22, h);
+        c = mix(c, c + sunColor * vec3(0.34, 0.25, 0.15), aureole * 0.34 * sunVis);
+        float band = exp(-pow(d.x * 0.58 + d.z * 0.76 + d.y * 0.22, 2.0) * 90.0);
+        float milk = fbm(d.xz * 5.0 + d.y * 2.0) * band;
+        c += vec3(0.16, 0.19, 0.27) * milk * nightAmt * 0.22;
+      }
+
       /* ---------- 云：夜里压暗、减量 ---------- */
       if (h > 0.002) {
         vec2 p = d.xz / (h + 0.16);
-        float n = fbm(p * 0.55 + vec2(uTime * 0.0035, uTime * 0.0012)) * 0.72
-                + fbm(p * 1.90 + vec2(-uTime * 0.006, 3.7)) * 0.38;
+        float n;
+        float detail;
+        if (uCinema > 0.5) {
+          float warp = fbm(p * 0.24 + vec2(uTime * 0.002, 4.2));
+          n = fbm(p * 0.55 + warp * 1.35 + vec2(uTime * 0.0035, uTime * 0.0012)) * 0.76
+            + fbm(p * 1.85 + vec2(-uTime * 0.006, 3.7)) * 0.34;
+          detail = fbm(p * 3.2 + warp * 0.8 + vec2(8.3, -uTime * 0.002));
+          float cirrus = smoothstep(0.57, 0.8, fbm(p * vec2(0.32, 2.7) + vec2(uTime * 0.005, 9.1)));
+          c = mix(c, mix(vec3(0.73, 0.77, 0.82), sunColor, pow(sd, 8.0) * 0.45), cirrus * 0.24 * (1.0 - uNight));
+        } else {
+          n = fbm(p * 0.55 + vec2(uTime * 0.0035, uTime * 0.0012)) * 0.72
+            + fbm(p * 1.90 + vec2(-uTime * 0.006, 3.7)) * 0.38;
+          detail = n;
+        }
         float dens = smoothstep(0.46, 0.88, n);
         dens *= smoothstep(0.0, 0.10, h) * cloudAmt * (1.0 - uNight * 0.55);
         vec3 lit = vec3(0.52, 0.56, 0.64);
@@ -107,7 +129,9 @@
         // 夜云只留月光冷灰，不跟着太阳变色
         lit = mix(lit, vec3(0.10, 0.12, 0.17), uNight);
         hi = mix(hi, vec3(0.34, 0.38, 0.46), uNight);
-        vec3 cc = mix(lit, hi, smoothstep(0.2, 0.95, dens));
+        float silver = uCinema * smoothstep(0.35, 0.72, n) * (1.0 - smoothstep(0.6, 0.86, detail));
+        hi += sunColor * silver * pow(sd, 4.0) * 0.75 * (1.0 - uNight);
+        vec3 cc = mix(lit, hi, smoothstep(0.2, 0.95, dens) + silver * 0.22);
         cc = mix(cc, mix(sunColor, moonColor, uNight), pow(sd, 2.5) * 0.4);
         c = mix(c, cc, dens * 0.94);
       }
@@ -134,7 +158,8 @@
         moonColor: { value: new THREE.Color(0xdfe8ff) },
         uTime: { value: 0 },
         cloudAmt: { value: 0.88 },
-        uNight: { value: 0 }
+        uNight: { value: 0 },
+        uCinema: { value: 0 }
       },
       vertexShader: VERT,
       fragmentShader: FRAG,

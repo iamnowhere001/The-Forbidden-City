@@ -5,6 +5,8 @@
    ============================================================ */
 (function () {
   const GG = (window.GG = window.GG || {});
+  /* v3.5 C1：转义统一在 js/util.js */
+  const esc = (s) => GG.util.esc(s);
 
   function Eras(opts) {
     this.findEntry = opts.findEntry || function () {};
@@ -153,12 +155,6 @@
       text: this.t(c[this.id]) + '　' + this.t(c.source)
     };
   };
-
-  function esc(s) {
-    return String(s).replace(/[&<>"]/g, (c) => (
-      { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]
-    ));
-  }
 
   GG.Eras = Eras;
 })();

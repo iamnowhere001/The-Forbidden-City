@@ -112,7 +112,7 @@ run_probe() {
 printf '验证（ROOT=%s）\n\n' "$ROOT"
 printf '静态档\n'
 run "JS 语法：node --check 全量"           syntax_all
-run "加载顺序契约：31 个 script + 依赖规则" node tools/check-load-order.js
+run "加载顺序契约：35 个 script + 依赖规则" node tools/check-load-order.js
 run "事实统计：stats.js"                  node tools/stats.js
 run "纯函数断言：search-check.js"          node tools/search-check.js
 run "文档数字一致性：check-docs.js"        node tools/check-docs.js
@@ -132,7 +132,12 @@ if [ "$BROWSER" = "1" ]; then
     run_probe "环境贴图跨档混合（E12）" env  '' 'ENV 结果：'
     run_probe "分档预设 · 高档（E14）" quality '' 'QUALITY 结果：'
     run_probe "分档预设 · 低配（E14）" quality 'q=quality=low%26weather=snow' 'QUALITY 结果：'
+    run_probe "电影画境与积雪着色" cinema 'q=cinema=0' 'CINEMA 结果：'
     run "file:// 直开模拟（E6）"   node tools/file-check.js
+    # v3.5 C8：布局期几何创建顺序一变，?seed=1 的随机流就整体错位，
+    # 十机位只会告诉你「RMSE 超阈值」。这一步把 14 个 __mark 检查点的
+    # __rng 计数逐位比对，能直接定位到是哪一段开始漂。
+    run "布局随机流对账（seed=1 的 14 个检查点）" node tools/rng-check.js
   else
     skip "全部运行时探针" "找不到本机 Chrome"
   fi
@@ -149,8 +154,8 @@ if [ "$VISUAL" = "1" ]; then
     run "十机位出图（Metal / seed=1 / still=1）" \
       env ANGLE=metal STILL=1 BUDGET=4000 NOSANDBOX=1 WATCHDOG=120 \
       tools/shot.sh "$TMPWORK/visual"
-    run "结构 RMSE ≤ 2.0%（对 v3.4 基线）" \
-      "$DIFF_PY" tools/diff.py tools/baseline/v3.4 "$TMPWORK/visual" --map "$TMPWORK/diffmap"
+    run "结构 RMSE ≤ 2.0%（对 v3.9 基线）" \
+      "$DIFF_PY" tools/diff.py tools/baseline/v3.9 "$TMPWORK/visual" --map "$TMPWORK/diffmap"
     printf '         差异图：%s（如已清理，重跑时加 --verbose 保留路径）\n' "$TMPWORK/diffmap"
 
     # v3.3 E12：0.18 档边界（t=0.34）左右各取五个定点，

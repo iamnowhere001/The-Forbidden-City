@@ -8,21 +8,8 @@
 
   const ORDER = ['前朝', '后寝', '东路', '西路', '城防', '宫外'];
   const VISIT_KEY = 'gg-visited';
-
-  function loadVisited() {
-    try {
-      const arr = JSON.parse(localStorage.getItem(VISIT_KEY) || '[]');
-      return new Set(Array.isArray(arr) ? arr : []);
-    } catch (e) {
-      return new Set();
-    }
-  }
-
-  function saveVisited(set) {
-    try {
-      localStorage.setItem(VISIT_KEY, JSON.stringify([...set]));
-    } catch (e) { /* file:// 或隐私模式下忽略 */ }
-  }
+  /* v3.5 C1：转义与 localStorage 读写统一在 js/util.js */
+  const esc = GG.util.esc;
 
   function UI(opts) {
     this.listEl = opts.listEl;
@@ -39,7 +26,7 @@
     this.query = '';
     this.filterCat = '';
     this.filterEra = '';
-    this.visited = loadVisited();
+    this.visited = GG.util.loadSet(VISIT_KEY);
 
     this.searchEl = document.getElementById('search');
     this.catEl = document.getElementById('filter-cat');
@@ -278,7 +265,7 @@
   UI.prototype.markVisited = function (name) {
     if (!name || this.visited.has(name)) return;
     this.visited.add(name);
-    saveVisited(this.visited);
+    GG.util.saveSet(VISIT_KEY, this.visited);
     const li = [...this.listEl.querySelectorAll('.li')]
       .find((el) => el.dataset.name === name);
     if (li) li.classList.add('visited');
@@ -294,12 +281,6 @@
     this.build(this.registry);
     if (cur) this.show(cur);
   };
-
-  function esc(s) {
-    return String(s).replace(/[&<>"]/g, (c) => (
-      { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]
-    ));
-  }
 
   /** 形制示意图（v3.2 E7）：只从 info.form 的关键词读层数 / 屋顶 / 瓦色，
       画一张 inline SVG 立面。零随机、零外部素材，改动不影响 ?seed=1 的随机流。

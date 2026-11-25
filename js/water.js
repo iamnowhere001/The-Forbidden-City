@@ -113,6 +113,20 @@
       float reflAmt = clamp(0.12 + fres * 0.92, 0.0, 0.60);
       vec3 col = mix(uDeepColor, skyRefl, reflAmt);
 
+      /* v3.7：方向性建筑反射带。
+         反射向量 R 的水平朝向如果扫过宫墙与金瓦，掠射角下会带回一条
+         暖色带 —— 这是旧版「纯天空渐变」缺的一环，也是水面看起来像
+         塑料板的主因。这里用 R 的水平方位做一条柔和的暖色反射带，
+         再叠低频噪声打散，既不引入二次渲染，也不会变成镜面。
+         强度随菲涅耳增大（掠射才明显），随雨 / 夜衰减。 */
+      vec2 rh = normalize(R.xz + vec2(0.0001));
+      float band = smoothstep(0.35, 0.96, abs(rh.x) * 0.55 + rh.y * 0.82);
+      float bandNoise = noise(q * 0.012 + vec2(t * 0.012, -t * 0.008));
+      band *= 0.55 + 0.45 * bandNoise;
+      vec3 builtRefl = mix(vec3(0.36, 0.24, 0.13), vec3(0.58, 0.42, 0.20), bandNoise);
+      float reflFade = (1.0 - uRain * 0.75) * (1.0 - uNight * 0.55);
+      col += builtRefl * band * fres * 0.30 * reflFade;
+
       /* 日光碎金：多尺度噪声调制的窄高光，低角度时被拉长成一条光带 */
       vec3 L = normalize(uSunDir);
       vec3 Hv = normalize(L + V);
@@ -178,9 +192,12 @@
     uSunDir: { value: new THREE.Vector3(0.3, 0.9, 0.4) },
     uSunColor: { value: rawColor(0xfff4de) },
     uSkyTop: { value: rawColor(0x6fa8d8) },
+    /* 天空底部：这里只是首帧之前的占位，运行时由 Stage 每帧经 sync()
+       用天空模块的 skyBottom 覆盖；与雾色同值纯属巧合，语义不同。 */
     uSkyBottom: { value: rawColor(0xc3cdd8) },
     uDeepColor: { value: rawColor(0x152a2b) },
-    uFogColor: { value: rawColor(0xc3cdd8) },
+    /* v3.5 C4：雾色读 CONFIG.fog.color，不再抄一份字面值 */
+    uFogColor: { value: rawColor(GG.CONFIG.fog.color) },
     uFogDensity: { value: 0.00026 },
     uRain: { value: 0 },
     uNight: { value: 0 }

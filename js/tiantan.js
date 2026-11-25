@@ -114,30 +114,10 @@
   };
 
   /* ---------------- 墙 ---------------- */
-  function wallSeg(scene, x1, z1, x2, z2, cfg) {
-    const dx = x2 - x1, dz = z2 - z1;
-    const len = Math.hypot(dx, dz);
-    if (len < 2) return;
-    const g = GG.build.createWall(Object.assign({ length: len }, cfg));
-    g.position.set((x1 + x2) / 2, 0, (z1 + z2) / 2);
-    g.rotation.y = Math.atan2(-dz, dx);
-    scene.add(g);
-  }
-
-  function wallLine(scene, axis, fixed, from, to, gaps, cfg) {
-    const gs = (gaps || []).slice().sort((a, b) => a[0] - b[0]);
-    let cur = from;
-    const seg = (a, b) => {
-      if (b - a < 2) return;
-      if (axis === 'x') wallSeg(scene, a, fixed, b, fixed, cfg);
-      else wallSeg(scene, fixed, a, fixed, b, cfg);
-    };
-    for (const g of gs) {
-      if (g[0] > cur) seg(cur, g[0]);
-      cur = Math.max(cur, g[1]);
-    }
-    seg(cur, to);
-  }
+  /* v3.5 C2：与 city.js 逐字节相同的实现已收进 GG.geo，这里只留别名。
+     注意 wallLine 的第一个参数不限于 Scene——斋宫的墙传的是 Group。 */
+  const wallSeg = GG.geo.wallSeg;
+  const wallLine = GG.geo.wallLine;
 
   /* 北墙半圆：a 从 π（西）经 π/2（北）到 0（东） */
   function wallArc(scene, cx, cz, r, a0, a1, segs, cfg) {

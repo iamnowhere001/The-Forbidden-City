@@ -1,6 +1,6 @@
 # 开发工具与截图回归
 
-> 适用版本：工作区 v3.3（最新 tag v3.0，引擎 Three.js r187）。只讲「怎么验」，不讲架构与产品。
+> 适用版本：工作区 v3.9（最新 tag v3.0，引擎 Three.js r187）。只讲「怎么验」，不讲架构与产品。
 > **分工**：架构见 [architecture.md](architecture.md)，硬约束速查见 [AGENTS.md](../AGENTS.md)，未完成事项见 [ROADMAP.md](../ROADMAP.md)。
 
 ---
@@ -13,7 +13,7 @@
 # 1. 给当前代码出图（脚本默认带 seed=1 / nofade=1）
 ANGLE=metal STILL=1 BUDGET=4000 NOSANDBOX=1 WATCHDOG=120 tools/shot.sh tools/after/head
 
-# 2. 与当前对照基准比（tools/baseline/v3.4/，十张）
+# 2. 与当前对照基准比（tools/baseline/v3.9/，十张）
 tools/diff.py tools/baseline/v3.4 tools/after/head --map /tmp/diffmap
 
 # 3. 看差异图，确认只出现在预期位置
@@ -51,7 +51,7 @@ EXTRA_Q=noblend=1 tools/shot.sh tools/after/v3.3/env-hard \
 
 `?time` 语义：`0/1` 深夜、`0.25` 日出、`0.5` 正午、`0.75` 日落；夜景区间是 `t < 0.25` 与 `t > 0.75`，`time=night` 直接取 `t=0`。天候出图把 `weather=snow|rain|autumn` 拼进查询串即可；`still=1` 下粒子位置固定，粒子走独立 LCG、不消耗 `Math.random`，不影响 `seed=1` 的几何与贴图复现。
 
-阴影模式无需额外参数：检测到 SwiftShader 自动用 `PCFShadowMap`（硬边），真机用 `PCFSoftShadowMap`；真机复现截图加 `?shadow=hard`。场景覆盖 8 km，SwiftShader 下一帧要几秒，本机统一用 `ANGLE=metal`（出图快十倍以上，**不能和 SwiftShader 基线跨后端比**）；`NOSANDBOX=1` 只在沙箱环境需要。截图 URL 自动带 `nofade=1`（0.9s CSS 淡出不跟虚拟时间）。
+阴影统一使用 `PCFShadowMap`（r187 已移除 `PCFSoftShadowMap`），不需要额外参数。场景覆盖 8 km，SwiftShader 下一帧要几秒，本机统一用 `ANGLE=metal`（出图快十倍以上，**不能和 SwiftShader 基线跨后端比**）；`NOSANDBOX=1` 只在沙箱环境需要。截图 URL 自动带 `nofade=1`（0.9s CSS 淡出不跟虚拟时间）。
 
 ### 可调环境变量
 
@@ -65,7 +65,7 @@ EXTRA_Q=noblend=1 tools/shot.sh tools/after/v3.3/env-hard \
 | `CHECK` / `REUSE` | `1` / `0` | `--dump-dom` 预检 JS 错误 / 复用已运行的服务器 |
 | `ANGLE` / `NOSANDBOX` | `swiftshader` / `0` | 渲染后端（`metal` 走本机 GPU）/ 给 Chrome 加 `--no-sandbox` |
 
-脚本已处理：自起服务器并带 `--protocol HTTP/1.1`（否则 Chrome 复用连接被抢断，截出来是加载页而日志全是 200）、`--dump-dom` 预检、体积闸门、串行执行（共用 profile 会互相打架）、单张超时强杀。`?still=1` 冻结相机、导览推进、昼夜流转、云层与水面动画，是截图确定性工具，不是「暂停按钮」。v3.1 起 `QEXTRA` 固定带 `labelgroup=`（空值）：默认标注已是「前朝」，只有显式回到「全部」才能让十机位与 `v3.0` 基线同口径；删掉它会让整批 RMSE 因标签数量变化而失真。
+脚本已处理：自起服务器并带 `--protocol HTTP/1.1`（否则 Chrome 复用连接被抢断，截出来是加载页而日志全是 200）、`--dump-dom` 预检、体积闸门、串行执行（共用 profile 会互相打架）、单张超时强杀。`?still=1` 冻结相机、导览推进、昼夜流转、云层与水面动画，是截图确定性工具，不是「暂停按钮」。v3.1 起 `QEXTRA` 固定带 `labelgroup=`（空值）：默认标注已是「前朝」，只有显式回到「全部」才能让十机位与当前基线（`tools/baseline/v3.9/`）同口径；删掉它会让整批 RMSE 因标签数量变化而失真。
 
 ### 必须知道的坑
 
@@ -79,6 +79,7 @@ EXTRA_Q=noblend=1 tools/shot.sh tools/after/v3.3/env-hard \
 | 新界面用 `opacity` / `visibility` 淡出隐藏 | 半透明旧界面被截进画面 | CSS 过渡不跟虚拟时钟走，这类切换一律 `display:none` |
 | LOD 用 `scene.remove` 隐藏建筑 | `pick` 一次掉 12 条、位置全在原点 | 世界坐标几何丢变换；用 `visible=false`（Raycaster 不检查 visible） |
 | 只核对天候的材质色 | 雨天的天还是蓝天 | `renderer.setSun` 读 `GG.weather.tint`；用 `probe.sh water` 看 `skyTop` 是否变化 |
+| 连续跑多个 `probe.sh`（`verify.sh` 里必现，单跑永不复现） | `entry` 报「首屏可见标注 0 个」、摘要写「当前机位未显示标注」并带着上一轮选中项 | 两个原因叠加：① 旧版固定 `/tmp/palace-probe`，上一轮 Chrome 的 crashpad / gpu helper 还持有目录，`rm -rf` 删不干净就复用 → v3.5 起每次 `mktemp -d` 独立 profile；② 主循环每 2 帧才 `labels.update()`，连续跑时 rAF 未推进到那一步 → 探针断言前显式 `d.labels.update()` 一次 |
 
 ---
 
@@ -110,7 +111,7 @@ pillow 不进项目依赖，临时虚拟环境即可。参数：两个位置参�
 - 每个基线必须与当时默认机位数一致、**一张不缺**才可用于回归（v2.4 起十张，v2.1 及以前九张）；缺图只能做单机位对照。
 - 截图必须带 `?seed=1`；给旧代码截图用 `ROOT=` 指向快照目录。单版基线约 15 MB，仓库只保留「最近一个完整基线 + 历史对照」，更早的按需从 tag 重建。
 
-**当前对照基准：`tools/baseline/v3.4/` 十张**（2026-11-11 重拍），Metal + `seed=1` + `nofade=1` + `labelgroup=` 空值 + `still=1` + `BUDGET=4000` + `CHECK=1`，与 `tools/verify.sh --visual` 的十机位调用参数逐项一致。v3.4 改了宫城四门形制（门洞数 / 须弥座 / 马道 / 工厂分支），布局期 `BufferGeometry` 数量变化会把 `?seed=1` 树位整体挪走，**与 v3.0 已不可逐像素比**，故按维护者拍板新建基线；`verify.sh --visual` 的 diff 目标同步改指 v3.4。`v3.0` 及 `v2.4` / `v2.6` – `v2.9` 各十张保留作 Metal 历史对照；`v0.9` / `v1.2` / `v2.1` 是 SwiftShader 历史基线；`v2.0` / `v2.3` / `v2.5` 未归档；`v2.2` 只有一张自查图。v2.5 给工具条新增分组按钮后，`v2.4` 十张的**界面区域**不再逐像素可比（B24），渲染区域仍是有效参考。
+**当前对照基准：`tools/baseline/v3.9/` 十张**（2026-11-25 重拍），Metal + `seed=1` + `nofade=1` + `labelgroup=` 空值 + `still=1` + `BUDGET=4000` + `CHECK=1`，与 `tools/verify.sh --visual` 的十机位调用参数逐项一致。v3.4 改了宫城四门形制（门洞数 / 须弥座 / 马道 / 工厂分支），布局期 `BufferGeometry` 数量变化会把 `?seed=1` 树位整体挪走，**与 v3.0 已不可逐像素比**，故按维护者拍板新建基线（当时 diff 目标改指 v3.4）。v3.8 再重拍的原因是 v3.7 树形 / 水面 / 桥券改动叠加 v3.8「金水桥」按钮让导航栏从 10 个变 11 个，对 v3.4 的结构 RMSE 越过 2% 阈值，diff 目标当时改指 v3.8。v3.9 又因午门 / 神武门对准墙线与四墙堞墙翻面重拍，diff 目标现改指 v3.9。`v3.8` / `v3.0` / `v3.4` 及 `v2.4` / `v2.6` – `v2.9` 各十张保留作 Metal 历史对照；`v0.9` / `v1.2` / `v2.1` 是 SwiftShader 历史基线；`v2.0` / `v2.3` / `v2.5` 未归档；`v2.2` 只有一张自查图。v2.5 给工具条新增分组按钮后，`v2.4` 十张的**界面区域**不再逐像素可比（B24），渲染区域仍是有效参考。
 
 **引擎升级验收产物**：`tools/after/r187-final/` 十张（2026-11-07，r149 → r187），与 v3.0 同口径出图并比对，最大结构 RMSE **1.117%**、通过。它是 `after` 快照、**不是新基线**：不新建 `tools/baseline/r187/`，当时 v3.0 继续有效（现已由 v3.4 接替为当前基准）。命令与逐机位数值见第八节。
 
@@ -133,12 +134,12 @@ git worktree remove /tmp/palace-v2.0
 node tools/stats.js            # markdown 表格，可直接贴进 README
 node tools/stats.js --json     # 机器可读（含 guided 块）
 node tools/stats.js --plaques  # 全部显式匾额，content-guide.md 不再维护手抄表
-node tools/search-check.js     # 100 条断言
+node tools/search-check.js     # 111 条断言
 ```
 
 改了 `info.js` / `palace.js` 的挂载后跑 `stats.js`，再同步 README 状态表（`check-docs.js` 会核对）。`--json` 的 `guided` 块统计导览 / 清单 / 被点名词条，数据来自 `js/data/tour.js` / `quests.js` / `eras.js`。
 
-`search-check.js` 的 100 条断言覆盖：拼音 / 分类 / 年代 / 组合过滤；正文检索、模糊音等价类、中文错字 / 拼音漏字 / 相邻换位、四级 score；**命中原因 `field` / `reason` 五类文案**（v3.2 E10）；导览站点不另写字幕、每站词条有正文可复述（v3.2 E8）；`py` / `pyi` 补齐与 `rel` 悬空；清单组 id、info key 不重复且有实体、`Quests.progress` 边界；朝代差异的年代 / 依据 / 双语；引导覆盖。断言直接 `require('../js/search.js')`，与 `ui.js` 共用 `GG.search.match` 和 `GG.search.reason`，**不要在测试里另写一套匹配逻辑**。改拼音、站点、清单、朝代或 `search.js` 后必跑，失败非零退出。
+`search-check.js` 的 111 条断言覆盖：拼音 / 分类 / 年代 / 组合过滤；正文检索、模糊音等价类、中文错字 / 拼音漏字 / 相邻换位、四级 score；**命中原因 `field` / `reason` 五类文案**（v3.2 E10）；导览站点不另写字幕、每站词条有正文可复述（v3.2 E8）；`py` / `pyi` 补齐与 `rel` 悬空；清单组 id、info key 不重复且有实体、`Quests.progress` 边界；朝代差异的年代 / 依据 / 双语；引导覆盖。断言直接 `require('../js/search.js')`，与 `ui.js` 共用 `GG.search.match` 和 `GG.search.reason`，**不要在测试里另写一套匹配逻辑**。改拼音、站点、清单、朝代或 `search.js` 后必跑，失败非零退出。
 
 ---
 
@@ -162,12 +163,13 @@ tools/probe.sh lod      # LOD：块数、等级代理（重檐副檐 / 三色瓦
 tools/probe.sh env      # E12：跨档边界权重单调、混合贴图对象不抖动、正午基线不混合
 tools/probe.sh quality  # E14：高档 / 低配两档的有效值、阴影、粒子、LOD 阈值、envBlend
 tools/probe.sh quality 'q=quality=low%26weather=snow'   # 同上，走低配分支
+tools/probe.sh cinema  'q=cinema=0'   # 迟开画境 / HDR 后期 / 材质升级 / 原生回退 / 积雪着色 / 低配门控
 tools/probe.sh deepLink 'q=start%3D1%26weather%3Dsnow%26era%3Dming%26quest%3D1%26labelgroup%3D%E4%B8%9C%E8%B7%AF'
                         # URL 状态回读（含 ?start=1）；q= 里的 & 必须编码成 %26
 node tools/file-check.js # file:// 直开模拟（非真人双击）
 ```
 
-`v24` 走真实 DOM：点清单条目验证「已阅 → 勾选 → 一次性完成提示 → 可关闭」，切朝代验证文案与差异注记，进漫游验证碰撞 / 位移 / 抬头看匾 / 退出后 orbit 反算，最后检查 `GG.errors` 为空。`v25` 用 `input` 事件驱动真实搜索框，验证正文 / 模糊音 / 错字命中、四级排序、零结果播报、命中项与字段的 `aria-live` 文本、标签高亮与 `tabIndex` 分组，再调 `__dbg.viewLink()` 查深链；它在开头显式 `setLabelGroup('')` 回到「全部」，保持 v2.5 的断言口径。`entry` 反过来测 **v3.1 的真实默认状态**：`?start=1` 落位、默认分组、首屏可见标签量级、六组组头一屏可达、折叠与键盘展开、切路线提示、深链分享，最后只按推荐卡那一个按钮把「中轴十殿」走完并验证完成提示——这是 E1 的脚本模拟，不替代真人测试。`cards` 抽查 6 类形制（殿 / 城台门楼 / 攒尖亭 / 圆坛 / 院落 / 假山）的信息卡，断言示意图类型、字段分组、互链顺序等于 `ui.semanticRel()`、双语 `aria-label`；没有 `status` 的词条只渲染一组，不虚构字段。`tour` 逐站走完六宫线与京师线，核对字幕严格等于 `info.desc`、跨区域段的抬升姿态高于两端机位、转场期间不计时 / 落地后续播、切线从同名站继续，并验证 `?transit=` 预览落在弧线上。`pick` 用页面自己的 `picker.pickAt`，相机搬到每个建筑斜上方 3.2 倍半径处，避免远景射线被前景挡住造成假阴性。
+`v24` 走真实 DOM：点清单条目验证「已阅 → 勾选 → 一次性完成提示 → 可关闭」，切朝代验证文案与差异注记，进漫游验证碰撞 / 位移 / 抬头看匾 / 退出后 orbit 反算，最后检查 `GG.errors` 为空。`v25` 用 `input` 事件驱动真实搜索框，验证正文 / 模糊音 / 错字命中、四级排序、零结果播报、命中项与字段的 `aria-live` 文本、标签高亮与 `tabIndex` 分组，再调 `__dbg.viewLink()` 查深链；它在开头显式 `setLabelGroup('')` 回到「全部」，保持 v2.5 的断言口径。`entry` 反过来测 **v3.1 的真实默认状态**：`?start=1` 落位、默认分组、首屏可见标签量级、七组组头一屏可达、折叠与键盘展开、切路线提示、深链分享，最后只按推荐卡那一个按钮把「中轴十殿」走完并验证完成提示——这是 E1 的脚本模拟，不替代真人测试。`cards` 抽查 6 类形制（殿 / 城台门楼 / 攒尖亭 / 圆坛 / 院落 / 假山）的信息卡，断言示意图类型、字段分组、互链顺序等于 `ui.semanticRel()`、双语 `aria-label`；没有 `status` 的词条只渲染一组，不虚构字段。`tour` 逐站走完六宫线与京师线，核对字幕严格等于 `info.desc`、跨区域段的抬升姿态高于两端机位、转场期间不计时 / 落地后续播、切线从同名站继续，并验证 `?transit=` 预览落在弧线上。`pick` 用页面自己的 `picker.pickAt`，相机搬到每个建筑斜上方 3.2 倍半径处，避免远景射线被前景挡住造成假阴性。
 
 **为什么不测帧率**：探针依赖 `--virtual-time-budget`，虚拟时钟下 rAF 与 `performance.now()` 一起被加速，读数没有意义。用第七节的 `fps-bench.js`（CDP 连真实 Chrome、按墙钟采样）。**探针必须在结束时掐掉 iframe 的 rAF**：虚拟时钟只在页面空闲时推进，主循环每帧吃掉 16 ms 虚拟时间，场景变重后预算迟迟用不完，`--dump-dom` 就一直不返回（表现为「卡死」）；`probe.html` 的 `finally` 把 rAF 换成空函数后，一次探针从 100 s 降到 3 s。
 
@@ -239,7 +241,7 @@ WINDOWED=1 VIEWS=capital node tools/fps-bench.js    # 可见窗口前台复核�
 
 ## 八、引擎 vendor 重建与升级回归（r187）
 
-只讲「换 Three.js 版本时怎么验」。目标是**画面不变**：`tools/baseline/v3.0/` 拍在 r149 上，升级后仍拿它当基准，不重拍、不新建 r187 基线。重建 vendor 的命令与三个硬约束（`--global-name=THREE`、`--format=iife`、MIT 许可证头）见 [AGENTS.md](../AGENTS.md) 第二节；升级前先读官方 Migration Guide，逐条对照 `js/renderer.js` 顶部注释。校验：`THREE.REVISION === 187`、导出 443 个符号，关键类与常量齐全。⚠️ 曾用 `--legal-comments=none` 把官方版权头弄丢，现在用 `--banner:js` 注入 LICENSE 全文并校验「去掉 banner 后正文与旧产物逐字节一致」才替换入库。
+只讲「换 Three.js 版本时怎么验」。目标是**画面不变**：r187 升级当时以 `tools/baseline/v3.0/`（拍在 r149 上）为基准，升级后仍拿它比，不重拍、不新建 r187 基线；v3.4 因四门形制改动已重拍并接替它（见第四节），本节结论只对「引擎升级本身没有改变画面」有效。重建 vendor 的命令与三个硬约束（`--global-name=THREE`、`--format=iife`、MIT 许可证头）见 [AGENTS.md](../AGENTS.md) 第二节；升级前先读官方 Migration Guide，逐条对照 `js/renderer.js` 顶部注释。校验：`THREE.REVISION === 187`、导出 443 个符号，关键类与常量齐全。⚠️ 曾用 `--legal-comments=none` 把官方版权头弄丢，现在用 `--banner:js` 注入 LICENSE 全文并校验「去掉 banner 后正文与旧产物逐字节一致」才替换入库。
 
 ### `?seed=1` 的随机流对齐
 
@@ -248,6 +250,21 @@ WINDOWED=1 VIEWS=capital node tools/fps-bench.js    # 可见窗口前台复核�
 - 在 `GG.getTextures()` 入口打 `window.__mark('textures-start')`，分别量 r149 与新版的 `window.__rng`：564 / 436，Δ = **128**。
 - 把差额填进 `debug.js` 的 `LEGACY_RNG_LEAD`；用 `window.__marks` 复核 `layout-start` 到 `post-merge` 的所有检查点 Δ = 0。
 - **不要改种子 `20261018`**，否则全部历史基线作废。`LEGACY_RNG_LEAD` 是相对旧版的差额、不是普适常数，再升级 vendor 时重测一次。
+
+### 布局期改动的随机流闸门（v3.5 C8）
+
+只要碰布局期代码（`palace.js` / `plan-palaces.js` / `buildings.js` / `geo.js`），先跑这一条：
+
+```bash
+node tools/rng-check.js                    # 对 tools/baseline/rng-v3.11.json
+node tools/rng-check.js --record           # 确实要改布局时重录
+```
+
+它读 `?seed=1` 下的 `window.__marks`，得到 14 个检查点的 `__rng` 累计值，逐位比对。检查点就是布局的段边界（`layout-start` / `ground` / `hillRing` / `pre-frontCourt` / `frontCourt` / `palaces` / `defenses` / `environs` / `scatterLayer` / `pre-merge` / `pre-worldmerge` / `post-worldmerge` / `post-merge` / `first-frame-done`），所以报错会直接写成「`frontCourt: 3648128 → 3648130`」，一眼看出是哪一段多消耗了两次随机数。
+
+三种失败都要拦：同名检查点数值变了、检查点少了（整段没执行）、检查点多了（多插了一段）。只比共有名字会漏掉第二种——那恰好是最严重的一种。
+
+**`--record` 只在「故意改布局」时用**（新增建筑、改垛距、换贴图）。重录等于宣布「此后以新版随机流为准」，十机位基线通常要一起重拍。v3.5 C8 的拆分是纯代码位移，`--record` 前后 14 个值完全一致，这是拆分正确的判据。
 
 ### r187 升级验收（2026-11-07）
 
@@ -291,7 +308,7 @@ python3 tools/diff.py tools/baseline/v3.0 tools/after/r187-final --map /tmp/diff
 
 ```bash
 tools/verify.sh                # 静态档：node --check / 加载顺序 / stats / search-check / 文档数字 / vendor
-tools/verify.sh --browser      # 追加 pick / v24 / v25 / entry / cards / tour / deepLink / lod / env / quality×2 + file:// 直开模拟
+tools/verify.sh --browser      # 追加 pick / v24 / v25 / entry / cards / tour / deepLink / lod / env / quality×2 / cinema + file:// 直开模拟
 tools/verify.sh --visual       # 再追加十机位 RMSE、E12 定点序列（混合 + 硬切对照）、E14 低配十机位白屏检查
 tools/verify.sh --verbose      # 打印每项完整输出
 DIFF_PY=/tmp/venv-pillow/bin/python tools/verify.sh --visual   # pillow 只在临时 venv 里
@@ -308,8 +325,9 @@ DIFF_PY=/tmp/venv-pillow/bin/python tools/verify.sh --visual   # pillow 只在�
 
 | 脚本 | 作用 | 失败时 |
 | --- | --- | --- |
-| `check-load-order.js` + `load-order.json` | 比对 `index.html` 的 31 个 `<script>`、14 条依赖规则、`js/` 下不得有未登记模块 | 调换顺序或漏挂模块直接失败，不用等白屏 |
+| `check-load-order.js` + `load-order.json` | 比对 `index.html` 的 35 个 `<script>`、19 条依赖规则、`js/` 下不得有未登记模块 | 调换顺序或漏挂模块直接失败，不用等白屏 |
 | `check-docs.js` | 用 `stats.js --json` 校验 AGENTS.md / README.md 的关键数字 | 指出漂移的文件与行号 |
+| `rng-check.js` | 读 `?seed=1` 下的 `window.__marks`（14 个检查点 × `__rng` 计数），对存档逐位比对；`--record` 重录 | 指出**哪一段**开始漂，而不是只说 RMSE 超阈值 |
 | `vendor-build.sh --check` | 离线校验 MIT banner / REVISION / IIFE / sha256 / 字节数 | vendor 被手改或版权头丢失 |
 | `vendor-build.sh --build [版本] [--apply]` | 重建 vendor，默认 dry-run 不动仓库 | 同版本重建正文不一致时提示检查 esbuild 版本 |
 | `dist.sh <tag>` | 白名单打离线 zip，附 MANIFEST 与 sha256 | 混入 `tools/` 或基线 PNG |

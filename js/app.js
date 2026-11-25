@@ -24,10 +24,6 @@
   let statsFrames = 0;
   let labelGroupIdx = 0;               // 标注分组，指向 C.label.groups
   let altFrame = 0;                    // 画布摘要的更新节流
-  /* 动态分辨率：每秒结算帧率，掉帧先降渲染倍率，稳定后再升回。
-     v3.3 E14：阈值与倍率按档位动态取，不能在模块加载时缓存成常量
-     （此时 Stage 还没检测到软渲染，低配预设尚未生效）。 */
-  const drs = { i: 0, acc: 0, frames: 0, good: 0 };
   /* 悬停拾取节流：pointermove 只记坐标，实际拾取每帧至多一次
      （射线检测要过全部建筑组，鼠标快动时一帧多次纯浪费） */
   let hoverX = -1, hoverY = -1, hoverDirty = false;
@@ -363,6 +359,7 @@
     if (sl) q.set('time', (sl.value / 100).toFixed(2));
     if (GG.i18n.lang === 'en') q.set('lang', 'en');
     if (GG.weather && GG.weather.name !== 'clear') q.set('weather', GG.weather.name);
+    if (GG.Cinematic && !GG.Cinematic.enabled) q.set('cinema', '0');
     if (eras && GG.ERAS && eras.id !== GG.ERAS.initial) q.set('era', eras.id);
     /* 两个面板共用左侧栏位置，同一时刻只开一个；era 优先 */
     if (quests && quests.isOpen() && !(eras && eras.isOpen())) q.set('quest', '1');
@@ -520,6 +517,7 @@
     });
 
     stage = new GG.Stage(canvas);
+    GG.Cinematic.init(stage);
 
     /* 光圈先于场景布局创建：与 v0.9 的对象创建顺序保持一致，
        这样 ?seed=1 时两边的随机数流才对得上，截图可复现。 */
@@ -531,19 +529,21 @@
     runLayout(canvas);
   }
 
-  /* 布局各段的加载文案（与 palace.js 的 step 百分比对应） */
-  function loadLabel(pct) {
-    if (pct <= 30) return '相 地';
-    if (pct <= 52) return '前 朝';
-    if (pct <= 66) return '宫 阙';
-    if (pct <= 74) return '城 垣';
-    if (pct <= 82) return '坛 庙';
-    if (pct <= 94) return '林 木';
-    return '宫 灯';
-  }
+  /* 布局各段的加载文案：key 是 palace.js 传来的具名阶段（v3.5 C6），
+     不再靠百分比阈值反查——两边各写一套数字时，改一处就静默错位。 */
+  const LOAD_LABEL = {
+    ground: '相 地',
+    front: '前 朝',
+    palaces: '宫 阙',
+    defense: '城 垣',
+    environs: '坛 庙',
+    trees: '林 木',
+    lantern: '宫 灯'
+  };
+  function loadLabel(id) { return LOAD_LABEL[id] || '宫 灯'; }
 
   async function runLayout(canvas) {
-    registry = await GG.layout(stage.scene, (pct) => setStep(loadLabel(pct), pct));
+    registry = await GG.layout(stage.scene, (pct, id) => setStep(loadLabel(id), pct));
     picker.registry = registry;
     stage.scene.updateMatrixWorld(true);
     stage.normalizeEnvIntensity(0.22);
@@ -666,6 +666,15 @@
     };
     animate();
     window.__mark && window.__mark('first-frame-done');
+    /* v3.11：登城台阶按史料细化（百级踏面 + 两侧宇墙），与园林点缀
+       同在随机流封账之后创建 —— 布局期的 34 级草稿只用于对账，
+       细部替换绝不挪动上面 14 个检查点与 ?seed=1 的树位。 */
+    GG.debug.refinedRamps = GG.build.refineGateRamps
+      ? GG.build.refineGateRamps(stage.scene) : 0;
+    /* v3.7：园林点缀在随机流封账之后创建，绝不挪动上面 14 个检查点。
+       纯装饰，不进 REG，拾取 / 标签 / LOD 一律看不见。 */
+    GG.debug.flora = GG.flora ? GG.flora.decorate(stage.scene) : 0;
+    GG.Cinematic.ready();
   }
 
   /** 语言切换：静态文案、机位按钮、侧栏、标签、导览一起刷新 */
@@ -678,6 +687,7 @@
     syncLangButton();
     syncLabelGroupBtn();
     syncCanvasAltLabel();
+    if (GG.Cinematic) GG.Cinematic.syncUI();
   }
 
   function syncLangButton() {
@@ -777,10 +787,16 @@
     };
     /* 用户一上手（拖拽 / 滚轮）就停下自动旋转，按钮状态同步回来 */
     GG.onAutoRotateOff = syncRotateBtn;
-    rotateBtn.addEventListener('click', (e) => {
+    document.getElementById('btn-rotate').addEventListener('click', (e) => {
       orbit.autoRotate = !orbit.autoRotate;
       e.currentTarget.classList.toggle('active', orbit.autoRotate);
       e.currentTarget.setAttribute('aria-pressed', String(orbit.autoRotate));
+    });
+    document.getElementById('btn-cinema').addEventListener('click', () => {
+      const on = GG.Cinematic.toggle();
+      toast(on
+        ? GG.i18n.t('电影画境已开启', 'Cinematic mode on')
+        : GG.i18n.t('已回到原生画质', 'Cinematic mode off'));
     });
 
     const labelsBtn = document.getElementById('btn-labels');
@@ -867,6 +883,7 @@
       if (k === 'q' || k === 'Q') { quests.toggle(); eras.close(); return; }
       if (k === 'e' || k === 'E') { eras.toggle(); quests.close(); return; }
       if (k === 'f' || k === 'F') { fps.enter(); return; }
+      if (k === 'c' || k === 'C') { GG.Cinematic.toggle(); return; }
       if (k === ' ') {
         e.preventDefault();
         orbit.autoRotate = !orbit.autoRotate;
@@ -904,15 +921,11 @@
 
     const qp = q.get('pos');
     const qt = q.get('tgt');
-    if (qp) {
-      const a = qp.split(',').map(Number);
-      stage.camera.position.set(a[0], a[1], a[2]);
-      if (qt) {
-        const b = qt.split(',').map(Number);
-        orbit.target.set(b[0], b[1], b[2]);
-      } else {
-        orbit.target.set(0, 20, 0);
-      }
+    const pv = GG.util.parseVec3(qp);
+    if (pv) {
+      stage.camera.position.set(pv[0], pv[1], pv[2]);
+      const tv = GG.util.parseVec3(qt) || [0, 20, 0];
+      orbit.target.set(tv[0], tv[1], tv[2]);
       stage.camera.lookAt(orbit.target);
       orbit.syncFromCamera();
     }
@@ -951,41 +964,13 @@
        与 era / quest 同现时以这条主路径为准（朝代 id 仍保留） */
     if (qStart && !qTransit) setTimeout(() => startPath(), 480);
     if (qTransit) {
-      const parts = qTransit.split(':');
-      const i = Math.max(0, parseInt(parts[1], 10) || 0);
-      const u = Math.max(0, Math.min(1, parseFloat(parts[2]) || 0.5));
-      tour.previewTransit(parts[0], i, u);
+      const tr = GG.util.parseTransit(qTransit);
+      if (tr) tour.previewTransit(tr.route, tr.index, tr.u);
     }
   }
 
-  /* 动态分辨率结算：每秒一次，掉帧先降档、稳定两窗再升档 */
-  function updateDrs(dt) {
-    if (STILL) return;
-    drs.acc += dt;
-    drs.frames++;
-    if (drs.acc < 1) return;
-    const fps = drs.frames / drs.acc;
-    drs.acc = 0;
-    drs.frames = 0;
-    const DRS = GG.quality.get('drs');
-    const n = DRS.scales.length;
-    /* 档位切换会让 scales 变短，索引先夹回合法范围再取值 */
-    drs.i = Math.min(drs.i, n - 1);
-    if (fps < DRS.downFps && drs.i < n - 1) {
-      drs.i++;
-      drs.good = 0;
-      stage.setResolutionScale(DRS.scales[drs.i]);
-    } else if (fps >= DRS.upFps && drs.i > 0) {
-      drs.good++;
-      if (drs.good >= DRS.needGood) {
-        drs.i--;
-        drs.good = 0;
-        stage.setResolutionScale(DRS.scales[drs.i]);
-      }
-    } else {
-      drs.good = 0;
-    }
-  }
+  /* 动态分辨率结算已移入 Stage.autoResolution（v3.5 C5）：
+     它只改 resolutionScale，与 setResolutionScale 同居一处。 */
 
   /* ============================================================
      主循环
@@ -1016,7 +1001,9 @@
 
     /* 远景 LOD：飞行与漫游中不切块，避免途中建筑闪现；落地后再切一次 */
     if (lod && !fps.active && !views.isFlying()) {
-      lod.update(stage.camera.position, orbit.target.distanceTo(stage.camera.position));
+      const viewDist = orbit.target.distanceTo(stage.camera.position);
+      lod.update(stage.camera.position, viewDist);
+      if (GG.flora) GG.flora.syncLOD(viewDist);
     }
 
     picker.update(dt);
@@ -1030,6 +1017,7 @@
     if (!fps.active) updateCompass();
     /* 粒子的下落由 dt 驱动；STILL 时 dt 传 0，位置仍跟随相机 */
     if (GG.weather) GG.weather.tick(STILL ? 0 : dt, stage.camera);
+    if (GG.Cinematic) GG.Cinematic.tick(STILL ? 0 : dt);
 
     /* 第一人称下标签层被隐藏，不必再算投影与避让 */
     if (!fps.active) {
@@ -1040,9 +1028,10 @@
     altFrame++;
     if (altFrame % 120 === 0) updateSceneAlt();
 
+    stage.cinematicFocusDist = fps.active ? 75 : stage.camera.position.distanceTo(orbit.target);
     stage.render();
     updateStats(dt);
-    updateDrs(dt);
+    stage.autoResolution(dt);
   }
 
   if (document.readyState === 'loading') {

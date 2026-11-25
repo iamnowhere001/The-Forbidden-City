@@ -39,7 +39,12 @@ EOF
 )"
 ( cd "$ROOT" && exec python3 -m http.server "$PORT" --bind 127.0.0.1 --protocol HTTP/1.1 >/dev/null 2>&1 ) &
 SRV=$!
-trap 'kill $SRV 2>/dev/null; pkill -f "user-data-dir=/tmp/palace-probe" 2>/dev/null' EXIT
+# v3.5：每次探针用独立 profile。旧版固定 /tmp/palace-probe 并在下一轮 rm -rf，
+# 但上一轮 Chrome 的 crashpad / gpu helper 会短暂持有该目录，删不干净就复用，
+# 表现为「连续跑第二个探针时 labels 一个都不可见、摘要还带着上轮的选中项」。
+# 这类假失败只在 verify.sh 连续调用时出现，单跑永远复现不到。
+PROFILE="$(mktemp -d /tmp/palace-probe-XXXXXX)"
+trap 'kill $SRV 2>/dev/null; pkill -f "user-data-dir=$PROFILE" 2>/dev/null; rm -rf "$PROFILE"' EXIT
 for _ in $(seq 1 40); do
   curl -sf -o /dev/null "http://127.0.0.1:$PORT/index.html" && break
   sleep 0.2
@@ -49,7 +54,7 @@ rm -rf /tmp/palace-probe
 perl -e 'alarm shift; exec @ARGV' "$WATCHDOG" \
   "$CHROME" --headless=new --use-angle=metal --no-sandbox \
   --hide-scrollbars --force-device-scale-factor=1 \
-  --user-data-dir=/tmp/palace-probe \
+  --user-data-dir="$PROFILE" \
   --window-size="$SIZE" \
   --virtual-time-budget=60000 \
   --dump-dom \

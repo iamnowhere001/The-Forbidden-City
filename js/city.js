@@ -40,39 +40,22 @@
 
   /* ---------------- 基础构件 ---------------- */
 
-  function wallSeg(scene, x1, z1, x2, z2, cfg) {
-    const dx = x2 - x1, dz = z2 - z1;
-    const len = Math.hypot(dx, dz);
-    if (len < 2) return;
-    const g = GG.build.createWall(Object.assign({ length: len }, cfg));
-    g.position.set((x1 + x2) / 2, 0, (z1 + z2) / 2);
-    g.rotation.y = Math.atan2(-dz, dx);
-    scene.add(g);
-  }
-
-  /* 沿轴走一段墙，gaps 是沿墙方向的 [a,b] 区间（城门洞） */
-  function wallLine(scene, axis, fixed, from, to, gaps, cfg) {
-    const gs = (gaps || []).slice().sort((a, b) => a[0] - b[0]);
-    let cur = from;
-    const seg = (a, b) => {
-      if (b - a < 2) return;
-      if (axis === 'x') wallSeg(scene, a, fixed, b, fixed, cfg);
-      else wallSeg(scene, fixed, a, fixed, b, cfg);
-    };
-    for (const g of gs) {
-      if (g[0] > cur) seg(cur, g[0]);
-      cur = Math.max(cur, g[1]);
-    }
-    seg(cur, to);
-  }
+  /* v3.5 C2：wallSeg / wallLine 与 tiantan.js 的实现逐字节相同，已收进
+     GG.geo（墙段布置原语）。这里只留别名，调用点不动。 */
+  const wallSeg = GG.geo.wallSeg;
+  const wallLine = GG.geo.wallLine;
 
   function gate(scene, o) {
     const g = GG.build.createGateTower({
-      w: o.w, d: o.d, h: o.h,
+      /* vw / vd 只改城台视觉尺寸，w / d 仍供城墙缺口计算；
+         正阳门实测城台约 95×32，但缺口保持 100 m 不动随机流。 */
+      w: o.vw || o.w, d: o.vd || o.d, h: o.h,
       mainW: o.mw, mainD: o.md, mainH: o.mh, roofH: o.rh,
-      doors: o.doors || 3, wings: false,
+      doors: o.doors || 3, activeDoors: o.activeDoors, wings: false,
       style: o.style || 'xieshan', info: null, plaque: null,
-      baseMat: o.city ? grayWall : null
+      baseMat: o.city ? grayWall : null,
+      /* 京师内 / 外城城楼是灰筒瓦绿剪边，皇城三门仍是黄琉璃。 */
+      grayTile: !!o.city
     });
     g.position.set(o.x, 0, o.z);
     g.rotation.y = o.ry || 0;
@@ -113,7 +96,7 @@
   ];
 
   const NC_GATES = [
-    { x: 0, z: NC.s, ry: 0, w: 100, d: 46, h: 13, mw: 64, md: 24, mh: 10, rh: 8.6, doors: 5, key: 'zhengyangmen' },
+    { x: 0, z: NC.s, ry: 0, w: 100, d: 46, vw: 95, vd: 32, h: 13, mw: 41, md: 21, mh: 10, rh: 8.6, doors: 5, key: 'zhengyangmen' },
     { x: 1150, z: NC.s, ry: 0, w: 56, d: 30, h: 11, mw: 34, md: 16, mh: 8, rh: 6.6, key: 'chongwenmen' },
     { x: -1150, z: NC.s, ry: 0, w: 56, d: 30, h: 11, mw: 34, md: 16, mh: 8, rh: 6.6, key: 'xuanwumen' },
     { x: NC.x, z: 700, ry: Math.PI / 2, w: 56, d: 30, h: 11, mw: 34, md: 16, mh: 8, rh: 6.6, key: 'chaoyangmen' },
@@ -131,6 +114,11 @@
     { x: WC.x, z: 3000, ry: Math.PI / 2, w: 52, d: 28, h: 10, mw: 30, md: 15, mh: 7.4, rh: 6, key: 'guangqumen' },
     { x: -WC.x, z: 3000, ry: -Math.PI / 2, w: 52, d: 28, h: 10, mw: 30, md: 15, mh: 7.4, rh: 6, key: 'guanganmen' }
   ];
+
+  /* 内城九门、外城七门的城台正中只有一座券门；正阳门「四门」含
+     箭楼门与瓮城闸门，城楼本身仍是一门。皇城三门保留三券门。 */
+  NC_GATES.forEach((g) => { g.activeDoors = g.activeDoors || 1; });
+  WC_GATES.forEach((g) => { g.activeDoors = g.activeDoors || 1; });
 
   function gapsFor(list, fixed, axis) {
     return list

@@ -38,8 +38,7 @@
           drs: { scales: [0.8, 0.7, 0.6], downFps: 22, upFps: 40, needGood: 3 },
           lodNearAll: 1200,
           weatherParticles: false,
-          envBlend: false,
-          shadowSoft: false
+          envBlend: false
         }
       }
     },
@@ -59,7 +58,7 @@
     /* ---------- 曝光：base + k * gain，k 为太阳高度系数 ---------- */
     exposure: { base: 0.82, sunGain: 0.06 },
 
-    /* ---------- 日照：t = 0 日出，0.5 正午，1 日落 ---------- */
+    /* ---------- 日照：t = 0 / 1 深夜，0.25 日出，0.5 正午，0.75 日落 ---------- */
     sun: {
       elevationBase: 5,
       elevationGain: 62,
@@ -283,7 +282,10 @@
       { id: 'garden', label: '御花园', labelEn: 'Garden', name: '御花园', key: '6', p: [0, 62, -276], t: [0, 10, -414] },
       { id: 'shenwu', label: '神武门', labelEn: 'North Gate', name: '神武门', key: '7', p: [150, 74, -252], t: [-6, 24, -452] },
       { id: 'corner', label: '东南角', labelEn: 'Corner', name: '东南角', key: '9', p: [556, 300, 622], t: [-30, 14, 116] },
-      { id: 'top', label: '俯瞰', labelEn: 'Top', name: '俯瞰', key: '8', p: [0, 980, 150], t: [0, 0, 16] }
+      { id: 'top', label: '俯瞰', labelEn: 'Top', name: '俯瞰', key: '8', p: [0, 980, 150], t: [0, 0, 16] },
+      /* v3.8：桥头机位。人眼偏上的斜角，五座金水桥的望柱、桥身券洞与分水尖
+         都在中景，太和门作背景。不占数字键（0–9 已满），从按钮或 ?view=bridge 进入。 */
+      { id: 'bridge', label: '金水桥', labelEn: 'Bridges', name: '金水桥', p: [28, 7, 378], t: [-4, 1, 340] },
     ]
   };
 
@@ -304,8 +306,7 @@
     drs: Q.drs,
     lodNearAll: C.lod.nearAll,
     weatherParticles: true,
-    envBlend: true,
-    shadowSoft: true
+    envBlend: true
   };
   GG.quality = {
     auto: !preset,

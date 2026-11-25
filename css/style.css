@@ -1155,6 +1155,42 @@ body.eras-on #sidebar {
   display: none !important;
 }
 
+/* ---------------- 电影画境 ----------------
+   画幅黑边与界面留白同步；不遮挡拾取，也不隐藏任何操作入口。 */
+body.cinema-on::before,
+body.cinema-on::after {
+  content: '';
+  position: fixed;
+  left: 0;
+  right: 0;
+  height: 18px;
+  z-index: 39;
+  pointer-events: none;
+  background: linear-gradient(90deg, #090705, #16110b 50%, #090705);
+  box-shadow: 0 1px 0 rgba(217, 182, 97, 0.16);
+}
+body.cinema-on::before { top: 0; }
+body.cinema-on::after { bottom: 0; }
+body.cinema-on #brand { top: 45px; left: 36px; }
+body.cinema-on #brand h1 {
+  font-size: 31px;
+  letter-spacing: 0.3em;
+  text-shadow: 0 2px 24px rgba(0, 0, 0, 0.85), 0 0 48px rgba(217, 182, 97, 0.12);
+}
+body.cinema-on #brand .rule { width: 64px; margin-top: 14px; }
+body.cinema-on #views { top: 44px; right: 36px; }
+body.cinema-on #tools { bottom: 44px; left: 36px; }
+body.cinema-on #hint { bottom: 50px; right: 36px; }
+body.cinema-on #btn-cinema {
+  color: #171009;
+  background: linear-gradient(135deg, #e5c679, #b78c3d);
+  border-color: rgba(245, 218, 154, 0.58);
+  box-shadow: 0 0 18px rgba(217, 182, 97, 0.14), inset 0 1px 0 rgba(255, 248, 221, 0.4);
+}
+body.cinema-on #labels { filter: drop-shadow(0 2px 8px rgba(0, 0, 0, 0.8)); }
+body.fps-on.cinema-on::before,
+body.fps-on.cinema-on::after { display: none; }
+
 /* ---------------- 键盘焦点 ---------------- */
 :focus-visible {
   outline: 1px solid var(--gold);
@@ -1449,6 +1485,8 @@ body.hide-labels #labels { display: none; }
     justify-content: center;
   }
   #views button { min-width: 52px; padding: 6px 8px; font-size: 10.5px; letter-spacing: 0.06em; }
+  body.cinema-on #views { top: auto; bottom: 74px; right: 12px; left: 12px; }
+  body.cinema-on #tools { bottom: 14px; left: 12px; }
   #tools {
     bottom: calc(14px + env(safe-area-inset-bottom));
     left: 12px;

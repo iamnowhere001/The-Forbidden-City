@@ -1,7 +1,287 @@
 # 变更记录
 
-> 基线条目各对应一个 git tag；v2.4 – v3.0 七段内容于 2026-11-07 一次发版为 `v3.0`。记录“做了什么、放弃了什么、留下了什么”。
+> v2.4 – v3.0 各对应一个 git tag（v2.4 – v3.0 七段内容于 2026-11-07 一次发版为 `v3.0`）；**v3.1 起为工作区版本，按维护者指令均未打 tag**，四版共一次发版收口。记录“做了什么、放弃了什么、留下了什么”。
 > 未完成计划见 [ROADMAP.md](./ROADMAP.md)，当前数字见 [README.md](./README.md) 的状态表。
+
+---
+
+## v3.10 · 城门细节修正（工作区版本 · 进行中）
+
+**主题**：按目视反馈修三处城防细节 —— 城台内侧没有门洞、登城台阶走向不合理、角楼凌空；随后按史料把登城台阶细化到「百级」。十机位仍沿用 v3.9 基线，随机流快照在台阶细部后重录为 v3.11。
+
+- **双面门洞**：`createGateTower` 把贴在城台 +Z 面的黑色 `PlaneGeometry` 改成贯穿进深的薄 `BoxGeometry`，正反两面都成券洞；午门手写的五处门洞同样改为贯穿所在城台段。券脸仍只在朝外一面，与匾额同侧。从宫内看午门 / 天安门 / 神武门不再是一堵实墙。
+- **登城台阶（走向）**：`ramps` 原沿进深（局部 Z）摆，会穿城墙、顶端离台侧 0.2 m；改为沿城墙方向从城内升至台侧，高端齐城台顶。新增 `cfg.ramps.side` 指定城内方位（天安门 -1、神武门 +1）。天安门马道长 38→24 m，与「72 + 2×24 = 120 m」口径一致。
+- **登城台阶（形制，v3.11 追加）**：史料三处 —— ① 故宫博物院《马道》词条：「建于城台内侧的漫坡道，一般为左右对称」，表面陡砖涩脚（礓礤），便于车马上下；② 张雅平、范暄《紫禁城东华门马道的分析研究》（故宫博物院）实测东华门两侧两跑礓礤马道、中设缓台，上侧坡度约 12°、下侧约 13°，上口宽约 8.0 m / 下口约 6.1 m，两侧宇墙高 925 mm、厚 480 mm，并记午门 / 神武门部分礓礤已改成台阶；③ 天安门「东西两侧各有一条长达百级、供上下城楼用的梯道」。按③把 34 级粗台阶（天安门 0.43 m/级）细化为**百级**：踏面 0.24 m，天安门 100 级 × 0.146 m/级，神武门 92 级 × 0.118 m/级，补两侧 0.925 m 宇墙并保留垂带石。做法上，布局期仍造 34 级草稿（`G.stairsGeometry` 每级 3 次 new，直接改级数会让树位整批漂移），草稿标 `noMerge`；首帧 `__mark('first-frame-done')` 之后由 `GG.build.refineGateRamps()` 原位替换。不合批使布局期少 32 次随机数，已重录 `tools/baseline/rng-v3.11.json`。**取舍**：①的 12° 礓礤漫坡是另一类形制，没有把天安门的百级梯道误做成缓坡；随机流重录只影响合批计数，`scatterLayer` 及之前的检查点逐位不变，树位不漂。
+- **角楼落地**：`defenses()` 把角楼 1.4 m 薄台座换成自地面起、与 9.9 m 城墙等高的 20 m 见方实心墩台，材质随城墙；Group 从 y=9.9 回到 y=0，楼身绝对标高不变。旧版台座比 8 m 厚的城墙宽一倍，外半圈悬在护城河上。
+
+**验证**：`tools/verify.sh --visual` **27 通过 / 0 失败 / 0 跳过**（十机位对 v3.9 基线结构 RMSE ≤ 2.0%）；`rng-check` 末位 `first-frame-done = 5099343`（对 v3.11 新快照）。近景截图逐项目视确认门洞、百级台阶与宇墙、角楼墩台。**本版进行中，A1 / A5 / `file://` 真人记录栏仍空，不打 tag。**
+
+---
+
+## v3.9 · 宫城城门与城墙接合（工作区版本 · 2026-11-25）
+
+**主题**：堵住城门与城墙的实缝，把堞墙 / 门洞朝向统一到「朝城外」。只改坐标、尺寸与 `rotation.y`，不增删布局期几何；B38 在此关闭。
+
+- **午门**：主体中心 z 493→480，面阔 100 m 正好填满南墙缺口 x∈[-50,50]；雁翅两翼伸到 z≈541。旧版中心与墙线错开 13 m，从太和门广场南望是两截。
+- **神武门**：中心 z -462→-480 对准北墙线；城台 w 62→66 填满缺口 x±33，两侧不再各留 2 m 缝、纵向差 4.5 m。
+- **B38 堞墙翻面**：`defenses()` 四面墙的 `ry` 由「南北 0 / 东西 +π/2」改为南 π / 北 0 / 东 -π/2 / 西 +π/2，`createWall({ rampart:true })` 的外侧（局部 -Z）从此一律朝城外。
+- **门洞朝向**：西华门、长安右门由 +π/2 改为 -π/2，门洞朝城外；东华门、长安左门不变。
+- **踩过的坑**：缩北墙缺口到 ±31 看似贴合 62 m 城台，实则两段墙各长 4 m → 多建垛口，`defenses` 检查点随机流 Δ48 后全线漂移。正解是缺口保持 ±33、把城台加宽到 66。四面墙的最终坐标与旋转口径记在 [ROADMAP.md](./ROADMAP.md) 第五节。
+
+**基线切换**：午门 / 神武门位移让 `axis` 4.677% / `garden` 4.291% / `shenwu` 2.863% 超 2% 阈值（差异图确认只在两门本体），按 v3.4 / v3.8 先例重拍十机位 Metal 基线 `tools/baseline/v3.9/`，`verify.sh --visual` 与文档「当前基准」引用同步改指 v3.9；v3.8 保留作历史对照。
+
+**验证**：`node tools/rng-check.js` 14 个检查点逐位一致（`first-frame-done = 5099375`）；`node tools/stats.js` 17590 行 JS；`check-docs.js` 9 处数字 + 7 类基线断言全绿；`tools/verify.sh --visual` **27 通过 / 0 失败 / 0 跳过**（十机位对 v3.9 新基线结构 RMSE ≤ 2.0%）。**A1 / A5 / `file://` 真人记录栏仍空，本版不宣称 P0 全绿、不生成 `dist/`、不打 tag。**
+
+---
+
+## v3.8 · 桥头机位与基线切换（工作区版本 · 2026-11-25）
+
+**主题**：让默认浏览就能看到桥的近景细节，并为 v3.7 的视觉改动重拍回归基线。不改布局期随机流。
+
+- `js/config.js` 的 `CONFIG.views` 新增 `bridge`（金水桥 / Bridges）：`p=[28,7,378]`、`t=[-4,1,340]`，桥头斜角把五座金水桥的栏杆、券洞、分水尖与太和门纵深放在同一画面。**不占数字键**（0–9 已满），从导航栏按钮或 `?view=bridge` 进入；按钮与键位映射仍从同一份 `CONFIG.views` 生成，views.js / app.js 零改动。README 机位表与键盘说明、无障碍文档的键盘说明同步。
+- **基线切换**：v3.7 的树形 / 水面 / 桥券改动加 v3.8 的导航按钮布局变化，让十机位对 v3.4 的结构 RMSE 越过 2% 阈值（主因是右上角导航栏从 10 个按钮变 11 个，右对齐下整排左移）。按 v3.4 先例重拍十机位 Metal 基线 `tools/baseline/v3.8/`，`verify.sh --visual` 的 diff 目标与五份文档的「当前基准」引用同步改指 v3.8；v3.4 保留作历史对照。
+
+**验证**：`tools/verify.sh --visual` **27 通过 / 0 失败 / 0 跳过**；十机位对 v3.8 新基线结构 RMSE ≤ 2.0%；`node tools/rng-check.js` 14 个检查点末位 `first-frame-done = 5099375` 逐位一致；`check-docs.js` 9 处数字 + 7 类基线断言全绿。**A1 / A5 / `file://` 真人记录栏仍空，本版不宣称 P0 全绿、不生成 `dist/`、不打 tag。**
+
+---
+
+## v3.7 · 园林与水面（工作区版本 · 2026-11-25）
+
+**主题**：补「好看在哪」的感知层缺口。不改内容数据、不动机位与交互，只改草木形态、水面反射与桥券细节，全部守住 `?seed=1` 随机流与十机位基线。
+
+**A · 树形与水岸点缀**
+
+- `js/buildings.js` 的 `treeGeometries()`：松由等距四层锥改为层不等距、冠幅不等比、层心微偏，柏由等锥改为两段收分；冠缘用 `sin(角度)` 确定性扰动打破「圣诞树」轮廓。**geometry 创建次数仍是 9 个、零 `Math.random`**，14 个 `__mark` 逐位不变。
+- 新增 `js/flora.js`：垂柳 69 / 竹 22 / 荷叶 58 / 菖蒲水草 50，共 **199 个实例**，落在内金水河两岸、御花园与慈宁宫花园水池、太液池岸、护城河内岸。独立 LCG、固定坐标；在 `first-frame-done` 之后由 `app.js` 调用 `decorate()`，**不进 REG、不挂 info/isBuilding**，拾取 / 标签 / LOD 一概看不见。
+- 点缀随 `syncLOD()` 在视距 > `CONFIG.lod.nearAll` 时隐藏：`capital` 实测 draw call 1907（阈值 1910）、三角形 2 789 264（阈值 2 790 583），E11 性能闸门无回退。
+
+**B · 水面与桥**
+
+- `js/water.js`：反射段增加「方向性建筑反射带」——按反射向量水平方位混入暖色带，叠低频噪声打散，随菲涅耳增强、随雨夜衰减。**零额外 draw call、零贴图、零随机**；这是「全屏镜面倒影」被 v2.2 关闭后的折中，不产生二次渲染。
+- `js/palace.js` 外金水桥：三孔券洞的半圆贴片换成 `RingGeometry` 券脸，中间透空可见桥身内侧与水面。保持每次调用 **12 次 geometry 创建**，随机流不变。
+
+**B2 · 桥的近景细节（v3.7.1 追加，同版本）**
+
+- `js/flora.js` 的 `bridgeDetails()`：在首帧后补内金水五桥与护城河四桥的近景细节——桥身侧墙（四个实墙墩 + 三道真透空孔，方石拼装）、孔顶暗色压条、桥头分水尖、桥面石缝；护城河桥的实心长条栏杆换成望柱 + 栏板。与草木同批，随 LOD 一起隐藏。
+- 踩过的坑（都在代码注释里留档）：① `Shape.holes + ExtrudeGeometry` 挖孔在这版 three 里近景看不出，改用方石拼装；② 桥身若从 y=0 起会被 0.62 m 高的条石驳岸挡掉大半，改从驳岸顶 y=0.62 起；③ `RingGeometry` 券脸半径大于桥面净高会飘在栏杆上方穿帮，改为孔顶压条；④ 前两版点缀在内金水河折线岸用了固定 z 偏移，植物插进水里，已删——太和殿广场按史实施 cleared，不种树草。
+
+**验证**：`node tools/rng-check.js` 14 个检查点末位 `first-frame-done = 5099375` 逐位一致。
+
+**放弃**：真实镜面倒影（需整场景二次渲染，帧率降幅不可控）；桥身真开洞与逐叶几何（会改布局期 geometry 数量，必然挪 `?seed=1` 随机流，收益不足）；SSAO 接触暗部（r187 已移除 `PCFSoftShadowMap`，后处理级改动与画境管线耦合，本版不碰）。**A1 / A5 / `file://` 真人记录栏仍空，本版不宣称 P0 全绿、不生成 `dist/`、不打 tag。**
+
+---
+
+## v3.5 · 清账（**进行中** · 批次一 ～ 三已完成，批次四 C8 已完成，2026-11-13）
+
+**主题**：清掉四版累积的工程债与文档债，让「改一处只需看一份文档、验一次只需跑一条命令」重新成立。
+本版零行为变化、不新增内容、不重拍基线。任务表见 [ROADMAP.md](./ROADMAP.md) 第四节，
+问题来源见 [docs/audit-v3.4.md](docs/audit-v3.4.md)。
+
+### 批次一 · 零风险（已完成）
+
+**D1 · 27 项文档漂移**
+
+- **同一份文件自相矛盾**（最严重的一类）：`AGENTS.md:162` 把 `tools/baseline/v3.0/` 写成「当前对照基准」，
+  而同文件 `:213` 写的是 v3.4；`README.md:9,13` 散文写「六组清单」，状态表 `:160` 写「7 组」。
+  两处现在都以 `verify.sh` 与 `stats.js` 为准。
+- 计数过时：`AGENTS.md:71` 的 `tour（5 线 59 站）/ quests（6 组 59 项）` → 61 站 / 7 组 65 项。
+- 数据结构文档与代码不符：`docs/architecture.md:219` 的 `stops: [{ target, dwell, zh, en }]` 删掉 `zh`/`en`
+  ——`data/tour.js` 只有前两个键，写了会被 `search-check.js` 拦。
+- 版本头三份对齐：`architecture.md` v3.0 → v3.4，`dev-tooling.md` v3.3 → v3.4，`accessibility.md` 复核日期改 v3.4。
+- `v3.0` 作「现行基准」的三处历史陈述（`architecture.md:103`、`dev-tooling.md:68,242`）加时间限定，
+  改成「r187 升级当时以 v3.0 为基准，v3.4 已重拍并接替」。
+- 「三版」→「四版」：README 两处、ROADMAP 三处、`release-checklist` 的合并声明、CHANGELOG 开头的元规则。
+- 键位与 URL 语义按代码订正：`Enter` 不是全局键（拆出独立行）；`select` 必须配 `view`/`pos`
+  （`app.js:924` 的 `if (qs && (qv || qp))`）；`start=1&era=ming` 会保留朝代态但**关闭朝代面板**
+  （`startPath()` 无条件 `eras.close()`）。`architecture.md` 的加机位示例把 `key: 'q'` 换成 `'y'`
+  （`q` 已被清单键占用），「数字键 1–9」改「0–9」。
+- 低配档口径统一：README 已知限制补「极端软渲染仍走不完导览」，与 `AGENTS.md:216` 一致。
+- `README` 的 `pick 101 条`自 v2.5 未更新，改为「断言 `miss=0`」；「对 v3.4 基线自比」改为不作回归证据
+  （真证据是阶段 1 对 v3.0 的 1.552%）。
+- 代码注释同步：`config.js` 日照语义改 v2.2 口径（`0/1` 深夜、`0.25` 日出、`0.75` 日落）；
+  `index.html` / `quests.js` / `probe.html` 的「六组」改成不写死组数。
+- 补 `release-checklist.md` 的 v3.4 验收段（25 项、v3.4 基线、无新增真人项）；
+  v3.1 / v3.2 段落里的「17 项」保留并标注为当时口径。
+
+**D2 · `check-docs.js` 从 8 条扩到 9 条数字 + 6 类基线断言**
+
+原脚本只校验表格里的 8 处数字，`docs/*.md` 六份完全不在扫描范围，所以上述漂移能长期全绿通过。新增：
+
+1. AGENTS 的导览 / 清单计数（`tour（N 线 M 站）/ quests（X 组 Y 项）`）。
+2. 中文数字组数：`六组清单` / `清单六组` / `六个组头` 等五种句式，用中文数字转数值比对；
+   `清单第三组`「完成一组清单」这类合法引用用 lookbehind 排除。
+3. **基线路径唯一性**：从 `verify.sh` 提取 diff 目标，扫所有含「当前」且带 `tools/baseline/vX` 的行，
+   要求版本一致；再校验目录存在且含 10 张 PNG。
+4. 版本头：`适用版本：vX.Y` 必须等于 CHANGELOG 首条版本。
+5. verify 项数：按 `静态档 / 浏览器档 / 视觉档` 三段数 `run` 与 `run_probe`，对齐 README 的「N 项（a + b + c）」。
+6. 脚本数：`index.html` 的 `<script src="js/…">` 数 == `load-order.json` == 文档里的「31 个」。
+7. 导览数据结构：`require` 一次 `data/tour.js`，断言每站键集合 ⊆ `{target, dwell}`，并检查
+   `architecture.md` 的 schema 行不出现 `zh`/`en`。
+
+这些断言在修复前能报出 15 处错，修复后全绿——「断言先于修复」是可复现的。
+
+**D3 · 删 6 处死代码**
+
+- `GG.REGISTRY = REG`：全仓 0 消费者，却被 `AGENTS.md:74,92` 与 `architecture.md:56` 当公开调试入口写进文档。
+  三处文档同步改为「`GG.layout()` 返回建筑索引数组」（`window.__dbg.registry` 才是实际入口）。
+- `GG.INFO = INFO` 自赋值：`const INFO = GG.INFO || {}` 意味着若 `data/info.js` 未先加载，
+  这一行会把 `GG.INFO` 永久覆盖成空对象、104 条词条静默消失。删掉自赋值，改为加载期 `console.error` 告警。
+- `tick()`（定义后从未调用，编排段内联了同样逻辑 6 遍）、`pathNS()`（0 调用）、
+  `B`/`G` 两个 thunk（0 调用）、`GG.geo.mergeGroup`/`lerp` 两个导出（函数内部仍在用，只删导出键）。
+- 顺带删掉 `GG.layout` 上方重复出现两遍的标题注释。
+
+**顺带修掉一个验证基础设施缺陷（`tools/probe.sh`）**
+
+连续跑探针时 `entry` 会稳定出现 2 项假失败：`首屏可见标注 visible=0`、摘要写「可见标注 0 个」
+且带着上一轮的选中项。单跑永远复现不到，`verify.sh` 里必现。两个原因叠加：
+
+- `probe.sh` 固定用 `/tmp/palace-probe`，上一轮 Chrome 的 crashpad / gpu helper 短暂持有该目录，
+  `rm -rf` 删不干净就复用。改为每次 `mktemp -d` 独立 profile，`trap` 里连同进程一起清。
+- `entry` 探针读 `labels.items[].visible` 时，主循环每 2 帧才 `labels.update()` 一次；
+  连续跑时 GPU 初始化慢、rAF 还没推进到那一步，读到的是全 `false` 的初始值。
+  改为断言前显式 `d.labels.update()` 一次——探针该测状态，不该测时序。
+
+**批次一验证**：`tools/verify.sh --visual` **25 通过 / 0 失败 / 0 跳过**；十机位对 `tools/baseline/v3.4/`
+结构 RMSE ≤2.0%（不重拍）；`search-check.js` 100 条；扩展后的 `check-docs.js` 全绿。
+`file-check.js` 11/11。本批不动布局期几何，`?seed=1` 随机流不变。
+
+### 批次二 · 抽重复（已完成，2026-11-13）
+
+**C1 · 新增 `js/util.js`**
+
+`esc()` 在 `ui.js` / `quests.js` / `eras.js` 各有一份**逐字节相同**的实现；已阅（`gg-visited`）与
+清单完成态（`gg-quest-done`）的读取也是两份「只差键名」的 `try/catch` + `JSON.parse`。合并为
+`GG.util.esc` / `loadSet` / `saveSet`，三个模块只留一行别名。
+
+`quests.js` 用 `const esc = (s) => GG.util.esc(s)` 惰性取而不是直接赋值——`search-check.js`
+会单独 `require` 本文件跑纯函数 `progress()`，那时 `util.js` 还没加载。加载顺序：`js/util.js`
+排在 `i18n.js` 之后、`three.min.js` 之前，`load-order.json` 加 3 条依赖规则（现 32 个脚本 / 17 条规则）。
+
+**C2 · `wallSeg` / `wallLine` 三份合一**
+
+`city.js` 与 `tiantan.js` 的实现逐字节相同，`palace.js` 的 `defenses()` 又手写了第三份等价逻辑。
+前两者收进 `GG.geo`（墙段布置原语），`palace.js` 保持原样——原因见下。
+
+> **`palace.js` 不能合并**：`createWall` 的 `rampart` 墙外侧在**局部 -Z**，
+> `GG.geo.wallLine` 对 z 向墙统一用 `-π/2`，而 `defenses()` 用 `+π/2`。两套朝向约定相反，
+> 顺手「统一」会把堞墙翻到内侧——属视觉改动，不是零行为变化。
+>
+> 顺着这条线查出一个**既有缺陷**：`defenses()` 对南北墙不加旋转、对 z 向墙统一 `+π/2`，
+> 于是**南墙（z=+480）与东墙（x=+376）的堞墙朝宫城内**，北墙与西墙正确。
+> 记入 ROADMAP 的 B38：修复要重拍十机位基线，不塞进 v3.5。
+
+**C3 · `pavePlane`**
+
+`lawn` / `path` / `yardPave` 三份实现只差色号、UV 密度与 y 偏移（`/7` vs `/5` vs `/6`、
+三个色值、`0.014` / `0.024` / `0.012`）。收成一个 `pavePlane`，三个薄封装保留原签名，调用点不动。
+材质仍走 `groundMaterial` 的缓存、每次仍只建一个 `PlaneGeometry`，布局期对象数量与随机流不变。
+
+**C4 · CONFIG 硬编码归位**
+
+| 值 | 原硬编码处 | 改为 |
+| --- | --- | --- |
+| 窗纸暖光 `0xffb35c` | `buildings.js` 的 `MAT.lattice.emissive` | `CONFIG.day.windowGlow` |
+| 雾色 `0xc3cdd8` | `water.js` 的 `uFogColor` 初值 | `CONFIG.fog.color` |
+| 举折曲率 `1.55` | `geo.js` 的 `ridgeGeometry` 默认参数 | `CONFIG.roof.curv` |
+
+`uSkyBottom` 仍是字面值并加了注释——它与雾色同值纯属巧合，运行时由 `Stage` 每帧经 `sync()`
+用天空模块的 `skyBottom` 覆盖，语义不同，不该跟着雾色走。
+
+**验证**：`tools/verify.sh --visual` **25 通过 / 0 失败 / 0 跳过**；十机位对 `tools/baseline/v3.4/`
+结构 RMSE ≤2.0%（不重拍）；`search-check.js` 100 条；`check-docs.js` 9 处数字 + 6 类断言全绿；
+`file-check.js` 11/11；`check-load-order.js` 32 脚本 / 17 规则。JS 16362 → **16355 行**
+
+### 批次三 · 收敛边界（已完成，2026-11-13）
+
+**C5 · DRS 从 app.js 搬进 `Stage`**
+
+`updateDrs()` 是纯渲染策略（只调 `setResolutionScale`），却住在 app 的主循环旁边，
+导致 quality 档只能整体测 app。改为 `Stage.prototype.autoResolution(dt)`，状态挂在
+`stage._drs`，`STILL` 由 Stage 自己读 query；app 主循环只剩一行调用，`const drs` 与
+那段 30 行函数一并删除。
+
+性能 HUD（`?stats=1`）**没有**搬：它写 `#stats` 的 DOM，属 UI 层不属渲染策略，
+搬进 `renderer.js` 只会让渲染模块依赖 DOM。
+
+**C6 · 加载阶段改具名，删掉百分比双写**
+
+`palace.js` 硬写 `step(30/52/66/74/82/94)`，`app.js` 另写一套 `pct <= 30 → '相 地'` 的阈值表。
+两边任一方改数字，加载条文案就静默错位。改为 `step(pct, stageId)`（`ground` / `front` /
+`palaces` / `defense` / `environs` / `trees`），文案表 `LOAD_LABEL` 在 app.js 只有一份，
+`loadLabel(id)` 直接查表。
+
+**C7 · URL 取值解析抽成纯函数（原计划的「搬文件」没有做，理由如下）**
+
+`readQuery()` 是 64 行副作用脚本：每个参数直接调 `stage` / `views` / `tour` / `quests` /
+`eras` / `fps`。整段搬到 `js/link.js` 需要把这 8 个闭包变量变成新的全局契约，比现状更差。
+真正可测的只是**解析**部分，于是只抽两个纯函数到 `js/util.js`：
+
+- `parseVec3('0,80,300') → [0,80,300] | null`：顺带补了校验，原实现遇到 `pos=abc`
+  会把 `NaN` 直接塞进相机（页面崩），现在返回 `null` 走忽略分支。
+- `parseTransit('outer:3:0.5') → { route, index, u } | null`：站号夹到 ≥0，`u` 夹到 0–1。
+
+`js/shot.js` / `js/link.js` 两个新文件**取消**，`saveShot` / `viewLink` / `copyText` 留在 app.js
+——它们是 DOM 与 canvas 编排，搬走只会制造跨模块闭包。
+
+**顺带把「断言条数」也变成断言**
+
+`search-check.js` 从 100 加到 111 条（新增 11 条 URL 解析断言），而「100 条」在六份文档里
+各抄了一遍，全都没跟上。`check-docs.js` 加第 7 类断言：跑一次 `search-check.js` 取
+「结果：N 通过」，再扫所有含 `search-check` 的行的「N 条…断言」与「（N 条）」，
+不匹配即失败（`见第 13 / 17 条` 这类条款编号不算）。
+
+> 其中一条断言是**故意固化既有缺陷**：`parseTransit` 沿用原语义 `parseFloat(x) || 0.5`，
+> 所以 `?transit=x:1:0` 会落成 `u=0.5`，表达不出进度 0。修正会改变截图口径，记为
+> ROADMAP Backlog 的 B39；断言写在这里，是为了有人顺手「修好」时立刻红。
+
+**验证**：`tools/verify.sh --visual` **25 通过 / 0 失败 / 0 跳过**；十机位 RMSE ≤2.0%；
+`search-check.js` 111 条；`check-docs.js` 9 处数字 + 7 类基线断言全绿；`file-check.js` 11/11。
+JS 16355 → **16388 行**（C5 / C6 的注释与具名表占了增量，净删的是两份重复逻辑）。
+（净减 7 行，但消掉 4 类重复）。
+
+### 批次四 · 拆布局（已完成，2026-11-13）
+
+**C8 · `palaces()` 段搬到 `js/plan-palaces.js`**
+
+`GG.layout` 曾是一个约 2730 行的单函数（334–3063），改「御花园某座楼」只能在一个
+2700 行的函数里靠搜索定位。这次把其中的 `palaces()` 段（324 行）整段搬出。
+`palace.js` 现 2748 行，只剩五段编排；`plan-palaces.js` 361 行，段边界即文件边界。
+
+做法是**纯代码位移**，不是重写：
+
+- 段内 324 行原样搬走，只把 `GARDEN_Z` 换成 `ctx.gardenZ.z`。它在段首赋值、段内反复读，
+  是这一段唯一的跨界写回量（`environs()` 与 `scatterLayer()` 之后要用）。
+- 其余符号（`scene` / `REG` / `INFO` / `HALL` / `add` / `courtyard` / `wallBox` / `yardPave` /
+  `lawn` / `bed` / `pool` / `path` / `rockery`）全部经 ctx 传入，`palaces()` 退化成 8 行组装壳。
+- 没有新增、删除或提前任何一个 `new`，`buildMaterials()` / `getTextures()` 仍在调用期才触到。
+
+**为什么先做基线存档再动手**
+
+这一段是布局期几何创建序列，每 `new` 一个 `BufferGeometry` 消耗一次 `Math.random`，
+`?seed=1` 的随机流就是这条序列。拆错了，症状只有「十机位 RMSE 超阈值」，看不出是哪一段。
+所以动手前先落两份存档：
+
+1. `tools/after/v3.5-pre-c8/` 十机位（Metal / still=1 / seed=1），拆分后对拍。
+2. `tools/baseline/rng-v3.5-pre.json` 14 个 `__mark` 检查点的 `__rng` 累计值。
+
+新增 `tools/rng-check.js` 读 `window.__marks` 做逐位比对（`--record` 重录），
+已接入 `verify.sh` 的浏览器档——`verify.sh --visual` 因此从 25 项变 26 项。
+
+**过程中撞到两个坑，都是「搬文件才会暴露」的那类**
+
+- `tools/stats.js` 原来只读 `js/palace.js` 一个文件来数匾额与挂载，段一搬走，
+  显式匾额从 73 静默掉到 53、`check-docs.js` 立刻报「README 写 85，实为 65」。
+  改为 `LAYOUT_SRC = ['js/palace.js', 'js/plan-palaces.js']` 白名单，并写明「再拆布局段要同步这个数组」。
+  这类依附文件名而非语义的统计，是拆文件时最容易漏的一环。
+- `verify.sh` 里给新增检查写注释时误用了 `/* */`，bash 会把 `十机位只会告诉你「RMSE` 当命令执行，
+  打三行 `command not found` 但不影响退出码。check-docs 也不管这个——shell 脚本的注释一律 `#`。
+
+**验证**：拆分前后十机位逐机位对比，最大结构 RMSE **0.185%**（十个机位里六个逐像素 0.000%，
+差异全在 shadow map 与 MSAA 的 Metal 抖动范围内）；对 `tools/baseline/v3.4/` 最大结构 RMSE **0.098%**；
+14 个 `__mark` 检查点的 `__rng` **逐位相同**（`first-frame-done` = 5099375）。
+`tools/verify.sh --visual` **26 通过 / 0 失败 / 0 跳过**；`check-docs.js` 9 处数字 + 7 类基线断言全绿；
+`file-check.js` 11/11；`check-load-order.js` 33 脚本 / 18 规则。JS 16388 → **16438 行**
+（净增 50 行：新文件头 37 行说明 + ctx 组装壳，换来 2748 行的单一职责文件）。
 
 ---
 

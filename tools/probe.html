@@ -21,7 +21,10 @@ const q = new URLSearchParams(location.search);
 const CASE = q.get('case') || 'pick';
 const out = document.getElementById('out');
 const f = document.getElementById('f');
-if (q.get('q')) f.src = '../index.html?nofade=1&seed=1&still=1&' + q.get('q');
+if (q.get('q')) {
+  const defaults = CASE === 'cinema' ? 'view=close&' : 'still=1&view=capital&';
+  f.src = '../index.html?nofade=1&seed=1&' + defaults + q.get('q');
+}
 const lines = [];
 function log(s) { lines.push(String(s)); out.textContent = lines.join('\n'); }
 
@@ -286,16 +289,19 @@ const CASES = {
       Math.abs(d.stage.camera.position.x - startView.p[0]) < 1 &&
       Math.abs(d.stage.camera.position.z - startView.p[2]) < 1,
       d.stage.camera.position.toArray().map((n) => n.toFixed(0)).join(','));
+    /* 显式算一次标签投影再统计：主循环每 2 帧才 update 一次，连续跑探针时
+       GPU 初始化慢、rAF 还没推进到那一步，会读到全 false 的 visible（假失败）。 */
+    d.labels.update();
     const visible = d.labels.items.filter((L) => L.visible).length;
     ck('首屏可见标注是单个分类量级', visible > 0 && visible <= 24, 'visible=' + visible);
 
     const heads = [...doc.querySelectorAll('#quests .q-head')];
     const lastHead = heads[heads.length - 1];
     const panelBottom = doc.getElementById('quests').getBoundingClientRect().bottom;
-    ck('清单六组组头一屏可达',
+    ck('清单组头一屏可达',
       heads.length === w.GG.QUESTS.groups.length &&
       lastHead.getBoundingClientRect().bottom <= panelBottom + 1,
-      heads.length + ' 组 / 第六组 bottom=' + Math.round(lastHead.getBoundingClientRect().bottom) +
+      heads.length + ' 组 / 末组 bottom=' + Math.round(lastHead.getBoundingClientRect().bottom) +
       ' 面板 bottom=' + Math.round(panelBottom));
     const bodies = [...doc.querySelectorAll('#quests .q-body')];
     ck('推荐组默认展开、其余折叠',
@@ -305,7 +311,7 @@ const CASES = {
       heads.every((b) => b.tagName === 'BUTTON' && b.hasAttribute('aria-expanded')));
     const lastBody = lastHead.closest('.q-group').querySelector('.q-body');
     lastHead.click();
-    ck('第六组可就地展开',
+    ck('末组可就地展开',
       !lastBody.hidden && lastHead.getAttribute('aria-expanded') === 'true');
     d.quests.expandGroup(S.quest);
 
@@ -354,6 +360,7 @@ const CASES = {
         .some((b) => !b.hidden && b.id !== 'q-body-' + S.quest));
 
     /* ---- E5：近景摘要要有距离带与画面方位 ---- */
+    d.labels.update();
     d.updateSceneAlt();
     const alt = doc.getElementById('scene-alt').textContent;
     ck('近景摘要含距离带与画面方位',
@@ -589,7 +596,7 @@ const CASES = {
       ck('LOD 更早接管', Q.get('lodNearAll') === 1200 && d.lod.nearAll === 1200,
         String(d.lod.nearAll));
       ck('低配关闭环境混合', Q.get('envBlend') === false && d.stage.envState().enabled === false);
-      ck('低配走硬阴影', D.shadow === 'hard', D.shadow);
+      ck('低配使用 r187 PCF 阴影', D.shadow === 'pcf', D.shadow);
       /* 宫灯灯晕也是 Points，但没有 userData.kind；只数天气粒子层 */
       const pts = d.stage.scene.children.filter((o) => o.isPoints && o.userData.kind);
       ck('低配关天气粒子', Q.get('weatherParticles') === false && pts.length === 0,
@@ -612,6 +619,59 @@ const CASES = {
       String(d.stage.renderer.info.render.calls));
     ck('无脚本异常', (w.GG.errors || []).length === 0, (w.GG.errors || []).join(' | '));
     log('QUALITY 结果：' + pass + ' 通过 / ' + fail + ' 失败');
+  },
+
+  /* 电影画境：后期资源、原生回退、反复开关、积雪着色与低配门控。 */
+  async cinema(w) {
+    const d = w.__dbg, C = w.GG.Cinematic, M = w.GG.build.MAT;
+    const doc = w.document, button = doc.getElementById('btn-cinema');
+    const gl = d.stage.renderer.getContext();
+    let pass = 0, fail = 0;
+    const ck = (name, cond, extra) => {
+      cond ? pass++ : fail++;
+      log((cond ? '  ok   ' : '  FAIL ') + name + (extra ? '  ' + extra : ''));
+    };
+    log('cinema=' + C.enabled + ' quality=' + d.quality.name);
+    ck('显式关闭时保留原生材质', !C.enabled && !M.tile.isMeshPhysicalMaterial);
+    button.click();
+    d.stage.render();
+    ck('迟开画境完成 Physical 材质升级', C.enabled && M.tile.isMeshPhysicalMaterial &&
+      M.tile.clearcoat > 0 && !!M.tile.userData.snowCover);
+    ck('工具条状态与画境一致', button.classList.contains('active') &&
+      button.getAttribute('aria-pressed') === 'true' && doc.body.classList.contains('cinema-on'));
+    ck('HDR 后期有多 pass 绘制', d.stage.renderer.info.autoReset === false &&
+      d.stage.renderer.info.render.calls > 1000, String(d.stage.renderer.info.render.calls));
+    ck('屋面着色器已编译且无 WebGL 错误', gl.getError() === 0);
+
+    C.set(false);
+    d.stage.render();
+    ck('关闭后恢复原生单 pass 统计', !C.enabled &&
+      d.stage.renderer.info.autoReset === true && !doc.body.classList.contains('cinema-on'));
+    button.click();
+    d.stage.render();
+    ck('按钮可重新开启画境', C.enabled && d.stage.renderer.info.autoReset === false &&
+      button.getAttribute('aria-pressed') === 'true');
+    button.click();
+    ck('按钮可再次关闭画境', !C.enabled && button.getAttribute('aria-pressed') === 'false');
+    button.click();
+
+    w.GG.weather.apply('snow', d.stage);
+    ck('积雪覆盖只挂到屋面材质', M.tile.userData.snowCover.value === 1 &&
+      M.tileCapYellow.userData.snowCover.value === 1 && !M.wall.userData.snowCover);
+    d.stage.render();
+    ck('积雪着色无 WebGL 错误', gl.getError() === 0);
+    w.GG.weather.apply('clear', d.stage);
+    ck('切回晴天撤销积雪', M.tile.userData.snowCover.value === 0 &&
+      M.tileCapYellow.userData.snowCover.value === 0);
+
+    d.quality.setPreset('low');
+    C.set(true);
+    ck('低配档禁止画境', !C.enabled && d.quality.isLow());
+    d.quality.setPreset('high');
+    C.set(true);
+    ck('恢复高档可重新开启', C.enabled && d.quality.name === 'high');
+    ck('无脚本异常', (w.GG.errors || []).length === 0, (w.GG.errors || []).join(' | '));
+    log('CINEMA 结果：' + pass + ' 通过 / ' + fail + ' 失败');
   },
 
   /* 远景 LOD：块数、等级代理、切换后的 farBlocks 与 draw call */

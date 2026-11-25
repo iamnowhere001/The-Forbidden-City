@@ -4,28 +4,17 @@
    完成时给一次金色提示，提示是否弹过记在 localStorage，
    关闭后不再出现，也不做连续打卡。
 
-   v3.1：六组默认折叠成组头（一屏可达），面板顶部的推荐卡是第一次
+   v3.1：清单默认折叠成组头（一屏可达），面板顶部的推荐卡是第一次
    打开的主路径——「开始」进入推荐组，「下一处」逐条走到完成提示，
    全程不需要侧栏教学。推荐组的 id 只认 CONFIG.start.quest。
    ============================================================ */
 (function () {
   const GG = (window.GG = window.GG || {});
   const DONE_KEY = 'gg-quest-done';
-
-  function loadDone() {
-    try {
-      const arr = JSON.parse(localStorage.getItem(DONE_KEY) || '[]');
-      return new Set(Array.isArray(arr) ? arr : []);
-    } catch (e) {
-      return new Set();
-    }
-  }
-
-  function saveDone(set) {
-    try {
-      localStorage.setItem(DONE_KEY, JSON.stringify([...set]));
-    } catch (e) { /* file:// 或隐私模式下忽略 */ }
-  }
+  /* v3.5 C1：转义与 localStorage 读写统一在 js/util.js。
+     惰性取而不是 `const esc = GG.util.esc`——断言脚本会单独 require
+     本文件跑纯函数 progress()，那时 util.js 还没加载。 */
+  const esc = (s) => GG.util.esc(s);
 
   /** 纯函数：清单进度。断言脚本直接调它，不依赖 DOM。 */
   function progress(group, hasVisited) {
@@ -43,7 +32,7 @@
     /* v3.2 E9：组内顺序由 app.js 按场景坐标算出，数据文件只当集合用 */
     this.orderItems = opts.orderItems || null;
     this.groups = (GG.QUESTS && GG.QUESTS.groups) || [];
-    this.doneShown = loadDone();
+    this.doneShown = GG.util.loadSet(DONE_KEY);
     this.startId = (GG.CONFIG.start && GG.CONFIG.start.quest) || '';
     this.startActive = false;
     this.expandedId = this.startId;
@@ -125,7 +114,7 @@
   };
 
   /** 从数据生成分组，不写死条目。组头是原生按钮：折叠后可键盘展开，
-      六个组头叠起来一屏可达，第六组不再藏在滚动线以下。 */
+      全部组头叠起来一屏可达，末组不再藏在滚动线以下。 */
   Quests.prototype.build = function () {
     if (!this.groupsEl || !this.introEl) return;
     const lang = GG.i18n.lang;
@@ -314,7 +303,7 @@
       if (!p.complete || this.doneShown.has(g.id) || !this.toastEl) continue;
       /* 一组只弹一次：写进 localStorage，关闭按钮也只隐藏当前这一条 */
       this.doneShown.add(g.id);
-      saveDone(this.doneShown);
+      GG.util.saveSet(DONE_KEY, this.doneShown);
       this.toastText.textContent = (lang === 'en' ? g.done.en : g.done.zh) || '';
       this.toastEl.hidden = false;
       this._setupNext(g);
@@ -322,12 +311,6 @@
     }
     this.syncStartButton();
   };
-
-  function esc(s) {
-    return String(s).replace(/[&<>"]/g, (c) => (
-      { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]
-    ));
-  }
 
   GG.Quests = Quests;
 })();
