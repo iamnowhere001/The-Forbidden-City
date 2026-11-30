@@ -16,7 +16,7 @@
 | 打开 `index.html` 即运行 | 需要 `npm install` / 构建链的项目 |
 | 原生 JS + 本地 Three.js r187（自打 IIFE） | TypeScript、ES Module、运行时打包器 |
 
-当前内容量（`node tools/stats.js`，2026-11-25）：104 条词条，103 条挂载到场景实体（`御花园` 为区域词条），85 块匾额（73 显式 + 六宫 12 自动），5 条导览线 / 61 站、7 组清单 / 65 项，引导覆盖 103 / 104，17977 行 JS。工作区已完成 v3.1 + v3.2 + v3.3 + v3.4 + v3.7 + v3.8 + v3.9 + v4.0 第 1–3 期，已一次打 tag `v4.0`；v3.5 · 清账已做到 C8（剩 C9）。宫城四面墙的 `ry` 与四门坐标口径见 ROADMAP 第五节（v3.9 表），`defenses()` 不改用 `geo.wallLine`（会把西墙翻面）。A1 / A5 / `file://` 直开的人工记录栏仍空：v3.1 按维护者指令以**模拟**代替，结果与「非人工验收」标注见 [人工验收清单](docs/release-checklist.md)，脚本不代打勾；其余验收由 `tools/verify.sh` 闭环。见 [CHANGELOG.md](./CHANGELOG.md)。
+当前内容量（`node tools/stats.js`，2026-11-30）：104 条词条，103 条挂载到场景实体（`御花园` 为区域词条），85 块匾额（73 显式 + 六宫 12 自动），5 条导览线 / 61 站、7 组清单 / 65 项，引导覆盖 103 / 104，18170 行 JS。工作区已完成 v3.1 + v3.2 + v3.3 + v3.4 + v3.7 + v3.8 + v3.9 + v4.0 第 1–3 期，已一次打 tag `v4.0`；v3.5 · 清账已做到 C8（剩 C9）。宫城四面墙的 `ry` 与四门坐标口径见 ROADMAP 第五节（v3.9 表），`defenses()` 不改用 `geo.wallLine`（会把西墙翻面）。A1 / A5 / `file://` 直开的人工记录栏仍空：v3.1 按维护者指令以**模拟**代替，结果与「非人工验收」标注见 [人工验收清单](docs/release-checklist.md)，脚本不代打勾；其余验收由 `tools/verify.sh` 闭环。见 [CHANGELOG.md](./CHANGELOG.md)。
 
 ## 二、运行与版本
 
@@ -60,6 +60,7 @@ js/views.js              从 CONFIG.views 生成按钮与相机飞行
 js/labels.js             标签 DOM、投影、避让、优先级；分组跳转与命中高亮
 js/picking.js            Raycaster 拾取、悬停高亮、地面光圈
 js/lod.js                远景体量代理：620 m 分块、远机位换墙盒 + 坡顶
+js/detail-lod.js         细节分档：按三维距离收起 1000 m 外的建筑碎件（v4.1）
 js/search.js             搜索命中纯函数：正文 / 模糊音 / 错字容错 / 四级 score
 js/a11y.js               屏幕阅读器播报与画布文本摘要（sr-only）
 js/ui.js                 侧栏索引、搜索、已阅、信息卡与互链；派发 gg:filter
@@ -83,7 +84,7 @@ docs/ tools/             文档（分工见开头） / 统计、断言、截图�
 ```text
 head:  debug → config → i18n → util
 body:  three.min.js → sky → water → weather → orbit → renderer → cinematic
-       → views → labels → picking → lod → search → a11y → ui → tour → textures → geo
+       → views → labels → picking → lod → detail-lod → search → a11y → ui → tour → textures → geo
        → buildings → tiantan → city → data/info → data/tour
        → data/quests → data/eras → quests → eras → fps
        → plan-palaces → palace → app

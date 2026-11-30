@@ -8,7 +8,7 @@
   /* ?still=1：冻结相机、云层与水面动画，供截图回归做确定性比对 */
   const STILL = GG.query.get('still') === '1';
 
-  let stage, orbit, views, labels, picker, ui, tour, quests, eras, fps, lod;
+  let stage, orbit, views, labels, picker, ui, tour, quests, eras, fps, lod, detailLod;
   let registry = [];
   let selected = null;
   let timer;
@@ -597,6 +597,14 @@
       onChange: () => { stage.renderer.shadowMap.needsUpdate = true; }
     });
 
+    /* 细节分档（v4.1）：合并后的建筑碎件按距离逐座隐藏。
+       同样在合并之后构建，取的就是最终会进渲染队列的那批 mesh。
+       档位切换会改变投影体，所以顺手标记一次阴影重绘。 */
+    detailLod = new GG.DetailLod({
+      scene: stage.scene,
+      onChange: () => { stage.renderer.shadowMap.needsUpdate = true; }
+    });
+
     tour = new GG.Tour({
       views,
       findEntry,
@@ -661,6 +669,7 @@
     /* tools/probe.html 依赖这里的引用做拾取 / 规模断言 */
     window.__dbg = {
       stage, orbit, registry, GG, THREE, picker, labels, views, ui, tour, quests, eras, fps, lod,
+      detailLod,
       quality: GG.quality,
       viewLink, setLabelGroup, updateSceneAlt, startPath
     };
@@ -1005,6 +1014,9 @@
       lod.update(stage.camera.position, viewDist);
       if (GG.flora) GG.flora.syncLOD(viewDist);
     }
+    /* 细节分档：只隐藏 800 m 外一个像素都不到的碎件，飞行中同样生效
+       （它是渐进的，不会像整块代理那样突然换脸），悬停目标强制展开 */
+    if (detailLod) detailLod.update(stage.camera.position, picker.hovered);
 
     picker.update(dt);
     /* 悬停拾取每帧至多一次；第一人称改用准星拾取（在 fps.update 里节流） */

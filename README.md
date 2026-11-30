@@ -174,10 +174,11 @@ http://localhost:8931/?weather=rain&stats=1
 | v3.1 模拟帧率 | Metal `capital` 43.5 / `overview` 37.3 fps（对 r187 同场次 A/B 44.1 / 36.7 在 ±5% 内，draw call 1904 / 3205 与三角形 2.74 M / 3.64 M 零回退）；SwiftShader `capital` **0.6 fps**（观察值，软渲染无法走完导览）。两档都是 headless 模拟，非前台读数；对 `fps-v2.6.json` 存档基线低 9.5%–12.5%，属另一场次 / 引擎口径，见 `docs/release-checklist.md` |
 | v3.2 工程读数 | Metal `capital` 46.5 / `overview` 37.8 fps（`tools/baseline/fps-v3.2.json`）；draw call 1904 / 3205、三角形 2.74 M / 3.64 M 与 v3.1 **完全一致**，无新增场景几何回退。仍是 headless 口径，非前台读数 |
 | v3.3 工程读数 | `tools/baseline/fps-v3.3.json`：Metal `capital` 60.1 / `overview` 46.3 fps，**其中 `capital` 的 p90 16.7 ms 触发脚本自带的「疑似 headless rAF 空转」告警，不作帧率基线**；另一次采样 49.8 / 42.2，波动属 headless 常态。硬指标是 draw call 1904 / 3205、三角形 2 764 490 / 3 669 895（比 v3.2 约 +1%，来自 E11 副檐与 E13 垛口），**无数量级回退**。SwiftShader 自动低配档 `capital` 仍 **0.6 fps**：`still=1` 冻结 DRS、脚本又显式钉住 `res=1`，低配的动态降倍率收益在这个口径下测不到；极端软渲染仍走不完导览，见 [docs/release-checklist.md](docs/release-checklist.md) |
-| 代码规模 | 17977 行原生 JS（不含 vendored Three.js） |
+| v4.1 工程读数 | `tools/baseline/fps-v4.1.json`：新增细节分档后 draw call **`capital` 884 / `overview` 1386 / `top` 1161 / `inner` 645**（对比 v4.0 的 1906 / 3339 / 2257 / —，降幅 54%–58%），`renderer.render()` 提交耗时 `overview` **26.8 → 5.5 ms**、`capital` 5.98 → 4.33 ms；近景特写（`axis` / `taihe` / `close`，视距 130–540 m）不剔除，仍在 1800–2200 次。十机位对 v4.2 基线最大结构 RMSE **0.956%**。仍是 headless 口径 |
+| 代码规模 | 18170 行原生 JS（不含 vendored Three.js） |
 | 运行依赖 | Three.js **r187**（官方 ESM 离线打成 IIFE 的本地副本，含 MIT 许可证头），无其他依赖；不需要 Node 或构建步骤 |
 | 引擎回归 | r149 → r187 十机位 Metal 同口径比对，最大结构 RMSE **1.117%**（阈值 2.0%），**通过**；v3.0 保留作历史基线，当前对照基准是 **`tools/baseline/v4.2/`**（v4.2 第 3 期形制补全：钦安殿重檐盝顶、万春 / 千秋上圆下方、畅音阁三层、符望阁重檐、景山五亭三种形制与瓦色；v4.1 外西路 / 宁寿宫后区方位归位与景山五亭回山脊；v4.0 城门灰瓦 / 单门洞、中和殿三间、寿皇殿庑殿、太和殿外檐匾额与文渊阁黑瓦，v3.9、v3.8、v3.4 均作历史对照） |
-| 自测 | 验证矩阵 **27 项**（静态 6 + 运行时 14 + 视觉 7）；本次 `tools/verify.sh --visual` **27 项全绿**，含 `pick` 逐建筑拾取（断言 `miss=0`）、`v24` / `v25` / `entry` / `cards` / `tour` / `deepLink` / `lod` / `env` / `quality`×2 / `cinema` 探针、`file://` 直开模拟、`?seed=1` 随机流对账与十机位 RMSE（对 v4.2 新基线 ≤ 2.0%）；`search-check.js` 111 条数据断言。E12 混合档最大单步差 **1.411** 对硬切档 **5.848**；E14 低配十机位 **10/10** 无白屏。v4.0 因布局期对象数量变化重录随机流并重拍基线，v3.9 / v3.8 / v3.4 保留作历史对照 |
+| 自测 | 验证矩阵 **28 项**（静态 6 + 运行时 15 + 视觉 7）；本次 `tools/verify.sh --visual` **28 项全绿**，含 `pick` 逐建筑拾取（断言 `miss=0`）、`v24` / `v25` / `entry` / `cards` / `tour` / `deepLink` / `lod` / `detail` / `env` / `quality`×2 / `cinema` 探针、`file://` 直开模拟、`?seed=1` 随机流对账与十机位 RMSE（对 v4.2 新基线 ≤ 2.0%）；`search-check.js` 111 条数据断言。E12 混合档最大单步差 **1.411** 对硬切档 **5.848**；E14 低配十机位 **10/10** 无白屏。v4.0 因布局期对象数量变化重录随机流并重拍基线，v3.9 / v3.8 / v3.4 保留作历史对照 |
 
 以上数字由 `node tools/stats.js` 从 `js/data/*.js`、`js/palace.js`、`js/city.js` 直接统计，改完建筑或词条后跑一次再同步本节（`tools/check-docs.js` 会校验本节表格数字、导览 / 清单计数与「当前基准」路径；散文里的表述仍需人工核对）。`四合院 / 胡同` 取自 `tools/probe.sh city`，`规模 / 帧率基线` 取自 `node tools/fps-bench.js`；口径、历史基线与引擎升级 A/B 见 [docs/dev-tooling.md](docs/dev-tooling.md) 第四、七、八节。
 
@@ -191,6 +192,7 @@ http://localhost:8931/?weather=rain&stats=1
 | --- | --- |
 | 桌面 Chrome 优先 | 窄窗口只保证布局不散架；触控目标未按 44px 移动端建议处理 |
 | 示意性复原 | 开间、院落尺寸与实测有偏差；天坛的斗拱、瓦垄、石雕纹样为贴图 / 体量示意，详见 [docs/tiantan.md](docs/tiantan.md) |
+| 远景细节分档 | 1000 m 外的栏杆、斗拱、脊兽、匾额会被收起（一个像素都不到），远处屋面与墙身完整；`?detail=0` 可对照。差集只在屋檐下缘，十机位结构 RMSE ≤ 0.96% |
 | 远景 LOD 仍是体量代理 | 6 km 外宫城换成体块，看不到檐口与院落；v3.3 起用第二层檐与逐建筑瓦色区分重檐 / 单檐、黄 / 灰 / 蓝瓦，但仍是示意，不是简化版真模型；`?lod=0` 可对照 |
 | 四合院分两层精度 | 1150 米内是完整院落，再往外是 78 米一段的连排体块，近看没有门窗与院门；v3.3 让 1/4 的连排屋脊抬高以打断等高线 |
 | 水面为着色器示意 | 无真实倒影；岸线用浅滩带与条石驳岸补过渡，不做镜面 pass |

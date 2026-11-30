@@ -1,6 +1,6 @@
 # 开发工具与截图回归
 
-> 适用版本：工作区 v4.0（最新 tag v3.0，引擎 Three.js r187）。只讲「怎么验」，不讲架构与产品。
+> 适用版本：工作区 v4.1（最新 tag v4.0，引擎 Three.js r187）。只讲「怎么验」，不讲架构与产品。
 > **分工**：架构见 [architecture.md](architecture.md)，硬约束速查见 [AGENTS.md](../AGENTS.md)，未完成事项见 [ROADMAP.md](../ROADMAP.md)。
 
 ---
@@ -325,7 +325,7 @@ DIFF_PY=/tmp/venv-pillow/bin/python tools/verify.sh --visual   # pillow 只在�
 
 | 脚本 | 作用 | 失败时 |
 | --- | --- | --- |
-| `check-load-order.js` + `load-order.json` | 比对 `index.html` 的 35 个 `<script>`、19 条依赖规则、`js/` 下不得有未登记模块 | 调换顺序或漏挂模块直接失败，不用等白屏 |
+| `check-load-order.js` + `load-order.json` | 比对 `index.html` 的 36 个 `<script>`、19 条依赖规则、`js/` 下不得有未登记模块 | 调换顺序或漏挂模块直接失败，不用等白屏 |
 | `check-docs.js` | 用 `stats.js --json` 校验 AGENTS.md / README.md 的关键数字 | 指出漂移的文件与行号 |
 | `rng-check.js` | 读 `?seed=1` 下的 `window.__marks`（14 个检查点 × `__rng` 计数），对存档逐位比对；`--record` 重录 | 指出**哪一段**开始漂，而不是只说 RMSE 超阈值 |
 | `vendor-build.sh --check` | 离线校验 MIT banner / REVISION / IIFE / sha256 / 字节数 | vendor 被手改或版权头丢失 |

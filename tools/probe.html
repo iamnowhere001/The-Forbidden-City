@@ -734,6 +734,58 @@ const CASES = {
     log('LOD 结果：' + pass + ' 通过 / ' + fail + ' 失败');
   },
 
+  /* 细节分档（v4.1）：远景收起碎件、近景不动、draw call 不回升 */
+  async detail(w) {
+    const d = w.__dbg;
+    let pass = 0, fail = 0;
+    const ck = (name, cond, extra) => {
+      cond ? pass++ : fail++;
+      log((cond ? '  ok   ' : '  FAIL ') + name + (extra ? '  ' + extra : ''));
+    };
+    if (!d.detailLod) { log('detailLod 未挂载'); return; }
+    const info = () => d.stage.renderer.info.render;
+    const S = d.detailLod;
+    const st = S.state();
+    log('built=' + st.built + ' nearAll=' + st.nearAll + ' midAll=' + st.midAll);
+    ck('收集到碎件建筑', S.built > 150, String(S.built));
+    ck('阈值来自质量档', S.nearAll === d.quality.get('detailNearAll'), String(S.nearAll));
+
+    /* 远景：应该大量收起，且 draw call 明显低于 v4.0 的 3339 */
+    d.views.applyInstant('overview');
+    await new Promise((r) => setTimeout(r, 600));
+    S.update(d.stage.camera.position, null);
+    d.stage.render();
+    const ov = info().calls;
+    log('overview hidden=' + S.hidden + ' calls=' + ov);
+    ck('全景收起碎件 > 1500', S.hidden > 1500, String(S.hidden));
+    ck('全景 draw call ≤ 1700', ov <= 1700, String(ov));
+
+    /* 近景：镜头对着的太和殿必须全细节（视野尽头的远景仍会收起，属正常） */
+    const taihe = d.registry.find((x) => (x.userData.info || {}).name === '太和殿');
+    d.views.applyInstant('close');
+    await new Promise((r) => setTimeout(r, 600));
+    S.update(d.stage.camera.position, null);
+    d.stage.render();
+    const itNear = S.items.find((x) => x.g === taihe);
+    log('close calls=' + info().calls + ' hidden=' + S.hidden +
+      ' 太和殿 level=' + (itNear ? itNear.level : 'n/a'));
+    ck('近景主体全细节', !!itNear && itNear.level === 0 &&
+      itNear.tiny.every((o) => o.visible));
+
+    /* 悬停目标强制展开：把太和殿当悬停项喂进去 */
+    d.views.applyInstant('overview');
+    await new Promise((r) => setTimeout(r, 500));
+    S.update(d.stage.camera.position, taihe);
+    const it = S.items.find((x) => x.g === taihe);
+    ck('悬停目标全展开', !!it && it.level === 0 && it.tiny.every((o) => o.visible));
+
+    /* 隐藏只是 visible=false：建筑组仍在 REG，拾取与标签不受影响 */
+    ck('隐藏的建筑仍在 REG', !!taihe && !!taihe.parent);
+
+    ck('无脚本异常', (w.GG.errors || []).length === 0, (w.GG.errors || []).join(' | '));
+    log('DETAIL 结果：' + pass + ' 通过 / ' + fail + ' 失败');
+  },
+
   /* 深链回读：tools/probe.sh deepLink "q=weather=snow&era=ming&quest=1&labelgroup=..." */
   async deepLink(w) {
     const d = w.__dbg;

@@ -112,7 +112,7 @@ run_probe() {
 printf '验证（ROOT=%s）\n\n' "$ROOT"
 printf '静态档\n'
 run "JS 语法：node --check 全量"           syntax_all
-run "加载顺序契约：35 个 script + 依赖规则" node tools/check-load-order.js
+run "加载顺序契约：36 个 script + 依赖规则" node tools/check-load-order.js
 run "事实统计：stats.js"                  node tools/stats.js
 run "纯函数断言：search-check.js"          node tools/search-check.js
 run "文档数字一致性：check-docs.js"        node tools/check-docs.js
@@ -129,6 +129,7 @@ if [ "$BROWSER" = "1" ]; then
     run_probe "导览转场与续播（E8）" tour     '' 'TOUR 结果：'
     run_probe "深链参数回读"       deepLink  'q=start%3D1%26weather%3Dsnow%26era%3Dming%26quest%3D1%26labelgroup%3D%E4%B8%9C%E8%B7%AF' 'DEEPLINK 结果：'
     run_probe "远景 LOD 与等级代理（E11）" lod '' 'LOD 结果：'
+    run_probe "细节分档与近景保留（v4.1）" detail '' 'DETAIL 结果：'
     run_probe "环境贴图跨档混合（E12）" env  '' 'ENV 结果：'
     run_probe "分档预设 · 高档（E14）" quality '' 'QUALITY 结果：'
     run_probe "分档预设 · 低配（E14）" quality 'q=quality=low%26weather=snow' 'QUALITY 结果：'

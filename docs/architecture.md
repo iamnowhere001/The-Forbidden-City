@@ -1,6 +1,6 @@
 # 架构与扩展
 
-> 适用版本：v4.0（引擎 Three.js r187）。描述「代码怎么组织、改哪里、怎么加东西」，不重复产品说明。
+> 适用版本：v4.1（引擎 Three.js r187）。描述「代码怎么组织、改哪里、怎么加东西」，不重复产品说明。
 > **分工**：硬约束速查见 [AGENTS.md](../AGENTS.md)，验证脚本见 [dev-tooling.md](dev-tooling.md)，词条规范见 [content-guide.md](content-guide.md)。数字口径见 `node tools/stats.js`，本文不手写计数。
 
 ---
@@ -41,6 +41,7 @@
 | `labels.js` | 标签 DOM、投影、避让、优先级；分组跳转与命中高亮 | `GG.Labels`（`build` / `update` / `invalidate` / `setGroup` / `setMatches`） |
 | `picking.js` | Raycaster 拾取、悬停高亮、地面光圈 | `GG.Picker`（`pickAt` / `setHover`） |
 | `lod.js` | 远景体量代理：按 620 m 网格分块，远机位换「墙盒 + 坡顶」；屋顶第二组实例画重檐副檐，`instanceColor` 逐建筑分黄 / 灰 / 蓝瓦，仍是每块 2 个 mesh | `GG.LOD`（`update` / `stats` / `_classify`） |
+| `detail-lod.js` | 细节分档（v4.1）：按建筑到相机的三维距离收起屋顶下的栏杆 / 斗拱 / 脊兽 / 匾额（顶点 < 100 第一档），保留屋顶与墙身；地面 / 城墙 / 树木不受影响 | `GG.DetailLod`（`update` / `state` / `restore`） |
 | `search.js` | 搜索命中纯函数：标题 / 正文 / 模糊音 / 错字容错，四级 score；`field` 与 `reason()` 解释「为什么命中」 | `GG.search`（`norm` / `near` / `fuzzyIncludes` / `match` / `reason`） |
 | `a11y.js` | 屏幕阅读器播报与画布文本摘要，只碰两块 sr-only DOM | `GG.a11y`（`announce` / `sceneAlt`） |
 | `ui.js` | 侧栏索引（搜索 / 分类 / 年代 / 已阅）、信息卡结构化（字段分组 + 程序化形制示意 SVG + 语义互链）、命中原因标签 | `GG.UI`（`build` / `show` / `hide` / `refresh` / `markVisited` / `hasVisited` / `applyFilter` / `semanticRel`） |

@@ -16,6 +16,7 @@
     "js/labels.js",
     "js/picking.js",
     "js/lod.js",
+    "js/detail-lod.js",
     "js/search.js",
     "js/a11y.js",
     "js/ui.js",

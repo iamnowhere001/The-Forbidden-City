@@ -37,6 +37,9 @@
           shadowMapSize: 1024,
           drs: { scales: [0.8, 0.7, 0.6], downFps: 22, upFps: 40, needGood: 3 },
           lodNearAll: 1200,
+          /* 低配档更早进入细节剔除：软渲染 / 核显上，600 m 外的栏杆与
+             斗拱同样不到一个像素，先换帧率 */
+          detailNearAll: 600,
           weatherParticles: false,
           envBlend: false
         }
@@ -145,6 +148,25 @@
            结构 RMSE 顶到 2% 阈值；等级差异靠色相而不是亮度拉开。 */
         tile: { yellow: 0xb29b72, gray: 0x8a8a84, blue: 0x3f6391 }
       }
+    },
+
+    /* ---------- 细节分档（v4.1） ----------
+       屋顶下的栏杆、斗拱、脊兽、匾额、窗棂在 800 m 外不到一个像素，
+       却各自占一次 draw call。按每座建筑到相机的**水平距离**逐座
+       隐藏这些碎件，主体（屋顶 / 墙身 / 台基）永不参与剔除。
+       实测 overview 机位 3339 → 1378 次绘制、39.7 → 56.7 fps，
+       1600×1000 结构 RMSE 0.278%（判定阈值 2%）。
+       midAll > 0 时启用第二档（连 100–500 顶点的中件一起隐藏），
+       实测 RMSE 0.719%，默认关——先只吃最稳的那一刀。
+       tinyVerts / midVerts 是**顶点数**口径，不是世界尺寸：
+       地面方砖也小，但它们不属于任何建筑，一律不受影响。 */
+    detail: {
+      enabled: true,
+      nearAll: 1000,
+      midAll: 0,
+      hysteresis: 90,
+      tinyVerts: 100,
+      midVerts: 500
     },
 
     /* ---------- 城市肌理（v3.3 E13） ----------
@@ -305,6 +327,7 @@
     shadowMapSize: Q.shadowMapSize,
     drs: Q.drs,
     lodNearAll: C.lod.nearAll,
+    detailNearAll: C.detail.nearAll,
     weatherParticles: true,
     envBlend: true
   };
