@@ -57,6 +57,7 @@
 | `fps.js` | 第一人称：WASD、Pointer Lock / 拖拽转头、包围盒碰撞、抬头看匾 | `GG.FPS`（`enter` / `exit` / `update` / `anchor` / `blocked`） |
 | `plan-palaces.js` | 宫内各区建筑布置：六宫、外东西路、宁寿宫、乾隆花园、御花园。v3.5 C8 从 `palace.js` 的 `palaces()` 整段搬出，纯代码位移；段内几何创建顺序即 `?seed=1` 的随机流顺序，改它必须跑 `tools/rng-check.js` | `GG.planPalaces(ctx)`（ctx 由 `palace.js` 组装，见文件头） |
 | `palace.js` | 总平面布置，五段编排（`palaces` 段已外移到 `plan-palaces.js`），段间让出主线程 | `GG.layout(scene)`（返回建筑索引数组） |
+| `flora.js` | 园林点缀：垂柳 / 竹 / 荷叶 / 菖蒲 / 水草，外加金水桥近景细节。首帧后由 `decorate()` 懒创建，走独立 LCG、零 `Math.random`，只 `add` 到 scene，不进 `REG`、不挂 `isBuilding`，因此拾取 / 标签 / 清单都看不见；远景 LOD 接管时由 `syncLOD()` 整组隐藏 | `GG.flora`（`decorate(scene)` / `syncLOD(dist)` / `applied` / `hidden`） |
 | `app.js` | 编排初始化与主循环，自执行；推荐起点 `startPath()` / 分组键位 / 分享深链 / 画布摘要（朝向 + 距离带 + 画面方位）/ `window.__dbg` | 无导出 |
 
 ### 两套相机状态
@@ -205,7 +206,7 @@ HALL({
 });
 ```
 
-字段规范见 [content-guide.md](content-guide.md)：`form` / `desc` 必填，`scale` 不确定时标「示意」而不是省略。屋顶实际支持 4 种，角楼的十字歇山是两个 `roofGeometry` 正交拼合、不是 `style`，盝顶尚未实现。若用底层 `GG.build.createHall(cfg)`，需自己定位、`scene.add(group)` 并经 `palace.js` 内部的 `add()` 注册，否则不会被索引与拾取。
+字段规范见 [content-guide.md](content-guide.md)：`form` / `desc` 必填，`scale` 不确定时标「示意」而不是省略。屋顶 `style` 支持 5 种：`hip` / `xieshan` / `gable` / `pyramid` / `lu`（盝顶，v4.0 第 3 期新增，四坡收到矩形平顶 + 围脊、无正脊）；角楼的十字歇山是两个 `roofGeometry` 正交拼合、不是 `style`，八角 / 圆攒尖走 `createPavilion` 的 `sides` 与 `radialRoofGeometry`。若用底层 `GG.build.createHall(cfg)`，需自己定位、`scene.add(group)` 并经 `palace.js` 内部的 `add()` 注册，否则不会被索引与拾取。
 
 **新增后**：跑 `node tools/stats.js` 与 `node tools/stats.js --plaques` 核对计数并同步 README 状态表；`tools/check-docs.js` 会拦文档数字漂移。
 

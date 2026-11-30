@@ -178,7 +178,7 @@ A – D 四组改动（参数级收口 / 宫城四门形制 / 御花园层次 / 
 | 全量回归 | `tools/verify.sh --visual` | **26 通过 / 0 失败 / 0 跳过**（静态 6 + 运行时 13 + 视觉 7）；`search-check.js` 111 条；`check-docs.js` 全绿 |
 
 **这一版没有新增人工项，但 v3.1 的 A1 / A5 / `file://` 直开三栏仍然空白**——`file-check.js` 只是模拟，不是真人双击。
-v3.4 与前三版一样不打 tag，四版共一次发版收口（见 [ROADMAP](../ROADMAP.md) 第五节）。
+v3.4 与前三版一样不打 tag，四版共一次发版收口（三项人工项见 [ROADMAP](../ROADMAP.md) 第五节）。
 
 ---
 

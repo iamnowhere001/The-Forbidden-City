@@ -200,6 +200,24 @@ const verifySrc = read('tools/verify.sh');
   if (fails === before) ok(`脚本数：${n} 个（index.html / load-order.json / 文档一致）`);
 }
 
+/* 2.5b AGENTS.md 的加载顺序段必须覆盖 index.html 的全部模块
+   check-load-order.js 只比对 index.html ↔ load-order.json，不看 AGENTS 文本，
+   于是 v3.7 新增 js/flora.js 后 AGENTS 的顺序段与职责表一直没登记（2026-11-30 补）。
+   这里按 basename 核对，缺一个就失败。 */
+{
+  const mods = JSON.parse(read('tools/load-order.json')).scripts
+    .map((s) => path.basename(s, '.js'))
+    .filter((b) => b !== 'three.min');
+  const m = read('AGENTS.md').match(/```text\nhead:[\s\S]*?```/);
+  const before = fails;
+  if (!m) bad('AGENTS.md 找不到 ```text 的加载顺序段（head: …），断言无法执行');
+  else {
+    const missing = mods.filter((b) => !m[0].includes(b));
+    if (missing.length) bad(`AGENTS.md 加载顺序段缺 ${missing.length} 个模块：${missing.join(' / ')}`);
+  }
+  if (fails === before) ok(`AGENTS.md 加载顺序段覆盖全部 ${mods.length} 个模块`);
+}
+
 /* 2.6 导览数据结构：stops 只许 target 与 dwell（字幕取 info.desc，不另写史料） */
 {
   global.window = {};

@@ -3,11 +3,13 @@
 # 截图回归工具 —— 改动前后做视觉对比用
 #
 #   用法：tools/shot.sh [输出目录] [名称:查询串] ...
-#   默认：tools/shots，九机位（配置见下方 VIEWS 默认值）
-#   例：  tools/shot.sh tools/baseline/v0.9
-#         tools/shot.sh tools/after/v2.1 "corner_dusk:view=corner&time=dusk"
+#   默认：tools/.shots，十机位（配置见下方 SPECS 默认值）
+#   例：  tools/shot.sh tools/baseline/v4.2            # 重拍当前对照基准
+#         tools/shot.sh tools/.shots/v4.1 "corner_dusk:view=corner&time=dusk"
 #         tools/shot.sh out "corner:view=corner#5000"      # #后面单独指定该张的虚拟时间预算
 #         ROOT=/path/to/old-copy tools/shot.sh out        # 给旧快照目录截图
+#
+#   产出目录统一为 tools/.shots（已 gitignore），按版本建子目录，可整体清空。
 #
 # 依赖：Google Chrome、python3（自起静态服务器）、perl（单张看门狗）
 # 注意：必须带 --use-angle=swiftshader --enable-unsafe-swiftshader，
@@ -35,7 +37,7 @@ set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 ROOT="${ROOT:-$(cd "$SCRIPT_DIR/.." && pwd)}"
-OUT="${1:-$ROOT/tools/shots}"
+OUT="${1:-$ROOT/tools/.shots}"
 shift || true
 SPECS=("$@")
 PORT="${PORT:-8931}"

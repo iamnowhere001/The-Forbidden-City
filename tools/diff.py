@@ -3,8 +3,8 @@
 # 截图回归比对
 #
 #   用法：tools/diff.py <基准目录> <对比目录> [--max-rmse 2.0] [--scale 8] [--map 目录]
-#   例：  tools/diff.py tools/baseline/v0.9 tools/after/v1.0
-#         tools/diff.py tools/baseline/v2.0 tools/after/v2.1 --map /tmp/diffmap
+#   例：  tools/diff.py tools/baseline/v4.2 tools/.shots/v4.1
+#         tools/diff.py tools/baseline/v4.2 tools/.shots/head --map /tmp/diffmap
 #
 # 为什么要降采样：
 #   场景贴图是运行时用随机数程序化生成的，同一版本连拍两次，

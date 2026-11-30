@@ -10,11 +10,11 @@
 没有单元测试框架，渲染改动的客观依据只有一条：**同一批机位、同一随机种子，改动前后逐像素比对**。`tools/shot.sh` 自起静态服务器、用无头 Chrome 逐机位出图；`tools/diff.py` 比对两个目录的同名 PNG、输出 RMSE 与差异图。
 
 ```bash
-# 1. 给当前代码出图（脚本默认带 seed=1 / nofade=1）
-ANGLE=metal STILL=1 BUDGET=4000 NOSANDBOX=1 WATCHDOG=120 tools/shot.sh tools/after/head
+# 1. 给当前代码出图（脚本默认带 seed=1 / nofade=1，默认写到 tools/.shots）
+ANGLE=metal STILL=1 BUDGET=4000 NOSANDBOX=1 WATCHDOG=120 tools/shot.sh tools/.shots/head
 
 # 2. 与当前对照基准比（tools/baseline/v4.2/，十张）
-tools/diff.py tools/baseline/v3.4 tools/after/head --map /tmp/diffmap
+tools/diff.py tools/baseline/v4.2 tools/.shots/head --map /tmp/diffmap
 
 # 3. 看差异图，确认只出现在预期位置
 open /tmp/diffmap
@@ -28,18 +28,18 @@ open /tmp/diffmap
 
 ```bash
 tools/shot.sh [输出目录] [名称:查询串] ...
-# 不带参数：十机位 capital overview axis taihe close inner garden shenwu top corner → tools/shots/
-tools/shot.sh tools/after/dusk "corner_dusk:view=corner&time=dusk"
+# 不带参数：十机位 capital overview axis taihe close inner garden shenwu top corner → tools/.shots/
+tools/shot.sh tools/.shots/dusk "corner_dusk:view=corner&time=dusk"
 tools/shot.sh out "corner:view=corner&still=1#1500"     # # 后为该张的虚拟时间预算（ms）
-ROOT=/path/to/old-copy tools/shot.sh tools/baseline/v2.0  # 给旧代码目录截图
+ROOT=/path/to/old-copy tools/shot.sh tools/.shots/v2.0  # 给旧代码目录截图
 
 # v3.2 转场中点出图：?transit=<路线>:<站号>:<进度>，面板与「正在前往」提示一同入画
-ANGLE=metal STILL=1 BUDGET=4000 NOSANDBOX=1 tools/shot.sh tools/after/v3.2 \
+ANGLE=metal STILL=1 BUDGET=4000 NOSANDBOX=1 tools/shot.sh tools/.shots/v3.2 \
   "transit_inner:transit=inner:5:0.5" "transit_outer:transit=outer:3:0.5"
 
 # v3.3：整批追加同一参数（默认空，不改变 v3.4 基线口径）
-EXTRA_Q=quality=low tools/shot.sh tools/after/v3.3/low      # 低配十机位
-EXTRA_Q=noblend=1 tools/shot.sh tools/after/v3.3/env-hard \
+EXTRA_Q=quality=low tools/shot.sh tools/.shots/v3.3/low      # 低配十机位
+EXTRA_Q=noblend=1 tools/shot.sh tools/.shots/v3.3/env-hard \
   "e1:view=close&time=0.3332" "e2:view=close&time=0.3358"  # 硬切对照序列
 ```
 
@@ -87,7 +87,7 @@ EXTRA_Q=noblend=1 tools/shot.sh tools/after/v3.3/env-hard \
 
 ```bash
 python3 -m venv /tmp/venv-pillow && /tmp/venv-pillow/bin/pip install pillow
-/tmp/venv-pillow/bin/python tools/diff.py tools/baseline/v3.4 tools/after/head --map /tmp/diffmap
+/tmp/venv-pillow/bin/python tools/diff.py tools/baseline/v4.2 tools/.shots/head --map /tmp/diffmap
 ```
 
 pillow 不进项目依赖，临时虚拟环境即可。参数：两个位置参数分别是基线 / 待测目录；`--max-rmse 2.0`（结构 RMSE 上限，默认 **2.0**，超过判失败）、`--scale 8`（降采样倍数，默认 8）、`--map DIR`（输出放大 8 倍的差异图）。
@@ -109,18 +109,26 @@ pillow 不进项目依赖，临时虚拟环境即可。参数：两个位置参�
 
 - 目录命名与 tag 一致（`tools/baseline/<tag>/`），文件命名与机位 id 一致（`overview.png`…）。
 - 每个基线必须与当时默认机位数一致、**一张不缺**才可用于回归（v2.4 起十张，v2.1 及以前九张）；缺图只能做单机位对照。
-- 截图必须带 `?seed=1`；给旧代码截图用 `ROOT=` 指向快照目录。单版基线约 15 MB，仓库只保留「最近一个完整基线 + 历史对照」，更早的按需从 tag 重建。
+- 截图必须带 `?seed=1`；给旧代码截图用 `ROOT=` 指向快照目录。单版基线约 15 MB，**工作区与仓库都只保留当前基准一份**，历史基线不入库（tag 里仍在，按需检出，见下）。
 
-**当前对照基准：`tools/baseline/v4.2/` 十张**（2026-11-25 重拍），Metal + `seed=1` + `nofade=1` + `labelgroup=` 空值 + `still=1` + `BUDGET=4000` + `CHECK=1`，与 `tools/verify.sh --visual` 的十机位调用参数逐项一致。v4.2 因第 3 期形制补全（钦安殿重檐盝顶、万春 / 千秋上圆下方、畅音阁三层、符望阁重檐、景山五亭三形制三瓦色）重拍；v4.1 因外西路 / 宁寿宫后区方位归位与景山五亭回山脊重拍；v4.0 因城门灰瓦 / 单门洞、中和殿三间、寿皇殿庑殿、寿安宫单檐、太和殿外檐匾额与文渊阁黑瓦重拍；再往前，v3.9 因午门 / 神武门对准墙线与四墙堞墙翻面重拍，v3.8 因树形 / 水面 / 桥券与导航按钮布局变化重拍，v3.4 因宫城四门形制改动重拍。`v3.9` / `v3.8` / `v3.0` / `v3.4` 及 `v2.4` / `v2.6` – `v2.9` 各十张保留作 Metal 历史对照；`v0.9` / `v1.2` / `v2.1` 是 SwiftShader 历史基线；`v2.0` / `v2.3` / `v2.5` 未归档；`v2.2` 只有一张自查图。v2.5 给工具条新增分组按钮后，`v2.4` 十张的**界面区域**不再逐像素可比（B24），渲染区域仍是有效参考。
+**当前对照基准：`tools/baseline/v4.2/` 十张**（2026-11-25 重拍），Metal + `seed=1` + `nofade=1` + `labelgroup=` 空值 + `still=1` + `BUDGET=4000` + `CHECK=1`，与 `tools/verify.sh --visual` 的十机位调用参数逐项一致。v4.2 因第 3 期形制补全（钦安殿重檐盝顶、万春 / 千秋上圆下方、畅音阁三层、符望阁重檐、景山五亭三形制三瓦色）重拍；v4.1 因外西路 / 宁寿宫后区方位归位与景山五亭回山脊重拍；v4.0 因城门灰瓦 / 单门洞、中和殿三间、寿皇殿庑殿、寿安宫单檐、太和殿外檐匾额与文渊阁黑瓦重拍；再往前，v3.9 因午门 / 神武门对准墙线与四墙堞墙翻面重拍，v3.8 因树形 / 水面 / 桥券与导航按钮布局变化重拍，v3.4 因宫城四门形制改动重拍。
 
-**引擎升级验收产物**：`tools/after/r187-final/` 十张（2026-11-07，r149 → r187），与 v3.0 同口径出图并比对，最大结构 RMSE **1.117%**、通过。它是 `after` 快照、**不是新基线**：不新建 `tools/baseline/r187/`，当时 v3.0 继续有效（现已由 v3.4 接替为当前基准）。命令与逐机位数值见第八节。
+**历史基线怎么取**：`v0.9` – `v4.1` 的十五组十张（其中 `v0.9` / `v1.2` / `v2.1` 是 SwiftShader 基线，`v2.2` 只有一张自查图，`v2.0` / `v2.3` / `v2.5` 从未归档）已于 2026-11-30 移出工作区与索引，`git` 历史里仍在，需要做跨版本对照时按 tag 检出：
+
+```bash
+git checkout v3.9 -- tools/baseline/v3.9     # 取回某版十张，用完 git checkout HEAD -- tools/baseline 或直接删掉
+```
+
+历史基线不要 commit 回仓库：`.gitignore` 只放行 `v4.2`。v2.5 给工具条新增分组按钮后，`v2.4` 十张的**界面区域**不再逐像素可比（B24），渲染区域仍是有效参考。
+
+**引擎升级验收产物**：`r187-final` 十张（2026-11-07，r149 → r187），与 v3.0 同口径出图并比对，最大结构 RMSE **1.117%**、通过。它是过程快照、**不是新基线**：不新建 `tools/baseline/r187/`，当时 v3.0 继续有效（现已由 v4.2 接替为当前基准）。这组过程图未入库，需要复查时按第八节命令重出。命令与逐机位数值见第八节。
 
 > **跨版本比较的两个陷阱**：v2.2 把 `t` 从「日出到日落」改成「深夜到深夜」，`?time=0.9` 语义已变，跨 v2.1 / v2.2 必须显式写 `time=noon`；v2.2 还新增了宫灯与窗纸自发光，即使 `time=noon` 也多了实例几何，与 v2.1 的差异不可能只落在预期位置。
 
 ```bash
 # 从旧 tag 重建基线：用 worktree，避免把当前未提交的改动带走
 git worktree add /tmp/palace-v2.0 v2.0
-ROOT=/tmp/palace-v2.0 tools/shot.sh tools/baseline/v2.0
+ROOT=/tmp/palace-v2.0 tools/shot.sh tools/.shots/v2.0
 git worktree remove /tmp/palace-v2.0
 ```
 
@@ -269,8 +277,9 @@ node tools/rng-check.js --record           # 确实要改布局时重录
 ### r187 升级验收（2026-11-07）
 
 ```bash
-ANGLE=metal STILL=1 BUDGET=4000 NOSANDBOX=1 WATCHDOG=120 tools/shot.sh tools/after/r187-final
-python3 tools/diff.py tools/baseline/v3.0 tools/after/r187-final --map /tmp/diffmap-r187
+ANGLE=metal STILL=1 BUDGET=4000 NOSANDBOX=1 WATCHDOG=120 tools/shot.sh tools/.shots/r187-final
+git checkout v3.0 -- tools/baseline/v3.0   # 基准不在工作区时先取回（v3.0 tag 里仍在）
+python3 tools/diff.py tools/baseline/v3.0 tools/.shots/r187-final --map /tmp/diffmap-r187
 ```
 
 口径与 v3.0 完全一致（`seed=1` / `nofade=1` / `still=1` / `time=noon`，十机位）：

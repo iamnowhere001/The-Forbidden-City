@@ -16,7 +16,7 @@
 
 拉到六公里外，远景宫城仍能看出重檐与黄 / 灰 / 蓝瓦的等级，不再是一水儿的墙盒；拖动日照滑块过晨昏档位时反射是渐变而不是跳一下；在软渲染或核显机器上页面会自动落到低配档（也可手动 `?quality=low`），十机位都不白屏。这三件事都不加按钮、不改默认操作路径。
 
-**后续规划**见 [ROADMAP.md](./ROADMAP.md)（v3.5 · 清账 / v3.6 · 收口），**已完成版本**见 [CHANGELOG.md](./CHANGELOG.md)（含 v3.7 · 园林与水面 / v3.8 · 桥头机位与基线切换 / v3.9 · 宫城城门与城墙接合）。
+**后续规划**见 [ROADMAP.md](./ROADMAP.md)（只剩 v3.5 · 清账的 C9 与三项人工验收），**已完成版本**见 [CHANGELOG.md](./CHANGELOG.md)（v3.1 进门 ～ v4.1 细节分档）。
 
 ---
 
@@ -177,8 +177,8 @@ http://localhost:8931/?weather=rain&stats=1
 | v4.1 工程读数 | `tools/baseline/fps-v4.1.json`：新增细节分档后 draw call **`capital` 884 / `overview` 1386 / `top` 1161 / `inner` 645**（对比 v4.0 的 1906 / 3339 / 2257 / —，降幅 54%–58%），`renderer.render()` 提交耗时 `overview` **26.8 → 5.5 ms**、`capital` 5.98 → 4.33 ms；近景特写（`axis` / `taihe` / `close`，视距 130–540 m）不剔除，仍在 1800–2200 次。十机位对 v4.2 基线最大结构 RMSE **0.956%**。仍是 headless 口径 |
 | 代码规模 | 18170 行原生 JS（不含 vendored Three.js） |
 | 运行依赖 | Three.js **r187**（官方 ESM 离线打成 IIFE 的本地副本，含 MIT 许可证头），无其他依赖；不需要 Node 或构建步骤 |
-| 引擎回归 | r149 → r187 十机位 Metal 同口径比对，最大结构 RMSE **1.117%**（阈值 2.0%），**通过**；v3.0 保留作历史基线，当前对照基准是 **`tools/baseline/v4.2/`**（v4.2 第 3 期形制补全：钦安殿重檐盝顶、万春 / 千秋上圆下方、畅音阁三层、符望阁重檐、景山五亭三种形制与瓦色；v4.1 外西路 / 宁寿宫后区方位归位与景山五亭回山脊；v4.0 城门灰瓦 / 单门洞、中和殿三间、寿皇殿庑殿、太和殿外檐匾额与文渊阁黑瓦，v3.9、v3.8、v3.4 均作历史对照） |
-| 自测 | 验证矩阵 **28 项**（静态 6 + 运行时 15 + 视觉 7）；本次 `tools/verify.sh --visual` **28 项全绿**，含 `pick` 逐建筑拾取（断言 `miss=0`）、`v24` / `v25` / `entry` / `cards` / `tour` / `deepLink` / `lod` / `detail` / `env` / `quality`×2 / `cinema` 探针、`file://` 直开模拟、`?seed=1` 随机流对账与十机位 RMSE（对 v4.2 新基线 ≤ 2.0%）；`search-check.js` 111 条数据断言。E12 混合档最大单步差 **1.411** 对硬切档 **5.848**；E14 低配十机位 **10/10** 无白屏。v4.0 因布局期对象数量变化重录随机流并重拍基线，v3.9 / v3.8 / v3.4 保留作历史对照 |
+| 引擎回归 | r149 → r187 十机位 Metal 同口径比对，最大结构 RMSE **1.117%**（阈值 2.0%），**通过**；v3.0 保留作历史基线，当前对照基准是 **`tools/baseline/v4.2/`**（v4.2 第 3 期形制补全：钦安殿重檐盝顶、万春 / 千秋上圆下方、畅音阁三层、符望阁重檐、景山五亭三种形制与瓦色；v4.1 外西路 / 宁寿宫后区方位归位与景山五亭回山脊；v4.0 城门灰瓦 / 单门洞、中和殿三间、寿皇殿庑殿、太和殿外檐匾额与文渊阁黑瓦）。历史基线（v0.9 ～ v4.1）不在工作区也不入库，需要跨版本对照时按 tag 检出，见 [docs/dev-tooling.md](docs/dev-tooling.md) 第四节 |
+| 自测 | 验证矩阵 **28 项**（静态 6 + 运行时 15 + 视觉 7）；本次 `tools/verify.sh --visual` **28 项全绿**，含 `pick` 逐建筑拾取（断言 `miss=0`）、`v24` / `v25` / `entry` / `cards` / `tour` / `deepLink` / `lod` / `detail` / `env` / `quality`×2 / `cinema` 探针、`file://` 直开模拟、`?seed=1` 随机流对账与十机位 RMSE（对 v4.2 新基线 ≤ 2.0%）；`search-check.js` 111 条数据断言。E12 混合档最大单步差 **1.411** 对硬切档 **5.848**；E14 低配十机位 **10/10** 无白屏。v4.0 因布局期对象数量变化重录随机流并重拍基线，历史基线按 tag 检出 |
 
 以上数字由 `node tools/stats.js` 从 `js/data/*.js`、`js/palace.js`、`js/city.js` 直接统计，改完建筑或词条后跑一次再同步本节（`tools/check-docs.js` 会校验本节表格数字、导览 / 清单计数与「当前基准」路径；散文里的表述仍需人工核对）。`四合院 / 胡同` 取自 `tools/probe.sh city`，`规模 / 帧率基线` 取自 `node tools/fps-bench.js`；口径、历史基线与引擎升级 A/B 见 [docs/dev-tooling.md](docs/dev-tooling.md) 第四、七、八节。
 
@@ -215,7 +215,7 @@ http://localhost:8931/?weather=rain&stats=1
 
 | 文件 | 内容 |
 | --- | --- |
-| [ROADMAP.md](./ROADMAP.md) | **v3.5 / v3.6 未完成计划**（v3.1–v3.4 已完成，见 CHANGELOG）：清账任务表、验收门槛、遗留台账、变更控制 |
+| [ROADMAP.md](./ROADMAP.md) | **未完成计划**：C9 抽纯函数、三项人工验收、遗留台账、Backlog 与变更控制（已完成版本全在 CHANGELOG） |
 | [CHANGELOG.md](./CHANGELOG.md) | 历史档案：每个基线版本做了什么、放弃了什么 |
 | [AGENTS.md](./AGENTS.md) | 面向编码代理的硬约束索引：改哪里、怎么验、哪里会炸 |
 | [docs/architecture.md](docs/architecture.md) | 技术选型、模块职责、渲染管线、形制与南轴、扩展步骤 |
@@ -224,7 +224,7 @@ http://localhost:8931/?weather=rain&stats=1
 | [docs/accessibility.md](docs/accessibility.md) | 无障碍自查报告与已知缺口 |
 | [docs/tiantan.md](docs/tiantan.md) | 天坛复原依据、时期与范围、尺度表、材料与取舍 |
 | [docs/release-checklist.md](docs/release-checklist.md) | 人工验收清单：A1 / A5 / `file://` 直开 |
-| [docs/audit-v3.4.md](docs/audit-v3.4.md) | v3.4 时点的全面梳理：代码组织 / 文档基线 / 功能面三维度盘点，v3.5 清账任务的来源 |
+| [docs/archive/audit-v3.4.md](docs/archive/audit-v3.4.md) | 已归档：v3.4 时点的全面梳理，v3.5 清账任务的来源，只作追溯依据 |
 
 **一份事实只写一处**：产品与操作看 README，现状数字只认 `node tools/stats.js` 与本页状态表，工具口径看 dev-tooling，未完成事项看 ROADMAP，历史看 CHANGELOG。
 

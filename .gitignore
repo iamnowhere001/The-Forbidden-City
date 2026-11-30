@@ -1,9 +1,20 @@
+# 系统与依赖
 .DS_Store
 node_modules/
 *.log
+
+# AI 本地记忆（.workbuddy 为项目数据，不入库）
 .workbuddy/
-tools/shots/
+
+# 截图与打包产物：都可由 tools/shot.sh、tools/release.sh 重新生成
+tools/.shots/
 tools/after/
-.workbuddy-ai/
-.trae-html-share-packages/
+tools/shots/
 dist/
+.trae-html-share-packages/
+
+# 历史基线：工作区只保留当前对照基准 v4.2。
+# 旧版本不在工作区也不入库，需要时 git checkout <tag> -- tools/baseline/vX.Y 取回。
+tools/baseline/v*/
+!tools/baseline/v4.2/
+!tools/baseline/v4.2/**

@@ -4,7 +4,7 @@
 > 本文件只写「是什么、改哪里、怎么验、哪里会炸」。事实以当前工作区为准；所有计数先跑脚本，不要手抄旧文档。
 > 已打的最新 tag 是 `v4.0`（2026-11-25，一次收口 v3.1 – v4.0）。发版时 A1 / A5 / `file://` 直开三项人工记录栏仍空，由维护者以 `--confirm-manual` 声明按人工检查处理（`docs/release-checklist.md` 记录栏保持空白，模拟不能代打勾）。发版流程见 `tools/release.sh`，未完成计划见 `ROADMAP.md`。
 
-**文档分工（一份事实只写一处）**：README 是产品与操作；本文件是硬约束索引；`architecture.md` 管代码结构、渲染管线与扩展步骤；`dev-tooling.md` 管验证脚本与基线口径；`content-guide.md` 管词条与匾额规范；`CHANGELOG.md` 是历史档案；`ROADMAP.md` 只写未完成的事；`audit-v3.4.md` 是 v3.4 时点的梳理快照（问题清单来源，不是长期规范）。改文档前先确认内容该落在哪一份，不要两边都写一遍。
+**文档分工（一份事实只写一处）**：README 是产品与操作；本文件是硬约束索引；`architecture.md` 管代码结构、渲染管线与扩展步骤；`dev-tooling.md` 管验证脚本与基线口径；`content-guide.md` 管词条与匾额规范；`CHANGELOG.md` 是历史档案；`ROADMAP.md` 只写未完成的事；`docs/archive/audit-v3.4.md` 是 v3.4 时点的梳理快照（已归档，只作追溯依据，不是长期规范）。改文档前先确认内容该落在哪一份，不要两边都写一遍。
 
 ## 一、项目是什么
 
@@ -16,7 +16,7 @@
 | 打开 `index.html` 即运行 | 需要 `npm install` / 构建链的项目 |
 | 原生 JS + 本地 Three.js r187（自打 IIFE） | TypeScript、ES Module、运行时打包器 |
 
-当前内容量（`node tools/stats.js`，2026-11-30）：104 条词条，103 条挂载到场景实体（`御花园` 为区域词条），85 块匾额（73 显式 + 六宫 12 自动），5 条导览线 / 61 站、7 组清单 / 65 项，引导覆盖 103 / 104，18170 行 JS。工作区已完成 v3.1 + v3.2 + v3.3 + v3.4 + v3.7 + v3.8 + v3.9 + v4.0 第 1–3 期，已一次打 tag `v4.0`；v3.5 · 清账已做到 C8（剩 C9）。宫城四面墙的 `ry` 与四门坐标口径见 ROADMAP 第五节（v3.9 表），`defenses()` 不改用 `geo.wallLine`（会把西墙翻面）。A1 / A5 / `file://` 直开的人工记录栏仍空：v3.1 按维护者指令以**模拟**代替，结果与「非人工验收」标注见 [人工验收清单](docs/release-checklist.md)，脚本不代打勾；其余验收由 `tools/verify.sh` 闭环。见 [CHANGELOG.md](./CHANGELOG.md)。
+当前内容量（`node tools/stats.js`，2026-11-30）：104 条词条，103 条挂载到场景实体（`御花园` 为区域词条），85 块匾额（73 显式 + 六宫 12 自动），5 条导览线 / 61 站、7 组清单 / 65 项，引导覆盖 103 / 104，18170 行 JS。工作区已完成 v3.1 + v3.2 + v3.3 + v3.4 + v3.7 + v3.8 + v3.9 + v4.0 第 1–3 期，已一次打 tag `v4.0`；v3.5 · 清账已做到 C8（剩 C9）。宫城四面墙的 `ry` 与四门坐标口径见 ROADMAP 第四节（v3.9 口径表），`defenses()` 不改用 `geo.wallLine`（会把西墙翻面）。A1 / A5 / `file://` 直开的人工记录栏仍空：v3.1 按维护者指令以**模拟**代替，结果与「非人工验收」标注见 [人工验收清单](docs/release-checklist.md)，脚本不代打勾；其余验收由 `tools/verify.sh` 闭环。见 [CHANGELOG.md](./CHANGELOG.md)。
 
 ## 二、运行与版本
 
@@ -75,6 +75,7 @@ js/quests.js js/eras.js  清单面板与进度判定 / 朝代 tab 与信息卡�
 js/fps.js                第一人称：WASD / 碰撞 / 抬头看匾 / 退出反算 orbit
 js/plan-palaces.js      宫内各区建筑布置（v3.5 C8 从 palace.js 拆出，原 palaces() 段 324 行）
 js/palace.js             总平面布置，五段编排（palaces 段已外移）；GG.layout 返回建筑索引数组
+js/flora.js              园林点缀：垂柳 / 竹 / 荷叶 / 菖蒲 / 水草（v3.7），首帧后懒创建、独立 LCG、不进 REG
 js/app.js                初始化编排、交互绑定、主循环，自执行
 docs/ tools/             文档（分工见开头） / 统计、断言、截图、探针、验证与发版
 ```
@@ -87,7 +88,7 @@ body:  three.min.js → sky → water → weather → orbit → renderer → cin
        → views → labels → picking → lod → detail-lod → search → a11y → ui → tour → textures → geo
        → buildings → tiantan → city → data/info → data/tour
        → data/quests → data/eras → quests → eras → fps
-       → plan-palaces → palace → app
+       → plan-palaces → palace → flora → app
 ```
 
 模块统一写成 `(function () { const GG = (window.GG = window.GG || {}); /* 只挂 GG */ })();`。
