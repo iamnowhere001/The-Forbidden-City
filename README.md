@@ -155,7 +155,7 @@ http://localhost:8931/?weather=rain&stats=1
 
 | 项 | 值 |
 | --- | --- |
-| 当前版本 | 最新 tag **v4.0**（2026-11-25，含 v3.1 · 进门～v4.0 · 史实细节修正第 1–3 期）；A1 / A5 / `file://` 直开三项人工记录栏仍空，发版时由维护者以 `--confirm-manual` 声明按人工检查处理 |
+| 当前版本 | 工作区 **v4.1 · 细节分档**（2026-11-30，未打 tag）；最新 tag **v4.0**（2026-11-25，一次收口 v3.1 · 进门～v4.0 · 史实细节修正第 1–3 期）。A1 / A5 / `file://` 直开三项人工记录栏仍空，v4.0 发版时由维护者以 `--confirm-manual` 声明按人工检查处理 |
 | 建筑词条 | 104 条，其中 103 条挂载到场景实体（`御花园` 为区域词条，无独立实体） |
 | 已阅分母 | 103（按场景中不重名的词条计） |
 | 匾额 | 85 块（73 块显式挂匾 + 六宫 12 院自动生成）；清单以 `node tools/stats.js --plaques` 为准 |
@@ -169,18 +169,15 @@ http://localhost:8931/?weather=rain&stats=1
 | 天候 | `clear` / `snow` / `rain` / `autumn` 四套；雪压粗屋面、雨水改粗糙度 / 金属度 / 清漆，雨雪与落叶为独立 LCG 粒子 |
 | 电影画境 | 工具条「画境」或 `C` 开关；高档默认开启，低配 / `still=1` / 减少动态效果时默认关闭。后期在首帧与布局随机流封账后才懒创建，关闭即回原生渲染 |
 | 四合院 / 胡同 | 1878 座完整院落（近景）+ 7904 段连排（远景，约 2.4 万间）；597 段街巷铺装 |
-| 规模 | `capital` 1905 draw call / 2.76 M 三角形（远景 LOD 生效），`overview` 3205 / 3.67 M（全精度）；r187 headless 读数（v3.3 起 `capital` 因等级代理 +1 call，三角形 +1.05%，无数量级回退） |
-| 帧率基线 | `capital` 49.7 fps / `overview` 41.2 fps（`tools/baseline/fps-v2.6.json`；M4 / Chrome 156 / ANGLE Metal / 1600×1000 / res 1.0） |
-| v3.1 模拟帧率 | Metal `capital` 43.5 / `overview` 37.3 fps（对 r187 同场次 A/B 44.1 / 36.7 在 ±5% 内，draw call 1904 / 3205 与三角形 2.74 M / 3.64 M 零回退）；SwiftShader `capital` **0.6 fps**（观察值，软渲染无法走完导览）。两档都是 headless 模拟，非前台读数；对 `fps-v2.6.json` 存档基线低 9.5%–12.5%，属另一场次 / 引擎口径，见 `docs/release-checklist.md` |
-| v3.2 工程读数 | Metal `capital` 46.5 / `overview` 37.8 fps（`tools/baseline/fps-v3.2.json`）；draw call 1904 / 3205、三角形 2.74 M / 3.64 M 与 v3.1 **完全一致**，无新增场景几何回退。仍是 headless 口径，非前台读数 |
-| v3.3 工程读数 | `tools/baseline/fps-v3.3.json`：Metal `capital` 60.1 / `overview` 46.3 fps，**其中 `capital` 的 p90 16.7 ms 触发脚本自带的「疑似 headless rAF 空转」告警，不作帧率基线**；另一次采样 49.8 / 42.2，波动属 headless 常态。硬指标是 draw call 1904 / 3205、三角形 2 764 490 / 3 669 895（比 v3.2 约 +1%，来自 E11 副檐与 E13 垛口），**无数量级回退**。SwiftShader 自动低配档 `capital` 仍 **0.6 fps**：`still=1` 冻结 DRS、脚本又显式钉住 `res=1`，低配的动态降倍率收益在这个口径下测不到；极端软渲染仍走不完导览，见 [docs/release-checklist.md](docs/release-checklist.md) |
-| v4.1 工程读数 | `tools/baseline/fps-v4.1.json`：新增细节分档后 draw call **`capital` 884 / `overview` 1386 / `top` 1161 / `inner` 645**（对比 v4.0 的 1906 / 3339 / 2257 / —，降幅 54%–58%），`renderer.render()` 提交耗时 `overview` **26.8 → 5.5 ms**、`capital` 5.98 → 4.33 ms；近景特写（`axis` / `taihe` / `close`，视距 130–540 m）不剔除，仍在 1800–2200 次。十机位对 v4.2 基线最大结构 RMSE **0.956%**。仍是 headless 口径 |
-| 代码规模 | 18170 行原生 JS（不含 vendored Three.js） |
+| 规模 | 工作区 v4.1（细节分档生效，headless）：`capital` 884 draw call / 2 778 556 三角形、`overview` 1386 / 3 744 211、`top` 1161 / 3 310 501、`inner` 645 / 2 519 935；近景 `axis` / `taihe` / `close` 仍在 1860–2047 次。历史读数与口径见 [docs/dev-tooling.md](docs/dev-tooling.md) 第七节 |
+| 帧率存档基线 | `capital` 49.7 fps / `overview` 41.2 fps（`tools/baseline/fps-v2.6.json`；M4 / Chrome 156 / ANGLE Metal / 1600×1000 / res 1.0）。用于同环境前后对照，不是前台读数 |
+| v4.1 工程读数 | `tools/baseline/fps-v4.1.json`：细节分档后 draw call `capital` **1906 → 884**、`overview` **3339 → 1386**、`top` **2257 → 1161**、`inner` **→ 645**（降幅约 49%–58%），`renderer.render()` 提交耗时 `overview` **26.8 → 5.5 ms**、`capital` 5.98 → 4.33 ms；近景特写（`axis` / `taihe` / `close`，视距 130–540 m）不剔除。十机位对 v4.2 基线最大结构 RMSE **0.956%**。headless 口径，非前台读数；A5 仍未做 |
+| 代码规模 | 18133 行原生 JS（不含 vendored Three.js） |
 | 运行依赖 | Three.js **r187**（官方 ESM 离线打成 IIFE 的本地副本，含 MIT 许可证头），无其他依赖；不需要 Node 或构建步骤 |
-| 引擎回归 | r149 → r187 十机位 Metal 同口径比对，最大结构 RMSE **1.117%**（阈值 2.0%），**通过**；v3.0 保留作历史基线，当前对照基准是 **`tools/baseline/v4.2/`**（v4.2 第 3 期形制补全：钦安殿重檐盝顶、万春 / 千秋上圆下方、畅音阁三层、符望阁重檐、景山五亭三种形制与瓦色；v4.1 外西路 / 宁寿宫后区方位归位与景山五亭回山脊；v4.0 城门灰瓦 / 单门洞、中和殿三间、寿皇殿庑殿、太和殿外檐匾额与文渊阁黑瓦）。历史基线（v0.9 ～ v4.1）不在工作区也不入库，需要跨版本对照时按 tag 检出，见 [docs/dev-tooling.md](docs/dev-tooling.md) 第四节 |
-| 自测 | 验证矩阵 **28 项**（静态 6 + 运行时 15 + 视觉 7）；本次 `tools/verify.sh --visual` **28 项全绿**，含 `pick` 逐建筑拾取（断言 `miss=0`）、`v24` / `v25` / `entry` / `cards` / `tour` / `deepLink` / `lod` / `detail` / `env` / `quality`×2 / `cinema` 探针、`file://` 直开模拟、`?seed=1` 随机流对账与十机位 RMSE（对 v4.2 新基线 ≤ 2.0%）；`search-check.js` 111 条数据断言。E12 混合档最大单步差 **1.411** 对硬切档 **5.848**；E14 低配十机位 **10/10** 无白屏。v4.0 因布局期对象数量变化重录随机流并重拍基线，历史基线按 tag 检出 |
+| 引擎回归 | r149 → r187 十机位 Metal 同口径比对，最大结构 RMSE **1.117%**（阈值 2.0%），**通过**；v3.0 只作历史对照（按 tag 检出），当前对照基准是 **`tools/baseline/v4.2/`**（v4.2 第 3 期形制补全：钦安殿重檐盝顶、万春 / 千秋上圆下方、畅音阁三层、符望阁重檐、景山五亭三种形制与瓦色；v4.1 外西路 / 宁寿宫后区方位归位与景山五亭回山脊；v4.0 城门灰瓦 / 单门洞、中和殿三间、寿皇殿庑殿、太和殿外檐匾额与文渊阁黑瓦）。基线目录名按 v4.0 三期阶段命名，与工作区版本 v4.1 不是同一套编号；历史基线（v0.9 ～ v4.1）不在工作区也不入库，需要跨版本对照时按 tag 检出，见 [docs/dev-tooling.md](docs/dev-tooling.md) 第四节 |
+| 自测 | 验证矩阵 **28 项**（静态 6 + 运行时 15 + 视觉 7）；v4.1 收口时与 2026-11-30 文档复核均 `tools/verify.sh --visual` **28 项全绿**，含 `pick` 逐建筑拾取（断言 `miss=0`）、`v24` / `v25` / `entry` / `cards` / `tour` / `deepLink` / `lod` / `detail` / `env` / `quality`×2 / `cinema` 探针、`file://` 直开模拟、`?seed=1` 随机流对账与十机位 RMSE（对 v4.2 新基线 ≤ 2.0%）；`search-check.js` 111 条数据断言。E12 混合档最大单步差 **1.411** 对硬切档 **5.848**；E14 低配十机位 **10/10** 无白屏。v4.0 因布局期对象数量变化重录随机流并重拍基线，历史基线按 tag 检出 |
 
-以上数字由 `node tools/stats.js` 从 `js/data/*.js`、`js/palace.js`、`js/city.js` 直接统计，改完建筑或词条后跑一次再同步本节（`tools/check-docs.js` 会校验本节表格数字、导览 / 清单计数与「当前基准」路径；散文里的表述仍需人工核对）。`四合院 / 胡同` 取自 `tools/probe.sh city`，`规模 / 帧率基线` 取自 `node tools/fps-bench.js`；口径、历史基线与引擎升级 A/B 见 [docs/dev-tooling.md](docs/dev-tooling.md) 第四、七、八节。
+以上数字由 `node tools/stats.js` 从 `js/data/*.js`、`js/palace.js`、`js/city.js` 直接统计，改完建筑或词条后跑一次再同步本节（`tools/check-docs.js` 会校验本节表格数字、导览 / 清单计数与「当前基准」路径；散文里的表述仍需人工核对）。`四合院 / 胡同` 取自 `tools/probe.sh city`，`规模 / 帧率存档基线` 取自 `node tools/fps-bench.js`；口径、历史基线与引擎升级 A/B 见 [docs/dev-tooling.md](docs/dev-tooling.md) 第四、七、八节。
 
 ---
 
@@ -207,7 +204,7 @@ http://localhost:8931/?weather=rain&stats=1
 | 朝代对比只切说明文字 | 不做建筑增删与复原动画，界面注明「示意对比，非史实复原动画」 |
 | 第一人称只在宫城内 | 城外胡同没有逐院碰撞，宫墙按整墙阻挡、城门洞不做通行判定 |
 | 无障碍缺口 | 摘要已补朝向、距离带与画面方位，但仍未做真实读屏软件（VoiceOver / NVDA）走查；详见 [docs/accessibility.md](docs/accessibility.md) |
-| 帧率基线是 headless 口径 | 49.7 / 41.2 fps 用于同环境前后对照，不等同前台窗口读数；v3.1 的 43.5 / 37.3 是 headless **模拟**，v3.2 的 46.5 / 37.8 是 headless 工程读数，A5 前台复核仍未做，见 [docs/release-checklist.md](docs/release-checklist.md) |
+| 帧率基线是 headless 口径 | 存档基线 49.7 / 41.2 fps 用于同环境前后对照，不等同前台窗口读数；v4.1 headless 读数为 60.1 / 60.1 fps（细节分档后），A5 前台复核仍未做，见 [docs/release-checklist.md](docs/release-checklist.md) |
 
 ---
 

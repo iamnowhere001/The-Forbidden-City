@@ -107,13 +107,13 @@ pillow 不进项目依赖，临时虚拟环境即可。参数：两个位置参�
 
 ## 四、基线规范
 
-- 目录命名与 tag 一致（`tools/baseline/<tag>/`），文件命名与机位 id 一致（`overview.png`…）。
-- 每个基线必须与当时默认机位数一致、**一张不缺**才可用于回归（v2.4 起十张，v2.1 及以前九张）；缺图只能做单机位对照。
-- 截图必须带 `?seed=1`；给旧代码截图用 `ROOT=` 指向快照目录。单版基线约 15 MB，**工作区与仓库都只保留当前基准一份**，历史基线不入库（tag 里仍在，按需检出，见下）。
+- 目录命名沿用阶段版本名（`tools/baseline/<name>/`），文件命名与机位 id 一致（`overview.png`…）。目录名不保证是 git tag：当前 `v4.2` 是 v4.0 第 3 期的基线名，不是发布版本，不要按目录名推断产品版本。
+- 每个基线必须与当时默认机位数一致、**一张不缺**才可用于回归（v2.4 起十张，v2.1 及以前多为九张，v2.2 只有一张自查图）；缺图只能做单机位对照。
+- 截图必须带 `?seed=1`；给旧代码截图用 `ROOT=` 指向快照目录。单版基线约 16 MB，**工作区与仓库都只保留当前基准一份**，历史基线不入库（tag 里仍在，按需检出，见下）。
 
-**当前对照基准：`tools/baseline/v4.2/` 十张**（2026-11-25 重拍），Metal + `seed=1` + `nofade=1` + `labelgroup=` 空值 + `still=1` + `BUDGET=4000` + `CHECK=1`，与 `tools/verify.sh --visual` 的十机位调用参数逐项一致。v4.2 因第 3 期形制补全（钦安殿重檐盝顶、万春 / 千秋上圆下方、畅音阁三层、符望阁重檐、景山五亭三形制三瓦色）重拍；v4.1 因外西路 / 宁寿宫后区方位归位与景山五亭回山脊重拍；v4.0 因城门灰瓦 / 单门洞、中和殿三间、寿皇殿庑殿、寿安宫单檐、太和殿外檐匾额与文渊阁黑瓦重拍；再往前，v3.9 因午门 / 神武门对准墙线与四墙堞墙翻面重拍，v3.8 因树形 / 水面 / 桥券与导航按钮布局变化重拍，v3.4 因宫城四门形制改动重拍。
+**当前对照基准：`tools/baseline/v4.2/` 十张**（2026-11-25 重拍），Metal + `seed=1` + `nofade=1` + `labelgroup=` 空值 + `still=1` + `BUDGET=4000` + `CHECK=1`，与 `tools/verify.sh --visual` 的十机位调用参数逐项一致。v4.2 因第 3 期形制补全（钦安殿重檐盝顶、万春 / 千秋上圆下方、畅音阁三层、符望阁重檐、景山五亭三形制三瓦色）重拍；v4.1 因外西路 / 宁寿宫后区方位归位与景山五亭回山脊重拍；v4.0 因城门灰瓦 / 单门洞、中和殿三间、寿皇殿庑殿、寿安宫单檐、太和殿外檐匾额与文渊阁黑瓦重拍；再往前，v3.9 因午门 / 神武门对准墙线与四墙堞墙翻面重拍，v3.8 因树形 / 水面 / 桥券与导航按钮布局变化重拍，v3.4 因宫城四门形制改动重拍。**命名提醒**：`v4.0` / `v4.1` / `v4.2` 三个基线目录是 v4.0 三期开发中的阶段快照名（第 1 / 2 / 3 期），与 2026-11-30 完成的**工作区版本 v4.1（细节分档）**不是同一套编号；不要按基线目录名推断产品版本。
 
-**历史基线怎么取**：`v0.9` – `v4.1` 的十五组十张（其中 `v0.9` / `v1.2` / `v2.1` 是 SwiftShader 基线，`v2.2` 只有一张自查图，`v2.0` / `v2.3` / `v2.5` 从未归档）已于 2026-11-30 移出工作区与索引，`git` 历史里仍在，需要做跨版本对照时按 tag 检出：
+**历史基线怎么取**：`v0.9` – `v4.1` 的十五组（多数十张；`v0.9` / `v1.2` / `v2.1` 是 SwiftShader 基线，`v2.2` 只有一张自查图，`v2.0` / `v2.3` / `v2.5` 从未归档）已于 2026-11-30 移出工作区与索引，`git` 历史里仍在，需要做跨版本对照时按 tag 检出：
 
 ```bash
 git checkout v3.9 -- tools/baseline/v3.9     # 取回某版十张，用完 git checkout HEAD -- tools/baseline 或直接删掉
@@ -168,6 +168,7 @@ tools/probe.sh entry 'q=start=1'   # 首次路径、折叠组头、清单空间�
 tools/probe.sh cards    # 6 类信息卡：形制示意图 / 字段分组 / 语义互链 / 双语 aria
 tools/probe.sh tour     # 字幕口径、六宫线 / 京师线逐站、抬升转场、续播、切线进度、预览出图
 tools/probe.sh lod      # LOD：块数、等级代理（重檐副檐 / 三色瓦）、各机位 farBlocks、draw call、REG 完整性
+tools/probe.sh detail   # 细节分档：远景碎件收起量、近景主体保留、悬停展开、建筑仍在 REG
 tools/probe.sh env      # E12：跨档边界权重单调、混合贴图对象不抖动、正午基线不混合
 tools/probe.sh quality  # E14：高档 / 低配两档的有效值、阴影、粒子、LOD 阈值、envBlend
 tools/probe.sh quality 'q=quality=low%26weather=snow'   # 同上，走低配分支
@@ -181,7 +182,7 @@ node tools/file-check.js # file:// 直开模拟（非真人双击）
 
 **为什么不测帧率**：探针依赖 `--virtual-time-budget`，虚拟时钟下 rAF 与 `performance.now()` 一起被加速，读数没有意义。用第七节的 `fps-bench.js`（CDP 连真实 Chrome、按墙钟采样）。**探针必须在结束时掐掉 iframe 的 rAF**：虚拟时钟只在页面空闲时推进，主循环每帧吃掉 16 ms 虚拟时间，场景变重后预算迟迟用不完，`--dump-dom` 就一直不返回（表现为「卡死」）；`probe.html` 的 `finally` 把 rAF 换成空函数后，一次探针从 100 s 降到 3 s。
 
-`window.__dbg` 由 `app.js` 在布局完成后挂出（`stage` / `orbit` / `registry` / `picker` / `labels` / `views` / `ui` / **`tour`** / `quests` / `eras` / `fps` / `lod` / `viewLink` / `setLabelGroup` / `updateSceneAlt` / **`startPath`** / `GG` / `THREE`），只用于调试。`tour` 与 `startPath` 是 v3.1 为 `entry` 探针补的入口。
+`window.__dbg` 由 `app.js` 在布局完成后挂出（`stage` / `orbit` / `registry` / `picker` / `labels` / `views` / `ui` / **`tour`** / `quests` / `eras` / `fps` / `lod` / **`detailLod`** / **`quality`** / `viewLink` / `setLabelGroup` / `updateSceneAlt` / **`startPath`** / `GG` / `THREE`），只用于调试。`tour` 与 `startPath` 是 v3.1 为 `entry` 探针补的入口；`detailLod` 与 `quality` 供 `detail` / `quality` 探针做状态断言。
 
 ---
 
@@ -196,7 +197,7 @@ WINDOWED=1 VIEWS=capital node tools/fps-bench.js    # 可见窗口前台复核�
 
 新增环境变量：`ANGLE=swiftshader`（低配 / 软渲染观察档）、`VERSION=vX`（写进 JSON 的 `version`）、`SAMPLE_MS` / `WARMUP_MS`（软渲染一帧上秒时缩短采样窗）、`VIEWS`（逗号分隔，默认 `capital,overview`）。
 
-**当前基线**（`tools/baseline/fps-v2.6.json`，Apple M4 / Chrome 156 / 2026-11-05）：
+**帧率存档基线**（`tools/baseline/fps-v2.6.json`，Apple M4 / Chrome 156 / 2026-11-05）：
 
 | 机位 | fps | 平均帧时 | p90 | 最差 10% | draw call | 三角形 |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -241,6 +242,12 @@ WINDOWED=1 VIEWS=capital node tools/fps-bench.js    # 可见窗口前台复核�
   低配的动态降倍率收益在此口径下测不到；这个数字只说明极端软渲染的绝对成本，**不能用来判断低配预设是否有效**。
   E14 的有效性由低配十机位不白屏与 `quality` 探针断言，见 [release-checklist.md](release-checklist.md)。
 
+- **v4.0 / v4.1 工程读数**（2026-11-25 / 11-30，`fps-v4.0.json` / `fps-v4.1.json`）：
+  v4.0 Metal `capital` 46.9 fps / 1906 call、`overview` 36.8 / 3339；
+  v4.1 细节分档后 `capital` 60.1 / 884、`overview` 60.1 / 1386、`top` 54.4 / 1161、`inner` 60.1 / 645、
+  `garden` 60.1 / 473、`shenwu` 60.1 / 524；近景 `axis` 51.9 / 2030、`taihe` 44.8 / 2047、`close` 48.2 / 1860。
+  draw call 降幅约 49%–58%；仍是 headless 读数，A5 前台复核未做。
+
 - rAF 被 vsync 量化到约 16.7 / 33.3 ms，`p50` 常在 33.3、`p90` 33.4，属正常。
 - **B16 原判据无法追溯**：原写「T7.3 开工前记录、完成后同机位复测，降幅 ≤15%」，开工前那次没测。这份是 v2.4 完成后的基线，用于后续对照，不要拿 `v2.3` tag 跟它比——中间相差五轮场景内容。
 - 改渲染 / 布局后比较 `fps` 与 `calls` / `tris`；出现数百 draw call 或数十万三角形回退，按 `AGENTS.md` 第七节处理。
@@ -249,7 +256,7 @@ WINDOWED=1 VIEWS=capital node tools/fps-bench.js    # 可见窗口前台复核�
 
 ## 八、引擎 vendor 重建与升级回归（r187）
 
-只讲「换 Three.js 版本时怎么验」。目标是**画面不变**：r187 升级当时以 `tools/baseline/v3.0/`（拍在 r149 上）为基准，升级后仍拿它比，不重拍、不新建 r187 基线；v3.4 因四门形制改动已重拍并接替它（见第四节），本节结论只对「引擎升级本身没有改变画面」有效。重建 vendor 的命令与三个硬约束（`--global-name=THREE`、`--format=iife`、MIT 许可证头）见 [AGENTS.md](../AGENTS.md) 第二节；升级前先读官方 Migration Guide，逐条对照 `js/renderer.js` 顶部注释。校验：`THREE.REVISION === 187`、导出 443 个符号，关键类与常量齐全。⚠️ 曾用 `--legal-comments=none` 把官方版权头弄丢，现在用 `--banner:js` 注入 LICENSE 全文并校验「去掉 banner 后正文与旧产物逐字节一致」才替换入库。
+只讲「换 Three.js 版本时怎么验」。目标是**画面不变**：r187 升级当时以 `tools/baseline/v3.0/`（拍在 r149 上）为基准，升级后仍拿它比，不重拍、不新建 r187 基线；v3.4 之后历次重拍已逐级接替，最新基准见第四节。本节结论只对「引擎升级本身没有改变画面」有效。重建 vendor 的命令与三个硬约束（`--global-name=THREE`、`--format=iife`、MIT 许可证头）见 [AGENTS.md](../AGENTS.md) 第二节；升级前先读官方 Migration Guide，逐条对照 `js/renderer.js` 顶部注释。校验：`THREE.REVISION === 187`、导出 443 个符号，关键类与常量齐全。⚠️ 曾用 `--legal-comments=none` 把官方版权头弄丢，现在用 `--banner:js` 注入 LICENSE 全文并校验「去掉 banner 后正文与旧产物逐字节一致」才替换入库。
 
 ### `?seed=1` 的随机流对齐
 
@@ -317,7 +324,7 @@ python3 tools/diff.py tools/baseline/v3.0 tools/.shots/r187-final --map /tmp/dif
 
 ```bash
 tools/verify.sh                # 静态档：node --check / 加载顺序 / stats / search-check / 文档数字 / vendor
-tools/verify.sh --browser      # 追加 pick / v24 / v25 / entry / cards / tour / deepLink / lod / env / quality×2 / cinema + file:// 直开模拟
+tools/verify.sh --browser      # 追加 pick / v24 / v25 / entry / cards / tour / deepLink / lod / detail / env / quality×2 / cinema + file:// 直开模拟 + rng-check
 tools/verify.sh --visual       # 再追加十机位 RMSE、E12 定点序列（混合 + 硬切对照）、E14 低配十机位白屏检查
 tools/verify.sh --verbose      # 打印每项完整输出
 DIFF_PY=/tmp/venv-pillow/bin/python tools/verify.sh --visual   # pillow 只在临时 venv 里

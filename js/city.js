@@ -115,7 +115,7 @@
     { x: -WC.x, z: 3000, ry: -Math.PI / 2, w: 52, d: 28, h: 10, mw: 30, md: 15, mh: 7.4, rh: 6, key: 'guanganmen' }
   ];
 
-  /* 内城九门、外城七门的城台正中只有一座券门；正阳门「四门」含
+  /* 内城九门、外城五门（模型不含东便门 / 西便门）的城台正中只有一座券门；正阳门「四门」含
      箭楼门与瓮城闸门，城楼本身仍是一门。皇城三门保留三券门。 */
   NC_GATES.forEach((g) => { g.activeDoors = g.activeDoors || 1; });
   WC_GATES.forEach((g) => { g.activeDoors = g.activeDoors || 1; });

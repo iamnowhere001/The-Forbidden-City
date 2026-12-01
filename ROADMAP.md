@@ -80,7 +80,7 @@
 | 编号 | 任务 | 说明 |
 | --- | --- | --- |
 | R1 | A1 真人可用性测试 | 3 名非项目参与者，按 [docs/release-checklist.md](docs/release-checklist.md) 的脚本走，记录栏由维护者填写 |
-| R2 | A5 前台窗口帧率复核 | 真实窗口读数，不是 headless；归档到 `tools/baseline/fps-v4.1.json` |
+| R2 | A5 前台窗口帧率复核 | 真实窗口读数，不是 headless；归档到 `tools/baseline/fps-v4.1-a5.json`，不要覆盖 headless 的 `fps-v4.1.json` |
 | R3 | `file://` 真人双击抽查 | 不是 `file-check.js` 模拟 |
 
 **门槛**：三项记录栏打勾。脚本模拟不能代打勾；在补验前不宣称 P0 全绿。

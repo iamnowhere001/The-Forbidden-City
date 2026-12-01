@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="紫禁城">
+  <defs>
+    <linearGradient id="tile" x1="0" y1="0" x2="0.85" y2="1">
+      <stop offset="0" stop-color="#b23c25"/>
+      <stop offset="0.55" stop-color="#9c2d19"/>
+      <stop offset="1" stop-color="#7c1e0e"/>
+    </linearGradient>
+    <radialGradient id="sheen" cx="0.32" cy="0.16" r="0.85">
+      <stop offset="0" stop-color="#ffd49a" stop-opacity="0.18"/>
+      <stop offset="1" stop-color="#ffd49a" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="gold" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#f4dc9b"/>
+      <stop offset="1" stop-color="#d3aa56"/>
+    </linearGradient>
+    <linearGradient id="goldDeep" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#e0bf72"/>
+      <stop offset="1" stop-color="#c39c4a"/>
+    </linearGradient>
+  </defs>
+
+  <!-- 印章式底板：宫墙朱红 -->
+  <rect width="512" height="512" rx="112" fill="url(#tile)"/>
+  <rect width="512" height="512" rx="112" fill="url(#sheen)"/>
+  <rect x="24" y="24" width="464" height="464" rx="92" fill="none" stroke="#eac97a" stroke-opacity="0.42" stroke-width="2"/>
+
+  <!-- 殿身与三券门（先画，让屋顶压住墙顶接缝） -->
+  <path d="M172 214 L340 214 L346 312 L166 312 Z" fill="url(#goldDeep)"/>
+  <g fill="#8c2513">
+    <path d="M240 312 L240 284 Q240 268 256 268 Q272 268 272 284 L272 312 Z"/>
+    <path d="M198 312 L198 289 Q198 278 209 278 Q220 278 220 289 L220 312 Z"/>
+    <path d="M292 312 L292 289 Q292 278 303 278 Q314 278 314 289 L314 312 Z"/>
+  </g>
+
+  <!-- 单檐庑殿顶：正脊平直，檐口近乎水平，只在两角起翘 -->
+  <path d="M196 112
+           L316 112
+           C 352 152 386 184 420 206
+           C 414 216 406 219 396 220
+           C 350 224 300 226 256 226
+           C 212 226 162 224 116 220
+           C 106 219 98 216 92 206
+           C 126 184 160 152 196 112 Z"
+        fill="url(#gold)"/>
+
+  <!-- 三层台基 -->
+  <g fill="url(#goldDeep)">
+    <rect x="148" y="318" width="216" height="16" rx="2"/>
+    <rect x="120" y="339" width="272" height="18" rx="2"/>
+    <rect x="90" y="362" width="332" height="22" rx="3"/>
+  </g>
+</svg>

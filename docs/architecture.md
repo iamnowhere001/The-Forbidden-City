@@ -93,7 +93,7 @@
 | 环境光 | `PMREMGenerator` 从程序化天空烘出六档环境贴图；r163 起 `scene.environment` 只读全局 `environmentIntensity`，所以每个 Standard 材质显式挂 `envMap`，换档由 `setSun()` 同步。v3.3 在六处档位边界附近用一张同尺寸 RT 混合相邻两张 CubeUV atlas（窗口 ±0.015 `dayT`），窗口外仍是原来的离散档；不注入材质 shader，正午权重 0 时基线逐像素不变 |
 | 天空 | 单 pass 片元着色器：垂直渐变 + 日轮 / 月轮 / 星空 + FBM 云 + 地平线灰霾；画境追加地平线散射、日晕、银河与域扭曲卷云，穹顶每帧跟随相机 |
 | 雾 | `FogExp2`，颜色与天空 haze 同步，天地无缝 |
-| 阴影 | r187 已移除 `PCFSoftShadowMap`，统一 `PCFShadowMap`；高档 8192²、低配 1024²，正交视锥按视距在 ±95 … ±760 自适应，跨档才重设投影并重绘 |
+| 阴影 | r187 已移除 `PCFSoftShadowMap`，统一 `PCFShadowMap`；高档 8192²、低配 1024²，正交视锥按视距在 ±150 … ±760 自适应，跨档才重设投影并重绘 |
 | 电影画境 | 场景先写半浮点 HDR RT（附深度纹理）→ 软膝亮部提取 → 四分之一分辨率可分离高斯泛光 → 半分辨率 16 采样深度景深 → 24 采样屏幕空间光束 → 合成色差 / 幽灵 / 调色 / 暗角 / 颗粒 / ACES。大气尘埃与飞鸟用私有 LCG，不碰布局随机流 |
 | 静态合批 | 两遍：`optimizeStatics` 在**每个 Group 内部**按材质合并（保留建筑层级供拾取）；`mergeWorldStatics` 把**不属于任何建筑**的静态块按材质烘进世界坐标跨组合并 |
 | 夜景 | 星场与月轮在天空着色器内；平行光夜间切月光方向；晨初 / 晨 / 午 / 暮 / 暮末 / 夜六档 PMREM 按 `dayT` 切换，跨档处走 RT 混合（低配档退回硬切） |
@@ -105,7 +105,7 @@
 | 岸线 | 湖面之外两层：贴岸半透明浅滩带（两条缩放岸线夹出的环，不依赖法线方向）+ 沿曲线的条石驳岸与压面石 |
 | r187 兼容 | `restoreLegacyBumpScale()` 改写 `ShaderChunk.bumpmap_pars_fragment` 补回 r149 的 `dFdx/dFdy` 旧公式；`LEGACY_RNG_LEAD = 128` 补齐 `generateUUID()` 随机流差额；`water.js` 的 `rawColor()` 保留自定义 shader uniform 的 sRGB 原值 |
 
-> **为什么留三条兼容补丁**：目标是「引擎换新、画面不变」。r187 升级当时以 `tools/baseline/v3.0/`（拍在 r149 上）为基准，三条补丁分别抵消 r158 的 bump 语义、`generateUUID()` 的随机流差额与颜色管理默认值变化，十机位 Metal 同口径回归最大结构 RMSE **1.117%**（阈值 2.0%），故升级本身没有重拍基线。**v3.4 因宫城四门形制改动另建 `tools/baseline/v3.4/`，此后回归一律比 v3.4，v3.0 只作历史对照。** 补丁集中在 `renderer.js` 顶部、`debug.js` 与 `water.js`，带失配告警，没有散进业务代码；vendor 是官方源码的纯打包产物。移除条件与逐项验收见 [dev-tooling.md](dev-tooling.md) 第八节、`CHANGELOG.md`「引擎升级 r187」。
+> **为什么留三条兼容补丁**：目标是「引擎换新、画面不变」。r187 升级当时以 `tools/baseline/v3.0/`（拍在 r149 上）为基准，三条补丁分别抵消 r158 的 bump 语义、`generateUUID()` 的随机流差额与颜色管理默认值变化，十机位 Metal 同口径回归最大结构 RMSE **1.117%**（阈值 2.0%），故升级本身没有重拍基线。**v3.4 因宫城四门形制改动重拍；此后 v3.8 / v3.9 / v4.0 / v4.1 / v4.2 逐级接替，最新基准见 [dev-tooling.md](dev-tooling.md) 第四节，v3.0 只作历史对照。** 补丁集中在 `renderer.js` 顶部、`debug.js` 与 `water.js`，带失配告警，没有散进业务代码；vendor 是官方源码的纯打包产物。移除条件与逐项验收见 [dev-tooling.md](dev-tooling.md) 第八节、`CHANGELOG.md`「引擎升级 r187」。
 >
 > **画境的懒创建边界**：`app.js` 在首帧与 `first-frame-done` 随机流检查点之后才调 `GG.Cinematic.ready()`；所有 RT / quad / ShaderMaterial 与大气几何到那一刻才创建。`?cinema=0` 起步时，首次开启由 `GG.build.upgradeCinematic(scene)` 在已合批的场景树上原位替换共享琉璃 / 漆柱材质，Standard → Physical 与清漆、积雪着色一次到位。缺 `EXT_color_buffer_float` 时回退原生渲染。DRS 改变 drawing buffer 时同步重建后期目标；关闭画境时恢复 `renderer.info.autoReset`，避免原生路径的统计累积。
 >

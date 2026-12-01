@@ -153,7 +153,13 @@ const verifySrc = read('tools/verify.sh');
         }
       });
     }
-    if (fails === before) ok(`版本头：${n} 处均为 ${cur}`);
+    /* README 的「当前版本」行必须包含最新已完成版本：
+       v4.0 发 tag 后行内一直写 v4.0，v4.1 完成却漏更，属于「版本行落后一版」。 */
+    const readmeCur = read('README.md').match(/^\| 当前版本 \|.*$/m);
+    if (!readmeCur) bad('README.md 找不到「| 当前版本 |」行，断言需同步');
+    else if (!readmeCur[0].includes(cur)) bad(`README.md 的「当前版本」行没写最新已完成版本 ${cur}`);
+    else n++;
+    if (fails === before) ok(`版本头：${n} 处均为 ${cur}（含 README 当前版本）`);
   }
 }
 
@@ -178,6 +184,22 @@ const verifySrc = read('tools/verify.sh');
       const [all, a, b, c] = hit.slice(1).map(Number);
       if (a !== st || b !== rt || c !== vi) bad(`README 验证矩阵写 ${a}+${b}+${c}=${all}，verify.sh 实为 ${st}+${rt}+${vi}=${total}`);
       else ok(`verify 项数：${all} 项（静态 ${st} + 运行时 ${rt} + 视觉 ${vi}）`);
+      /* 其他文档里的「当前验证矩阵为 N 项」「当前 N 项矩阵」也必须同值：
+         v4.1 新增 detail 探针后，release-checklist 的「当前 27 项」落后了一版。 */
+      const before2 = fails;
+      let seen = 0;
+      for (const f of ['README.md', 'AGENTS.md', 'ROADMAP.md',
+        'docs/dev-tooling.md', 'docs/release-checklist.md']) {
+        read(f).split('\n').forEach((line, i) => {
+          for (const re of [/当前验证矩阵为\s*(\d+)\s*项/g, /当前\s*(\d+)\s*项矩阵/g]) {
+            for (const mm of line.matchAll(re)) {
+              seen++;
+              if (Number(mm[1]) !== total) bad(`${f}:${i + 1} 写「${mm[0]}」，verify.sh 实为 ${total} 项`);
+            }
+          }
+        });
+      }
+      if (fails === before2) ok(`当前验证矩阵：${seen} 处均为 ${total} 项`);
     }
   }
 }

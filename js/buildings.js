@@ -1787,43 +1787,7 @@
     } else {
       /* 院墙压顶：两坡瓦顶比一块方盒子更像"墙帽"。
          两块斜板 + 一道脊，坡度按墙厚推，UV 按物理尺寸铺。
-         厚墙（皇城）用 capRise / capOver 把帽顶做陡、做出檐。
-         doubleCap：内外各一道琉璃瓦压顶、中间留走道的做法。
-         v2.7 起宫城城墙改走上面的 rampart 分支（真形制是外堞墙 + 内宇墙），
-         这里只剩历史实现，当前没有调用方 —— 新代码不要再用它做宫城城墙。 */
-      if (cfg.doubleCap) {
-        const rise = cfg.capRise || 0.5;
-        const over = cfg.capOver == null ? 0.3 : cfg.capOver;
-        for (const sz of [-1, 1]) {
-          const zc = sz * (T / 2 - 0.45);
-          const half = 0.45 + over;
-          const slope = Math.hypot(half, rise);
-          const ang = Math.atan2(rise, half);
-          for (const s2 of [-1, 1]) {
-            const slab = new THREE.Mesh(
-              G.fitUV(new THREE.BoxGeometry(L + 0.4, 0.16, slope), 0.42, null),
-              capMat
-            );
-            slab.rotation.x = s2 * ang;
-            slab.position.set(0, H + rise / 2, zc + s2 * half / 2);
-            slab.castShadow = true;
-            slab.receiveShadow = true;
-            group.add(slab);
-          }
-          const ridge = new THREE.Mesh(new THREE.BoxGeometry(L + 0.45, 0.17, 0.26), ridgeMat);
-          ridge.position.set(0, H + rise, zc);
-          group.add(ridge);
-        }
-        /* 走道面：两道德瓦之间的一道压顶，避免从空中看是空的 */
-        const walk = new THREE.Mesh(
-          G.fitUV(new THREE.BoxGeometry(L, 0.12, T - 1.1), 0.42, null), M.stone
-        );
-        walk.position.y = H + 0.06;
-        walk.receiveShadow = true;
-        group.add(walk);
-        group.userData.isBuilding = false;
-        return group;
-      }
+         厚墙（皇城）用 capRise / capOver 把帽顶做陡、做出檐。 */
       const over = cfg.capOver == null ? 0.55 : cfg.capOver;
       const half = T / 2 + over;
       const rise = cfg.capRise || 0.46;
