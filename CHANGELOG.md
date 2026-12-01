@@ -5,6 +5,14 @@
 
 ---
 
+## 在线部署（Cloudflare Pages · 工作区 · 2026-12-01 · 未打 tag）
+
+**主题**：把站点接到 Cloudflare Pages（GitHub 集成），`main` 推送自动部署，不引入运行时构建链。
+
+- `tools/pages-build.sh`：产出 `dist/pages/`（`index.html` / `favicon.svg` / `css` / `js` / `_headers`），自检 index.html 引用的本地资源齐全；`docs/`、`tools/` 与截图基线不对外发布。
+- `tools/pages/_headers`：HTML 每次重新验证，css / js 缓存 1 小时，附 `nosniff` 与 referrer 策略。
+- 验证：以本地服务器加载 `dist/pages/` 截图确认正常渲染，`tools/verify.sh` 静态档 6 通过 / 0 失败。
+
 ## 内容质量 M4（并入 v4.2 · 工作区 · 2026-12-01 · 未打 tag）
 
 **主题**：执行 2026-12-01 审查的 M4 批次——补内容、订史实、修数据方向，不新增建筑与玩法（A1 未过不扩张）。

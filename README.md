@@ -57,6 +57,10 @@ python3 -m http.server 8931 --protocol HTTP/1.1
 
 浏览器访问 <http://localhost:8931>。`--protocol HTTP/1.1` 不能省：python 默认用 HTTP/1.0 应答，Chrome 复用连接时会被单方面关闭，页面卡在加载层而服务端日志全是 200。需要 Python 3.7+。
 
+### 方式三：在线访问
+
+已通过 Cloudflare Pages 部署（GitHub 集成），打开 <https://forbidden-city.pages.dev> 即可；`main` 每次推送自动重新部署。发布产物由 `tools/pages-build.sh` 生成，只含 `index.html` / `css` / `js`，`docs/` 与 `tools/` 不对外发布；Cloudflare 项目里构建命令填 `bash tools/pages-build.sh`、输出目录填 `dist/pages`。
+
 **运行前提**：现代浏览器 + 开启硬件加速。直接运行不需要 Node.js、Python 或包管理器；`tools/` 下的统计、断言、截图与发版脚本只由维护者执行，不参与运行（需 `node` / `python3` / 本机 Chrome）。
 
 ---
