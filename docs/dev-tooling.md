@@ -111,7 +111,7 @@ pillow 不进项目依赖，临时虚拟环境即可。参数：两个位置参�
 - 每个基线必须与当时默认机位数一致、**一张不缺**才可用于回归（v2.4 起十张，v2.1 及以前多为九张，v2.2 只有一张自查图）；缺图只能做单机位对照。
 - 截图必须带 `?seed=1`；给旧代码截图用 `ROOT=` 指向快照目录。单版基线约 16 MB，**工作区与仓库都只保留当前基准一份**，历史基线不入库（tag 里仍在，按需检出，见下）。
 
-**当前对照基准：`tools/baseline/v4.2/` 十张**（2026-11-25 重拍），Metal + `seed=1` + `nofade=1` + `labelgroup=` 空值 + `still=1` + `BUDGET=4000` + `CHECK=1`，与 `tools/verify.sh --visual` 的十机位调用参数逐项一致。v4.2 因第 3 期形制补全（钦安殿重檐盝顶、万春 / 千秋上圆下方、畅音阁三层、符望阁重檐、景山五亭三形制三瓦色）重拍；v4.1 因外西路 / 宁寿宫后区方位归位与景山五亭回山脊重拍；v4.0 因城门灰瓦 / 单门洞、中和殿三间、寿皇殿庑殿、寿安宫单檐、太和殿外檐匾额与文渊阁黑瓦重拍；再往前，v3.9 因午门 / 神武门对准墙线与四墙堞墙翻面重拍，v3.8 因树形 / 水面 / 桥券与导航按钮布局变化重拍，v3.4 因宫城四门形制改动重拍。**命名提醒**：`v4.0` / `v4.1` / `v4.2` 三个基线目录是 v4.0 三期开发中的阶段快照名（第 1 / 2 / 3 期），与 2026-11-30 完成的**工作区版本 v4.1（细节分档）**不是同一套编号；不要按基线目录名推断产品版本。
+**当前对照基准：`tools/baseline/v4.2/` 十张**（2026-11-25 重拍，2026-12-01 M3 动态帧优化后重拍），Metal + `seed=1` + `nofade=1` + `labelgroup=` 空值 + `still=1` + `BUDGET=4000` + `CHECK=1`，与 `tools/verify.sh --visual` 的十机位调用参数逐项一致。v4.2 因第 3 期形制补全（钦安殿重檐盝顶、万春 / 千秋上圆下方、畅音阁三层、符望阁重檐、景山五亭三形制三瓦色）重拍，2026-12-01 又因 M3 动态帧优化（阴影锚点量化 / 中距细节档 / LOD 三维距离）重拍，对上一版最大结构 RMSE **1.048%**（阈值 2.0%）；v4.1 因外西路 / 宁寿宫后区方位归位与景山五亭回山脊重拍；v4.0 因城门灰瓦 / 单门洞、中和殿三间、寿皇殿庑殿、寿安宫单檐、太和殿外檐匾额与文渊阁黑瓦重拍；再往前，v3.9 因午门 / 神武门对准墙线与四墙堞墙翻面重拍，v3.8 因树形 / 水面 / 桥券与导航按钮布局变化重拍，v3.4 因宫城四门形制改动重拍。**命名提醒**：`v4.0` / `v4.1` / `v4.2` 三个基线目录是 v4.0 三期开发中的阶段快照名（第 1 / 2 / 3 期），与 2026-11-30 完成的**工作区版本 v4.1（细节分档）**不是同一套编号；不要按基线目录名推断产品版本。
 
 **历史基线怎么取**：`v0.9` – `v4.1` 的十五组（多数十张；`v0.9` / `v1.2` / `v2.1` 是 SwiftShader 基线，`v2.2` 只有一张自查图，`v2.0` / `v2.3` / `v2.5` 从未归档）已于 2026-11-30 移出工作区与索引，`git` 历史里仍在，需要做跨版本对照时按 tag 检出：
 
@@ -142,12 +142,12 @@ git worktree remove /tmp/palace-v2.0
 node tools/stats.js            # markdown 表格，可直接贴进 README
 node tools/stats.js --json     # 机器可读（含 guided 块）
 node tools/stats.js --plaques  # 全部显式匾额，content-guide.md 不再维护手抄表
-node tools/search-check.js     # 111 条断言
+node tools/search-check.js     # 120 条断言
 ```
 
 改了 `info.js` / `palace.js` 的挂载后跑 `stats.js`，再同步 README 状态表（`check-docs.js` 会核对）。`--json` 的 `guided` 块统计导览 / 清单 / 被点名词条，数据来自 `js/data/tour.js` / `quests.js` / `eras.js`。
 
-`search-check.js` 的 111 条断言覆盖：拼音 / 分类 / 年代 / 组合过滤；正文检索、模糊音等价类、中文错字 / 拼音漏字 / 相邻换位、四级 score；**命中原因 `field` / `reason` 五类文案**（v3.2 E10）；导览站点不另写字幕、每站词条有正文可复述（v3.2 E8）；`py` / `pyi` 补齐与 `rel` 悬空；清单组 id、info key 不重复且有实体、`Quests.progress` 边界；朝代差异的年代 / 依据 / 双语；引导覆盖。断言直接 `require('../js/search.js')`，与 `ui.js` 共用 `GG.search.match` 和 `GG.search.reason`，**不要在测试里另写一套匹配逻辑**。改拼音、站点、清单、朝代或 `search.js` 后必跑，失败非零退出。
+`search-check.js` 的 120 条断言覆盖：拼音 / 分类 / 年代 / 组合过滤；正文检索、模糊音等价类、中文错字 / 拼音漏字 / 相邻换位、四级 score；全部词条用自身 py 可检索（2026-12 重复键事故回归）；**命中原因 `field` / `reason` 五类文案**（v3.2 E10）；导览站点不另写字幕、每站词条有正文可复述（v3.2 E8）；`py` / `pyi` 补齐与 `rel` 悬空；清单组 id、info key 不重复且有实体、`Quests.progress` 边界；朝代差异的年代 / 依据 / 双语；引导覆盖。断言直接 `require('../js/search.js')`，与 `ui.js` 共用 `GG.search.match` 和 `GG.search.reason`，**不要在测试里另写一套匹配逻辑**。改拼音、站点、清单、朝代或 `search.js` 后必跑，失败非零退出。
 
 ---
 
@@ -173,6 +173,7 @@ tools/probe.sh env      # E12：跨档边界权重单调、混合贴图对象不
 tools/probe.sh quality  # E14：高档 / 低配两档的有效值、阴影、粒子、LOD 阈值、envBlend
 tools/probe.sh quality 'q=quality=low%26weather=snow'   # 同上，走低配分支
 tools/probe.sh cinema  'q=cinema=0'   # 迟开画境 / HDR 后期 / 材质升级 / 原生回退 / 积雪着色 / 低配门控
+tools/probe.sh cinemaFallback 'q=cinema=0'   # 模拟浮点 RT 不可用：画境静默回退、材质不升级、界面复位
 tools/probe.sh deepLink 'q=start%3D1%26weather%3Dsnow%26era%3Dming%26quest%3D1%26labelgroup%3D%E4%B8%9C%E8%B7%AF'
                         # URL 状态回读（含 ?start=1）；q= 里的 & 必须编码成 %26
 node tools/file-check.js # file:// 直开模拟（非真人双击）
@@ -324,7 +325,7 @@ python3 tools/diff.py tools/baseline/v3.0 tools/.shots/r187-final --map /tmp/dif
 
 ```bash
 tools/verify.sh                # 静态档：node --check / 加载顺序 / stats / search-check / 文档数字 / vendor
-tools/verify.sh --browser      # 追加 pick / v24 / v25 / entry / cards / tour / deepLink / lod / detail / env / quality×2 / cinema + file:// 直开模拟 + rng-check
+tools/verify.sh --browser      # 追加 pick / v24 / v25 / entry / cards / tour / deepLink / lod / detail / env / quality×2 / cinema / cinemaFallback + file:// 直开模拟 + rng-check
 tools/verify.sh --visual       # 再追加十机位 RMSE、E12 定点序列（混合 + 硬切对照）、E14 低配十机位白屏检查
 tools/verify.sh --verbose      # 打印每项完整输出
 DIFF_PY=/tmp/venv-pillow/bin/python tools/verify.sh --visual   # pillow 只在临时 venv 里

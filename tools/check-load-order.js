@@ -2,8 +2,8 @@
 /* ============================================================
    加载顺序契约校验
 
-   index.html 的 31 个 <script src> 是运行时硬约束：后加载模块依赖
-   前面挂在 window.GG 上的对象，调换顺序会白屏。把 AGENTS.md 第四节
+   index.html 的 <script src> 数量与顺序是运行时硬约束：后加载模块依赖
+   前面挂在 window.GG 上的对象，调换顺序会白屏。把 AGENTS.md 第三节
    的顺序变成可执行断言，并防止新增 js/ 文件忘记挂进 index.html。
 
    用法：node tools/check-load-order.js

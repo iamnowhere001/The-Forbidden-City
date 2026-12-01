@@ -497,15 +497,22 @@
   };
 
   /**
-   * 阴影锚点：主循环每帧调用。只有位移超过 shadowAnchorEps 才重定向
-   * 阴影视锥并标记 needsUpdate——原地转动视角不重绘阴影。
+   * 阴影锚点：主循环每帧调用。先量化到 CONFIG.quality.shadowAnchorStep
+   * 网格，再按 shadowAnchorEps 判重——只在跨格时重定向阴影视锥并标记
+   * needsUpdate。不量化的话，平移 / 导览飞行 / 漫游期间锚点连续移动，
+   * 每帧都会重渲整张阴影图；原地旋转仍不重绘阴影。
    */
   Stage.prototype.setShadowAnchor = function (x, y, z) {
-    const eps = GG.CONFIG.quality.shadowAnchorEps;
+    const Q = GG.CONFIG.quality;
+    const step = Q.shadowAnchorStep || 64;
+    const qx = Math.round(x / step) * step;
+    const qy = Math.round(y / step) * step;
+    const qz = Math.round(z / step) * step;
+    const eps = Q.shadowAnchorEps;
     const a = this._shadowAnchor;
-    const dx = x - a.x, dy = y - a.y, dz = z - a.z;
+    const dx = qx - a.x, dy = qy - a.y, dz = qz - a.z;
     if (dx * dx + dy * dy + dz * dz < eps * eps) return;
-    a.set(x, y, z);
+    a.set(qx, qy, qz);
     if (this.sun) this.sun.target.position.copy(a);
     this.renderer.shadowMap.needsUpdate = true;
   };

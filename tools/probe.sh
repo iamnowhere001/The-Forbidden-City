@@ -50,7 +50,6 @@ for _ in $(seq 1 40); do
   sleep 0.2
 done
 
-rm -rf /tmp/palace-probe
 perl -e 'alarm shift; exec @ARGV' "$WATCHDOG" \
   "$CHROME" --headless=new --use-angle=metal --no-sandbox \
   --hide-scrollbars --force-device-scale-factor=1 \

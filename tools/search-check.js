@@ -50,6 +50,33 @@ for (const [q, expect] of [['taihe', '太和殿'], ['thd', '太和殿'], ['太�
   check(`"${q}" 命中 ${expect}`, hit, '未命中');
 }
 
+/* 2026-12 审查回归：词条自身拼音必须能检索到自己；斋宫键碰撞修复后，
+   宫内斋宫与天坛斋宫是两条独立词条，拼音检索互不吞并。 */
+const pyMiss = Object.entries(INFO).filter(([, v]) => !v.py || !run(String(v.py)).includes(v));
+check('全部词条用自身 py 可检索', pyMiss.length === 0, pyMiss.map(([k]) => k).join(','));
+check('"yudetang" 命中 浴德堂', run('yudetang').some((x) => x.name === '浴德堂'), '未命中');
+check('"tiantanzhaigong" 命中 天坛斋宫', run('tiantanzhaigong').some((x) => x.name === '天坛斋宫'), '未命中');
+check('"zhaigong" 同时命中斋宫与天坛斋宫',
+  ['斋宫', '天坛斋宫'].every((n) => run('zhaigong').some((x) => x.name === n)),
+  run('zhaigong').map((x) => x.name).join(','));
+
+/* 首字母撞车是拼音本身的同音问题（xhm / dam 等），不是数据错误：
+   断言撞车时检索一次返回全部同首字母词条，由名字消歧。 */
+for (const [q, names] of [
+  ['xhm', ['西华门', '协和门', '熙和门']],
+  ['dam', ['地安门', '东安门']],
+  ['yxd', ['养心殿', '养性殿']],
+  ['yhg', ['延晖阁', '永和宫']]
+]) {
+  check(`首字母 "${q}" 同时命中 ${names.join(' / ')}`,
+    names.every((n) => run(q).some((x) => x.name === n)),
+    run(q).map((x) => x.name).join(','));
+}
+
+/* 2026-12 审查：rel 不允许孤岛（区域词条也要链到院内建筑） */
+const islands = Object.entries(INFO).filter(([, v]) => !(v.rel || []).length).map(([k]) => k);
+check('全部词条都有 rel（无孤岛）', islands.length === 0, islands.join(','));
+
 console.log('\n分类过滤');
 const CATS = ['前朝', '后寝', '东路', '西路', '城防', '宫外'];
 for (const c of CATS) {

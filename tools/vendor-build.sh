@@ -153,7 +153,7 @@ c.verifiedAt = new Date().toISOString().slice(0, 10);
 fs.writeFileSync(p, JSON.stringify(c, null, 2) + '\n');
 NODE
   echo "  已替换 $(cfg output)，vendor.json 已更新"
-  echo "  必做：十机位截图回归 + 重测 LEGACY_RNG_LEAD（docs/dev-tooling.md 第十节）+ 更新 CHANGELOG"
+  echo "  必做：十机位截图回归 + 重测 LEGACY_RNG_LEAD（docs/dev-tooling.md 第八节）+ 更新 CHANGELOG"
 else
   echo "  dry-run：没有改动任何仓库文件。确认无误后加 --apply。"
 fi

@@ -90,8 +90,8 @@
         title: { zh: '两翼与内廷门殿', en: 'Wings & Inner Gates' },
         short: { zh: '两翼', en: 'Wings' },
         hint: {
-          zh: '三大殿两翼的崇楼，以及后三宫之间的门户与小殿。',
-          en: 'The flanking towers of the three great halls, and the small gates and halls of the Inner Court.'
+          zh: '三大殿两翼的崇楼，后三宫之间的门户与小殿，以及东路的斋宫。',
+          en: 'The flanking towers of the three great halls, the small gates and halls of the Inner Court, and the Palace of Abstinence on the east.'
         },
         done: {
           zh: '两翼与内廷门殿都到过了',
@@ -99,7 +99,8 @@
         },
         items: [
           'tirenge', 'hongyige', 'xiehemen', 'xihemen',
-          'kunningmen', 'jingyunmen', 'longzongmen', 'zhaorendian', 'hongdedian'
+          'kunningmen', 'jingyunmen', 'longzongmen', 'zhaorendian', 'hongdedian',
+          'zhaigong'
         ]
       },
       {
@@ -125,15 +126,15 @@
         title: { zh: '散点拾遗', en: 'Outlying Corners' },
         short: { zh: '拾遗', en: 'Corners' },
         hint: {
-          zh: '外城偏门、斋宫，还有几处容易错过的院落与书斋。',
-          en: 'Outer-city side gates, the fasting palace, and a few easily missed courtyards and studies.'
+          zh: '外城偏门、天坛祈年殿与斋宫，还有几处容易错过的院落与书斋。',
+          en: 'Outer-city side gates, the Hall of Prayer and the fasting palace at the Temple of Heaven, plus a few easily missed courtyards and studies.'
         },
         done: {
           zh: '散点都看过了',
           en: 'All the outlying corners visited'
         },
         items: [
-          'zhaigong', 'yongdingmen', 'dianmen', 'donganmen', 'xianmen',
+          'tiantanzhaigong', 'qiniandian', 'yongdingmen', 'dianmen', 'donganmen', 'xianmen',
           'zuoanmen', 'youanmen', 'guangqumen', 'guanganmen',
           'zhuijingdian', 'shangsiyuan', 'juanqinzhai'
         ]

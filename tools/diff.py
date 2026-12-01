@@ -79,8 +79,16 @@ def main():
     if args.map_dir:
         os.makedirs(args.map_dir, exist_ok=True)
 
-    names = sorted(set(os.listdir(args.baseline)) & set(os.listdir(args.candidate)))
-    names = [n for n in names if n.lower().endswith(".png")]
+    names = sorted(n for n in os.listdir(args.baseline) if n.lower().endswith(".png"))
+    cand = set(n for n in os.listdir(args.candidate) if n.lower().endswith(".png"))
+    # 缺图不许静默跳过：十机位基线里少一张就意味着该机位没拍成
+    missing = [n for n in names if n not in cand]
+    if missing:
+        print("候选目录缺图：" + ", ".join(missing), file=sys.stderr)
+        return 1
+    extra = sorted(cand - set(names))
+    if extra:
+        print("提示：候选目录多出图（忽略）：" + ", ".join(extra))
     if not names:
         print("没有可对比的 png", file=sys.stderr)
         return 2

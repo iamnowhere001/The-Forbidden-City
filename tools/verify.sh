@@ -134,6 +134,7 @@ if [ "$BROWSER" = "1" ]; then
     run_probe "分档预设 · 高档（E14）" quality '' 'QUALITY 结果：'
     run_probe "分档预设 · 低配（E14）" quality 'q=quality=low%26weather=snow' 'QUALITY 结果：'
     run_probe "电影画境与积雪着色" cinema 'q=cinema=0' 'CINEMA 结果：'
+    run_probe "画境回退（浮点 RT 不可用）" cinemaFallback 'q=cinema=0' 'CINEMAFALLBACK 结果：'
     run "file:// 直开模拟（E6）"   node tools/file-check.js
     # v3.5 C8：布局期几何创建顺序一变，?seed=1 的随机流就整体错位，
     # 十机位只会告诉你「RMSE 超阈值」。这一步把 14 个 __mark 检查点的

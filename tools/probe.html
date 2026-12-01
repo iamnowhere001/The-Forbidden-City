@@ -223,8 +223,10 @@ const CASES = {
     ck('分组切换到前朝', d.labels.group === '前朝');
     ck('非本组标签移出 Tab 顺序',
       d.labels.items.filter((L) => L.cat !== '前朝').every((L) => L.el.tabIndex === -1));
-    ck('本组标签仍在 Tab 顺序',
-      d.labels.items.filter((L) => L.cat === '前朝').every((L) => L.el.tabIndex === 0));
+    ck('本组可见标签仍在 Tab 顺序',
+      d.labels.items.filter((L) => L.cat === '前朝' && L.visible).every((L) => L.el.tabIndex === 0));
+    ck('本组但被距离/避让剔除的标签也不可聚焦',
+      d.labels.items.filter((L) => L.cat === '前朝' && !L.visible).every((L) => L.el.tabIndex === -1));
     ck('分组按钮文字同步',
       doc.getElementById('btn-label-group').textContent.includes('前朝'));
     w.dispatchEvent(new w.KeyboardEvent('keydown', { key: ']', bubbles: true }));
@@ -260,6 +262,67 @@ const CASES = {
       alt.textContent.slice(0, 110));
     ck('canvas 关联到摘要',
       doc.getElementById('scene').getAttribute('aria-describedby') === 'scene-alt');
+
+    /* ---- 2026-12 审查回归：键盘豁免 / 标注开关 / 焦点顺序 ---- */
+    const rotBtn = doc.getElementById('btn-rotate');
+    rotBtn.focus();
+    const rotBefore = d.orbit.autoRotate;
+    rotBtn.dispatchEvent(new w.KeyboardEvent('keydown', { key: ' ', bubbles: true }));
+    ck('按钮上的空格不再劫持全局快捷键', d.orbit.autoRotate === rotBefore,
+      'autoRotate=' + d.orbit.autoRotate);
+    const qBtn = doc.getElementById('btn-quests');
+    qBtn.focus();
+    const qBefore = doc.body.classList.contains('quests-on');
+    qBtn.dispatchEvent(new w.KeyboardEvent('keydown', { key: 'q', bubbles: true }));
+    ck('按钮上的字母键不再劫持全局快捷键',
+      doc.body.classList.contains('quests-on') === qBefore);
+    qBtn.blur();
+
+    const lb = doc.getElementById('btn-labels');
+    ck('标注按钮初始文案为隐藏', /隐藏标注|Hide labels/.test(lb.title) &&
+      lb.getAttribute('aria-pressed') === 'false', lb.title);
+    lb.click();
+    ck('标注按钮进入隐藏态', doc.body.classList.contains('hide-labels') &&
+      lb.getAttribute('aria-pressed') === 'true' &&
+      /显示标注|Show labels/.test(lb.title), lb.title);
+    ck('隐藏态标签整块 display:none',
+      w.getComputedStyle(doc.getElementById('labels')).display === 'none');
+    lb.click();
+    ck('再按恢复当前分组的标注', !doc.body.classList.contains('hide-labels') &&
+      lb.getAttribute('aria-pressed') === 'false');
+
+    d.labels.update();
+    ck('不可见标签不在 Tab 顺序',
+      d.labels.items.filter((L) => !L.visible).every((L) => L.el.tabIndex === -1));
+
+    const someInfo = d.registry.find((x) => x.userData.info && x.userData.info.name)
+      .userData.info;
+    d.ui.show(someInfo);
+    ck('打开的信息卡可见',
+      w.getComputedStyle(doc.getElementById('info')).visibility === 'visible');
+    d.ui.hide();
+    /* 关卡的淡出带 0.42s 延迟；虚拟时钟下过渡推进不可靠，
+       这里停掉过渡直接读终态，避免假失败 */
+    const infoEl = doc.getElementById('info');
+    infoEl.style.transition = 'none';
+    void infoEl.offsetWidth;
+    ck('关闭的信息卡移出焦点与读屏树',
+      w.getComputedStyle(infoEl).visibility === 'hidden');
+    infoEl.style.transition = '';
+
+    const sb = doc.getElementById('sidebar');
+    doc.getElementById('panel-toggle').click();
+    sb.style.transition = 'none';
+    void sb.offsetWidth;
+    ck('收起的侧栏移出焦点与读屏树',
+      w.getComputedStyle(sb).visibility === 'hidden');
+    sb.style.transition = '';
+    doc.getElementById('panel-toggle').click();
+    sb.style.transition = 'none';
+    void sb.offsetWidth;
+    ck('展开的侧栏恢复可见', w.getComputedStyle(sb).visibility === 'visible');
+    sb.style.transition = '';
+
     ck('无脚本异常', (w.GG.errors || []).length === 0, (w.GG.errors || []).join(' | '));
     log('V25 结果：' + pass + ' 通过 / ' + fail + ' 失败');
   },
@@ -409,6 +472,32 @@ const CASES = {
       ck(name + '：互链带语义标签与 aria',
         rels.length === 0 || rels.every((b) => b.dataset.tag &&
           b.querySelector('.rel-tag') && b.getAttribute('aria-label')));
+    }
+    /* 2026-12 审查 P0-1 回归：词条键重复曾让宫内斋宫挂上天坛斋宫的卡。
+       断言挂载实体的词条完整性，以及同名建筑各有各的卡。 */
+    const regs = d.registry.filter((r) => r.userData && r.userData.info && r.userData.info.name);
+    const badMeta = regs.filter((r) => {
+      const info = r.userData.info;
+      return !info.py || !w.GG.search.match(info, String(info.py).toLowerCase(), null, null);
+    });
+    ck('挂载实体词条均带拼音且可检索', badMeta.length === 0,
+      badMeta.slice(0, 3).map((r) => r.userData.info.name).join('、'));
+    const zg = regs.find((r) => r.userData.info.name === '斋宫' && r.userData.info.cat === '东路');
+    const zgt = regs.find((r) => r.userData.info.name === '天坛斋宫');
+    ck('宫内斋宫独立成条', !!zg);
+    ck('天坛斋宫独立成条', !!zgt);
+    if (zg) {
+      d.ui.show(zg.userData.info);
+      ck('宫内斋宫卡片名 = 实体名',
+        doc.getElementById('info-name').textContent === '斋宫',
+        doc.getElementById('info-name').textContent);
+      ck('宫内斋宫可被拼音检索', !!w.GG.search.match(zg.userData.info, 'zhaigong', null, null));
+    }
+    if (zgt) {
+      d.ui.show(zgt.userData.info);
+      ck('天坛斋宫卡片名 = 实体名',
+        doc.getElementById('info-name').textContent === '天坛斋宫',
+        doc.getElementById('info-name').textContent);
     }
     const capBefore = doc.querySelector('.fact-cap').textContent;
     const ariaBefore = doc.querySelector('.info-diagram').getAttribute('aria-label');
@@ -674,6 +763,37 @@ const CASES = {
     log('CINEMA 结果：' + pass + ' 通过 / ' + fail + ' 失败');
   },
 
+  /* 2026-12 审查 P0-2 回归：浮点 HDR 目标不可用时，ensure() 的 catch
+     不能因 this 指向 window 而二次抛错（错误浮层遮屏）。failed 标记
+     一旦置位本页不再有画境，所以必须与正常画境探针分 case 跑。 */
+  async cinemaFallback(w) {
+    const d = w.__dbg, C = w.GG.Cinematic, doc = w.document;
+    const gl = d.stage.renderer.getContext();
+    let pass = 0, fail = 0;
+    const ck = (name, cond, extra) => {
+      cond ? pass++ : fail++;
+      log((cond ? '  ok   ' : '  FAIL ') + name + (extra ? '  ' + extra : ''));
+    };
+    ck('起始为原生渲染', !C.enabled);
+    const ext = d.stage.renderer.extensions;
+    const orig = ext.has.bind(ext);
+    ext.has = (name) => (name === 'EXT_color_buffer_float' ? false : orig(name));
+    let threw = null;
+    try { C.set(true); } catch (e) { threw = e; }
+    ext.has = orig;
+    ck('HDR 不可用时静默回退', !threw, threw && threw.message);
+    ck('回退后画境保持关闭', !C.enabled);
+    ck('回退时界面状态复位',
+      doc.getElementById('btn-cinema').getAttribute('aria-pressed') === 'false' &&
+      !doc.body.classList.contains('cinema-on'));
+    ck('回退后材质保持原生', !w.GG.build.MAT.tile.isMeshPhysicalMaterial);
+    ck('回退后统计恢复单 pass', d.stage.renderer.info.autoReset === true);
+    d.stage.render();
+    ck('回退路径渲染无 WebGL 错误', gl.getError() === 0);
+    ck('无脚本异常', (w.GG.errors || []).length === 0, (w.GG.errors || []).join(' | '));
+    log('CINEMAFALLBACK 结果：' + pass + ' 通过 / ' + fail + ' 失败');
+  },
+
   /* 远景 LOD：块数、等级代理、切换后的 farBlocks 与 draw call */
   async lod(w) {
     const d = w.__dbg;
@@ -759,6 +879,10 @@ const CASES = {
     log('overview hidden=' + S.hidden + ' calls=' + ov);
     ck('全景收起碎件 > 1500', S.hidden > 1500, String(S.hidden));
     ck('全景 draw call ≤ 1700', ov <= 1700, String(ov));
+    /* v4.2（M3）：第二档启用后，100–500 顶点的中件在 2000 m 外也收起 */
+    const st2 = S.state();
+    ck('全景第二档生效（中件收起）', st2.midAll > 0 && st2.level2 > 0,
+      'midAll=' + st2.midAll + ' level2=' + st2.level2);
 
     /* 近景：镜头对着的太和殿必须全细节（视野尽头的远景仍会收起，属正常） */
     const taihe = d.registry.find((x) => (x.userData.info || {}).name === '太和殿');

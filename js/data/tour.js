@@ -68,6 +68,9 @@
             target: '承乾宫', dwell: 9000,
           },
           {
+            target: '钟粹宫', dwell: 8000,
+          },
+          {
             target: '延禧宫', dwell: 9000,
           },
           {
@@ -84,6 +87,9 @@
           },
           {
             target: '储秀宫', dwell: 10000,
+          },
+          {
+            target: '启祥宫', dwell: 8000,
           },
           {
             target: '长春宫', dwell: 9000,
@@ -223,10 +229,16 @@
             target: '天坛', dwell: 10000,
           },
           {
+            target: '祈年殿', dwell: 10000,
+          },
+          {
             target: '圜丘', dwell: 9000,
           },
           {
             target: '皇穹宇', dwell: 8000,
+          },
+          {
+            target: '天坛斋宫', dwell: 8000,
           },
           {
             target: '先农坛', dwell: 9000,

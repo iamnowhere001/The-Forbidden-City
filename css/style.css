@@ -160,7 +160,9 @@ canvas#scene {
 #sidebar.collapsed {
   transform: translateX(-216px);
   opacity: 0;
+  visibility: hidden;
   pointer-events: none;
+  transition: transform 0.35s ease, opacity 0.35s ease, visibility 0s linear 0.35s;
 }
 #sidebar .cap {
   display: flex;
@@ -572,8 +574,11 @@ body.hide-ui #info {
   padding: 26px 26px 24px;
   transform: translate(28px, -50%);
   opacity: 0;
+  visibility: hidden;               /* 关闭时移出 Tab 顺序与读屏树，不只是看不见 */
   pointer-events: none;
-  transition: all 0.42s cubic-bezier(0.22, 1, 0.36, 1);
+  transition: transform 0.42s cubic-bezier(0.22, 1, 0.36, 1),
+              opacity 0.42s cubic-bezier(0.22, 1, 0.36, 1),
+              visibility 0s linear 0.42s;
   backdrop-filter: blur(14px);
   -webkit-backdrop-filter: blur(14px);
   box-shadow: 0 24px 70px rgba(0, 0, 0, 0.62);
@@ -583,7 +588,11 @@ body.hide-ui #info {
 #info.open {
   transform: translate(0, -50%);
   opacity: 1;
+  visibility: visible;
   pointer-events: auto;
+  transition: transform 0.42s cubic-bezier(0.22, 1, 0.36, 1),
+              opacity 0.42s cubic-bezier(0.22, 1, 0.36, 1),
+              visibility 0s;
 }
 #info-close {
   position: absolute;
@@ -1458,10 +1467,15 @@ body.hide-labels #labels { display: none; }
     border-right: 1px solid var(--gold-line);
     box-shadow: 18px 0 48px rgba(0, 0, 0, 0.45);
     transform: translateX(calc(-100% - 20px));
-    transition: transform 0.28s cubic-bezier(0.4, 0, 0.2, 1);
+    transition: transform 0.28s cubic-bezier(0.4, 0, 0.2, 1), visibility 0s linear 0.28s;
+    visibility: hidden;               /* 抽屉收起时同样移出 Tab 顺序 */
     z-index: 40;
   }
-  body.sb-open #sidebar { transform: translateX(0); }
+  body.sb-open #sidebar {
+    transform: translateX(0);
+    visibility: visible;
+    transition: transform 0.28s cubic-bezier(0.4, 0, 0.2, 1);
+  }
   #sidebar.collapsed { transform: translateX(calc(-100% - 20px)); }
   body.sb-open #scrim {
     opacity: 1;

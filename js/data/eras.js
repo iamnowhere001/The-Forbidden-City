@@ -160,6 +160,118 @@
           zh: '依据：本场景「军机处」词条所载雍正七年设立；明代部分为制度背景说明，场景未做增删。',
           en: 'Basis: the site’s Junjichu entry (founded 1729); the Ming note is institutional background only.'
         }
+      },
+      {
+        key: 'yangxindian',
+        era: { zh: '明嘉靖年间建／清雍正起为寝宫与理政中心', en: 'Built in the Jiajing reign / residence and seat of government from 1723' },
+        ming: {
+          zh: '乾清宫西侧的附属院落，皇帝日常起居仍以中轴上的乾清宫为主。',
+          en: 'A side compound west of Qianqinggong; the emperor’s daily life centred on the axis.'
+        },
+        qing: {
+          zh: '雍正帝由乾清宫移居于此，此后八位皇帝沿袭，寝宫与理政中心随之西移。',
+          en: 'From Yongzheng the emperors lived here; the court’s working centre shifted west with them.'
+        },
+        source: {
+          zh: '依据：本场景「养心殿」词条所载雍正移居与八位皇帝沿袭。',
+          en: 'Basis: the site’s Yangxindian entry on the Yongzheng move and eight succeeding emperors.'
+        }
+      },
+      {
+        key: 'taihedian',
+        era: { zh: '明永乐十八年（1420）建奉天殿／清顺治二年（1645）改称太和殿', en: 'Built 1420 as Fengtian Hall / renamed 1645' },
+        ming: {
+          zh: '称奉天殿，取「奉天承运」之意，是明代大朝会与登极典礼的正殿。',
+          en: 'Named Fengtiandian (“Receiving Heaven’s Mandate”), the Ming throne hall.'
+        },
+        qing: {
+          zh: '改称太和殿；现存殿身为康熙三十四年（1695）重建，形制沿用至今。',
+          en: 'Renamed Taihedian; the present hall was rebuilt in 1695 and keeps its Qing form.'
+        },
+        source: {
+          zh: '依据：本场景「太和殿」词条的康熙重建年代与明清殿名沿革的通行记载。',
+          en: 'Basis: the site’s Taihedian entry (1695 rebuilding) and commonly recorded Ming–Qing renaming.'
+        }
+      },
+      {
+        key: 'zhonghedian',
+        era: { zh: '明永乐十八年（1420）建华盖殿／明嘉靖与清顺治两次改名', en: 'Built 1420 as Huagai Hall / renamed twice' },
+        ming: {
+          zh: '初名华盖殿，嘉靖年间改称中极殿，为三大殿中的方殿。',
+          en: 'First Huagaidian, renamed Zhongjidian in the Jiajing reign.'
+        },
+        qing: {
+          zh: '改称中和殿，皇帝赴太和殿大典前在此小憩、接受执事官员行礼。',
+          en: 'Renamed Zhonghedian; the emperor rested here before great ceremonies.'
+        },
+        source: {
+          zh: '依据：殿名沿革按通行记载；用途见本场景「中和殿」词条。',
+          en: 'Basis: commonly recorded renamings; usage from the site’s Zhonghedian entry.'
+        }
+      },
+      {
+        key: 'jiaotaidian',
+        era: { zh: '明嘉靖年间建／清乾隆朝钦定二十五宝', en: 'Built in the Jiajing reign / twenty-five seals codified under Qianlong' },
+        ming: {
+          zh: '内廷中轴上的小殿，与后妃居所相连，专门用途的记载较少。',
+          en: 'A small hall on the inner axis; its dedicated use is sparsely recorded.'
+        },
+        qing: {
+          zh: '成为存放二十五方皇帝御宝之所，皇后亦在此接受朝贺，象征皇权法统。',
+          en: 'Housed the twenty-five imperial seals; empresses received congratulations here.'
+        },
+        source: {
+          zh: '依据：本场景「交泰殿」词条所载二十五宝与朝贺；明代表述从简。',
+          en: 'Basis: the site’s Jiaotaidian entry on the seals and congratulations.'
+        }
+      },
+      {
+        key: 'ningshougong',
+        era: { zh: '明永乐十八年（1420）建仁寿宫／清康熙二十八年（1689）改建宁寿宫／清乾隆三十七年（1772）扩为太上皇宫殿区', en: '1420 Renshou Palace / 1689 Ningshou Palace / 1772 retired-emperor precinct' },
+        ming: {
+          zh: '明代为仁寿宫等太后、太妃居所，属东路北端的宫院群。',
+          en: 'Ming dowager residences such as Renshougong at the north of the east route.'
+        },
+        qing: {
+          zh: '康熙改建为宁寿宫；乾隆三十七年扩为太上皇宫殿区，皇极殿、养性殿、乐寿堂与花园次第而成。',
+          en: 'Rebuilt under Kangxi and expanded in 1772 into the retired emperor’s precinct.'
+        },
+        source: {
+          zh: '依据：本场景「宁寿宫」「皇极殿」词条的清代沿革；明代仁寿宫为通行沿革。',
+          en: 'Basis: the site’s Ningshougong and Huangjidian entries; the Ming Renshougong is commonly recorded.'
+        }
+      },
+      {
+        key: 'tiantan',
+        era: { zh: '明永乐十八年（1420）建天地坛／明嘉靖九年（1530）分祀／清乾隆十九年（1754）定型', en: '1420 Altar of Heaven and Earth / 1530 separate sacrifices / final form 1754' },
+        ming: {
+          zh: '初为合祀天地的天地坛；嘉靖九年分祀天地，另建圜丘，形成南郊祭天祈谷两组祭坛。',
+          en: 'Originally a combined altar; in 1530 Heaven and Earth were worshipped separately.'
+        },
+        qing: {
+          zh: '乾隆十四至十九年（1749—1754）大修：圜丘改艾叶青石，祈年殿三色瓦统一为蓝琉璃，坛域格局定型。',
+          en: 'The 1749–1754 overhaul fixed the present layout and blue-glazed roofs.'
+        },
+        source: {
+          zh: '依据：本场景「天坛」「祈年殿」「圜丘」词条与 docs/tiantan.md 的乾隆十九年格局说明。',
+          en: 'Basis: the site’s Tiantan, Qiniandian and Huanqiu entries and docs/tiantan.md.'
+        }
+      },
+      {
+        key: 'dianmen',
+        era: { zh: '明永乐十八年（1420）建／清顺治年间改称', en: 'Built 1420 / renamed in the Shunzhi reign' },
+        ming: {
+          zh: '称北安门，是皇城北面的正门。',
+          en: 'Named Bei’anmen, the northern gate of the Imperial City.'
+        },
+        qing: {
+          zh: '改称地安门，俗称后门；帝后赴地坛祭祀、皇帝北巡多由此出。',
+          en: 'Renamed Di’anmen (“Back Gate”), used for sacrifices at the Altar of Earth.'
+        },
+        source: {
+          zh: '依据：本场景「地安门」词条与皇城北门改名的通行记载。',
+          en: 'Basis: the site’s Di’anmen entry and commonly recorded renaming.'
+        }
       }
     ]
   };

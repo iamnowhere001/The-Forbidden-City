@@ -1160,7 +1160,7 @@
     scene.add(g);
     g.userData.labelY = 24;
     g.userData.pickRadius = 95;
-    marks.push(g, 'zhaigong', 24, 95);
+    marks.push(g, 'tiantanzhaigong', 24, 95);
   }
 
   /* ============================================================

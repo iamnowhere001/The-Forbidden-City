@@ -1631,14 +1631,13 @@
     rm.receiveShadow = true;
     group.add(rm);
 
-    // 山墙
-    for (const sx of [-1, 1]) {
-      const g = G.gableGeometry({ hw, hd, topX: hw, h: cfg.roofH || D * 0.62, curv: 1.35, vCut: 0 });
-      const gm = new THREE.Mesh(g, M.wall);
-      gm.position.set(0, bot + H, 0);
-      group.add(gm);
-      break;
-    }
+    // 山墙（gableGeometry 内部一次生成两侧，不要再套 ±x 循环）
+    const gm = new THREE.Mesh(
+      G.gableGeometry({ hw, hd, topX: hw, h: cfg.roofH || D * 0.62, curv: 1.35, vCut: 0 }),
+      M.wall
+    );
+    gm.position.set(0, bot + H, 0);
+    group.add(gm);
 
     // 正脊
     const ridge = new THREE.Mesh(new THREE.BoxGeometry(L + 3.2, 0.55, 0.7), cfg.ridgeMat || M.ridge);

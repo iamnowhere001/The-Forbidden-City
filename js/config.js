@@ -24,9 +24,13 @@
       shadowBias: -0.0004,
       shadowNormalBias: 0.05,
       /* 阴影锚点：阴影视锥跟随注视点平移，同样大的阴影图覆盖可视区域，
-         远景建筑才有影；偏移超过 anchorEps 米才重定向 */
+         远景建筑才有影；偏移超过 anchorEps 米才重定向。
+         v4.2（M3）：锚点先量化到 shadowAnchorStep 网格再比 eps——
+         连续跟随在平移 / 飞行 / 漫游时每帧都会触发整张阴影图重渲，
+         eps 只挡得住在原地旋转。量化为 64 m 后只在跨格时更新。 */
       shadowDistance: 760,
       shadowAnchorEps: 60,
+      shadowAnchorStep: 64,
       /* v3.3 E14：分档预设。high 沿用上面的默认值（空对象 = 不覆盖），
          low 只列不同的项。?quality=high|low 强制；未指定时 Stage 检测
          软渲染自动落 low。各模块一律通过 GG.quality.get() 读有效值。 */
@@ -162,7 +166,10 @@
     detail: {
       enabled: true,
       nearAll: 1000,
-      midAll: 0,
+      /* v4.2（M3）：启用第二档。100–500 顶点的中件（栏杆、斗拱、
+         门窗条带）在 2000 m 外同样不足一像素；实测结构 RMSE 0.719%，
+         低于 2% 阈值。近景与 1000–2000 m 的中景不受影响。 */
+      midAll: 2000,
       hysteresis: 90,
       tinyVerts: 100,
       midVerts: 500

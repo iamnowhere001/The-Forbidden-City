@@ -694,6 +694,7 @@
     if (labels) labels.build(registry);
     if (tour) tour.refresh();
     syncLangButton();
+    syncLabelsBtn();
     syncLabelGroupBtn();
     syncCanvasAltLabel();
     if (GG.Cinematic) GG.Cinematic.syncUI();
@@ -706,6 +707,20 @@
     b.textContent = en ? '中' : 'EN';
     b.title = en ? '切换到中文' : '切换到英文';
     b.setAttribute('aria-label', b.title);
+  }
+
+  /* 标注开关只管「隐藏 / 恢复当前分组的标注」，与分组按钮分工不同；
+     旧实现同时 toggle show-all 与 hide-labels，后者 display:none 必胜，
+     结果是按一下全部隐藏、「显示全部」态永不可达。 */
+  function syncLabelsBtn() {
+    const b = document.getElementById('btn-labels');
+    if (!b) return;
+    const hidden = document.body.classList.contains('hide-labels');
+    const text = hidden ? GG.i18n.t('显示标注', 'Show labels') : GG.i18n.t('隐藏标注', 'Hide labels');
+    b.classList.toggle('active', hidden);
+    b.setAttribute('aria-pressed', String(hidden));
+    b.title = text;
+    b.setAttribute('aria-label', text);
   }
 
   /* ============================================================
@@ -809,13 +824,11 @@
     });
 
     const labelsBtn = document.getElementById('btn-labels');
-    labelsBtn.setAttribute('aria-pressed', 'false');
-    labelsBtn.addEventListener('click', (e) => {
-      dom.labels.classList.toggle('show-all');
+    labelsBtn.addEventListener('click', () => {
       document.body.classList.toggle('hide-labels');
-      const on = e.currentTarget.classList.toggle('active');
-      e.currentTarget.setAttribute('aria-pressed', String(on));
+      syncLabelsBtn();
     });
+    syncLabelsBtn();
     document.getElementById('btn-label-group').addEventListener('click', () => cycleLabelGroup(1));
 
     /* 探索 / 朝代对比共用左侧栏位置，同一时刻只开一个 */
@@ -864,6 +877,14 @@
 
       const tag = (e.target && e.target.tagName) || '';
       if (tag === 'INPUT' || tag === 'TEXTAREA') return;
+
+      /* 焦点在按钮 / 下拉 / 自绘按钮上时，空格与字母键让给控件本身：
+         全局处理会 preventDefault，键盘用户就无法用空格激活按钮
+         （Enter 是浏览器原生行为，不受影响）。 */
+      if (tag === 'BUTTON' || tag === 'SELECT' ||
+          (e.target.closest && e.target.closest('[role="button"]'))) {
+        if (k === ' ' || /^[a-zA-Z]$/.test(k)) return;
+      }
 
       /* 导览进行中，方向键与空格交给导览 */
       if (tour.active) {

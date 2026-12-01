@@ -26,7 +26,7 @@ trap cleanup EXIT
 PKG="$STAGE/$NAME"
 mkdir -p "$PKG"
 
-cp index.html README.md CHANGELOG.md "$PKG/"
+cp index.html favicon.svg README.md CHANGELOG.md "$PKG/"
 cp -R css js docs "$PKG/"
 cp tools/three-banner.txt "$PKG/THIRD-PARTY-NOTICES.txt"
 

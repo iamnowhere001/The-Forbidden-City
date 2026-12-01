@@ -1306,7 +1306,7 @@
       });
       // 武英殿后：浴德堂 + 南薰殿
       HALL({
-        x: -186, z: 222, info: INFO.nudetang, plaque: '浴德堂',
+        x: -186, z: 222, info: INFO.yudetang, plaque: '浴德堂',
         w: 18, d: 12, h: 6.5, roofH: 5, style: 'xieshan',
         tiers: 1, tierH: 1.2, eave: 1.6
       });

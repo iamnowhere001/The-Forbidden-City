@@ -53,6 +53,38 @@ for (const m of tiantanSrc.matchAll(/marks\.push\([^,]+,\s*'([A-Za-z0-9_]+)'/g))
 const unmounted = infoKeys.filter((k) => !usedKeys.has(k));
 const dangling = [...usedKeys].filter((k) => !(k in INFO));
 
+/* ---------- 2b. 重复键与匾额/名称一致性（2026-12-01 审查 P0-1） ----------
+   INFO 是对象字面量，重复键会被后一个静默覆盖——require 读出来的是合法对象，
+   这里改扫源码。2026-12 事故：宫内斋宫与天坛斋宫同键，后者覆盖前者，
+   字面 105 条 / 运行时 104 条，所有断言全绿却挂错卡。
+   第二条不变量：布局源里同一行的 info 与 plaque 字面量必须同名
+   （`plaque: sx > 0 ? …` 这类分支 plaque 不做静态比对，留给运行时探针）。 */
+const infoSrc = read('js/data/info.js');
+const keyLines = {};
+const duplicateKeys = [];
+for (const [i, line] of infoSrc.split('\n').entries()) {
+  const m = line.match(/^    ([A-Za-z0-9_]+): \{/);
+  if (!m) continue;
+  if (keyLines[m[1]] != null) duplicateKeys.push(`${m[1]}（第 ${keyLines[m[1]]}、${i + 1} 行）`);
+  else keyLines[m[1]] = i + 1;
+}
+const plaqueMismatch = [];
+/* 刻意不同名：词条以庙名立条、匾额挂在正殿（太庙正殿称享殿）。 */
+const PLAQUE_NAME_OK = new Set(['享殿=太庙']);
+for (const line of palaceSrc.split('\n')) {
+  const im = line.match(/info:\s*INFO\.([A-Za-z0-9_]+)/);
+  if (!im) continue;
+  const pm = line.match(/plaque:\s*(.+)$/);
+  if (!pm || /^\(cfg\./.test(pm[1]) || /\?/.test(pm[1])) continue;
+  const info = INFO[im[1]];
+  if (!info || !info.name) continue;
+  for (const lit of [...pm[1].matchAll(/'([^']*)'/g)].map((x) => x[1]).filter(Boolean)) {
+    if (lit !== info.name && !PLAQUE_NAME_OK.has(`${lit}=${info.name}`)) {
+      plaqueMismatch.push(`${lit} ≠ ${info.name}（INFO.${im[1]}）`);
+    }
+  }
+}
+
 /* ---------- 3. 匾额 ---------- */
 /*
    六宫 12 院：eastSix / westSix 各 6 项，正殿匾额由 cfg.info.name
@@ -134,6 +166,8 @@ const data = {
   readDenominator: usedKeys.size,
   unmounted,
   dangling,
+  duplicateKeys,
+  plaqueMismatch,
   plaques: {
     explicit: explicitPlaques.length,
     auto: autoDefs ? AUTO_PLAQUES : 0,
@@ -176,4 +210,12 @@ if (process.argv.includes('--json')) {
     console.error(`警告：palace.js 引用了 INFO 中不存在的键：${dangling.join(', ')}`);
     process.exitCode = 1;
   }
+}
+if (duplicateKeys.length) {
+  console.error(`错误：info.js 有重复键（后定义覆盖先定义）：${duplicateKeys.join('；')}`);
+  process.exitCode = 1;
+}
+if (plaqueMismatch.length) {
+  console.error(`错误：匾额字面量与词条名不一致：${plaqueMismatch.join('；')}`);
+  process.exitCode = 1;
 }

@@ -126,7 +126,7 @@ tools/probe.sh env            # 环境贴图跨档混合的连续性（§E12，�
 tools/probe.sh quality        # 分档预设高 / 低两档（低配传 q=quality=low%26weather=snow）
 tools/probe.sh deepLink "q=start%3D1%26weather%3Dsnow%26era%3Dming%26quest%3D1%26labelgroup%3D%E4%B8%9C%E8%B7%AF"
 node tools/file-check.js      # file:// 直开模拟（非真人）
-node tools/search-check.js    # 111 条纯函数与数据断言（含命中原因 field / reason）
+node tools/search-check.js    # 120 条纯函数与数据断言（含命中原因 field / reason）
 ```
 
 自动化检查建议后续接入 Lighthouse（可访问性 ≥ 90）与 axe-core；新增控件须同步本报告与 `AGENTS.md` 第十节的双语 / ARIA 约定。

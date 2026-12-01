@@ -12,79 +12,15 @@
    ============================================================ */
 const fs = require('fs');
 const path = require('path');
-const net = require('net');
 const { spawn } = require('child_process');
+const { chromePath } = require('./lib/chrome');
+const { freePort, cdp, evaluate, waitFor } = require('./lib/cdp');
 
 const ROOT = path.resolve(__dirname, '..');
-const CANDIDATES = [
-  '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
-  '/Applications/Chrome.app/Contents/MacOS/Google Chrome',
-  '/Applications/Chromium.app/Contents/MacOS/Chromium'
-];
-const CHROME = process.env.CHROME || CANDIDATES.find((p) => fs.existsSync(p));
+const CHROME = chromePath();
 const PROFILE = '/tmp/palace-file-check-' + process.pid;
 const PAGE = 'file://' + path.join(ROOT, 'index.html') +
   '?nofade=1&seed=1&still=1&view=axis';
-
-function freePort() {
-  return new Promise((resolve, reject) => {
-    const s = net.createServer();
-    s.on('error', reject);
-    s.listen(0, '127.0.0.1', () => {
-      const p = s.address().port;
-      s.close(() => resolve(p));
-    });
-  });
-}
-
-/* 最小 CDP 客户端：只用到 Runtime.evaluate */
-function cdp(url) {
-  return new Promise((resolve, reject) => {
-    const ws = new WebSocket(url);
-    const pending = new Map();
-    let nextId = 1;
-    ws.onopen = () => {
-      resolve({
-        send(method, params) {
-          const id = nextId++;
-          return new Promise((ok, fail) => {
-            pending.set(id, { ok, fail });
-            ws.send(JSON.stringify({ id, method, params: params || {} }));
-          });
-        },
-        close() { ws.close(); }
-      });
-    };
-    ws.onerror = (e) => reject(new Error('CDP WebSocket: ' + (e.message || 'error')));
-    ws.onmessage = (ev) => {
-      const msg = JSON.parse(ev.data);
-      if (!msg.id || !pending.has(msg.id)) return;
-      const p = pending.get(msg.id);
-      pending.delete(msg.id);
-      if (msg.error) p.fail(new Error(msg.error.message));
-      else p.ok(msg.result);
-    };
-  });
-}
-
-async function evaluate(client, expression) {
-  const r = await client.send('Runtime.evaluate', {
-    expression, returnByValue: true
-  });
-  if (r.exceptionDetails) {
-    throw new Error(r.exceptionDetails.text + ' ' + (r.exceptionDetails.exception || {}).description);
-  }
-  return r.result.value;
-}
-
-async function waitFor(client, expression, timeoutMs) {
-  const t0 = Date.now();
-  while (Date.now() - t0 < timeoutMs) {
-    if (await evaluate(client, expression)) return;
-    await new Promise((r) => setTimeout(r, 250));
-  }
-  throw new Error('等待超时: ' + expression);
-}
 
 const CHECKS = [
   ['加载层已退出',

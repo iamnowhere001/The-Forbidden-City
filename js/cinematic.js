@@ -248,7 +248,8 @@
       this.enabled = !!on && !GG.quality.isLow();
       if (this.enabled && !failed) {
         ensure();
-        if (GG.build && GG.build.upgradeCinematic) GG.build.upgradeCinematic(stage.scene);
+        /* ensure 失败时 catch 已把 enabled 置回 false，别再升材质 */
+        if (this.enabled && GG.build && GG.build.upgradeCinematic) GG.build.upgradeCinematic(stage.scene);
       }
       if (atmosphere) atmosphere.visible = this.enabled;
       if (stage && stage.skyMat) stage.skyMat.uniforms.uCinema.value = this.enabled ? 1 : 0;
@@ -438,8 +439,10 @@
       return true;
     } catch (e) {
       failed = true;
-      this.enabled = false;
-      this.syncUI();
+      /* ensure() 是普通函数、裸调用，这里不能用 this（会指向 window），
+         否则回退路径自己先抛 TypeError，错误浮层遮屏。 */
+      cinema.enabled = false;
+      cinema.syncUI();
       console.warn('[cinema] 后期画境不可用，已回退原生渲染：' + e.message);
       return false;
     }
@@ -512,10 +515,15 @@
       (_light.z < 1 && sx > -0.2 && sx < 1.2 && sy > -0.2 && sy < 1.2 ? 1 : 0) *
       (weather === 'rain' ? 0.15 : weather === 'snow' ? 0.4 : 1);
     const sunColor = stage.skyMat.uniforms.sunColor.value;
-    R.raysMat.uniforms.sunUv.value.set(sx, sy);
-    R.raysMat.uniforms.sunColor.value.copy(sunColor);
-    R.raysMat.uniforms.visible.value = sunVis;
-    pass(R.raysMat, R.raysRT);
+    /* 太阳不在画面里（夜间 / 背光 / 低角度）时 sunVis≈0：跳过 24-tap
+       光束 pass，合成端的 rays 权重同步归零，画面与原来等价。 */
+    const raysOn = sunVis > 0.002;
+    if (raysOn) {
+      R.raysMat.uniforms.sunUv.value.set(sx, sy);
+      R.raysMat.uniforms.sunColor.value.copy(sunColor);
+      R.raysMat.uniforms.visible.value = sunVis;
+      pass(R.raysMat, R.raysRT);
+    }
 
     R.compMat.uniforms.tBloom.value = R.bloomA.texture;
     R.compMat.uniforms.sunUv.value.set(sx, sy);
@@ -524,7 +532,7 @@
     R.compMat.uniforms.night.value = night;
     R.compMat.uniforms.time.value = elapsed;
     R.compMat.uniforms.bloom.value = night > 0.5 ? 0.20 : 0.13;
-    R.compMat.uniforms.rays.value = 0.56;
+    R.compMat.uniforms.rays.value = raysOn ? 0.56 : 0;
     renderer.setRenderTarget(null);
     pass(R.compMat, null);
   };

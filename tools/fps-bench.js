@@ -17,19 +17,19 @@
          WINDOWED=1 node tools/fps-bench.js    # 可见 Chrome 窗口，前台用户可见帧率
    输出：tools/baseline/fps-v2.4[.windowed].json + 控制台表格
    ============================================================ */
-const http = require('http');
 const fs = require('fs');
 const path = require('path');
-const net = require('net');
 const { spawn } = require('child_process');
+const { chromePath } = require('./lib/chrome');
+const { freePort, serve, cdp, evaluate, waitFor } = require('./lib/cdp');
 
 const ROOT = path.resolve(__dirname, '..');
 const WINDOWED = process.env.WINDOWED === '1';
+const CHROME = chromePath();
 /* OUT= 可指定输出文件，用于给新版本建基线而不覆盖 v2.4 */
 const OUT = process.env.OUT
   ? path.resolve(ROOT, process.env.OUT)
   : path.join(ROOT, 'tools/baseline/fps-v2.4' + (WINDOWED ? '.windowed' : '') + '.json');
-const CHROME = '/Applications/Chrome.app/Contents/MacOS/Google Chrome';
 const PROFILE = '/tmp/palace-fps-bench-profile' + (WINDOWED ? '-win' : '');
 const VIEWS = (process.env.VIEWS || 'capital,overview').split(',');
 /* v3.1：软渲染档用来观察低配表现，不与 Metal 基线逐帧比；
@@ -38,90 +38,6 @@ const ANGLE = process.env.ANGLE === 'swiftshader' ? 'swiftshader' : 'metal';
 const VERSION = process.env.VERSION || 'v2.4';
 const SAMPLE_MS = Number(process.env.SAMPLE_MS || 6000);
 const WARMUP_MS = Number(process.env.WARMUP_MS || 1800);
-
-const MIME = {
-  '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8',
-  '.css': 'text/css; charset=utf-8', '.png': 'image/png', '.jpg': 'image/jpeg',
-  '.json': 'application/json', '.svg': 'image/svg+xml'
-};
-
-function freePort() {
-  return new Promise((resolve, reject) => {
-    const s = net.createServer();
-    s.on('error', reject);
-    s.listen(0, '127.0.0.1', () => {
-      const p = s.address().port;
-      s.close(() => resolve(p));
-    });
-  });
-}
-
-function serve(port) {
-  const server = http.createServer((req, res) => {
-    const rel = decodeURIComponent(req.url.split('?')[0]).replace(/^\/+/, '');
-    const file = path.resolve(ROOT, rel || 'index.html');
-    if (!file.startsWith(ROOT)) { res.writeHead(403).end(); return; }
-    fs.readFile(file, (err, buf) => {
-      if (err) { res.writeHead(404).end(); return; }
-      res.writeHead(200, {
-        'Content-Type': MIME[path.extname(file)] || 'application/octet-stream',
-        'Cache-Control': 'no-store'
-      });
-      res.end(buf);
-    });
-  });
-  return new Promise((resolve) => server.listen(port, '127.0.0.1', () => resolve(server)));
-}
-
-/* 最小 CDP 客户端：只用到 Runtime.evaluate，够用即可 */
-function cdp(url) {
-  return new Promise((resolve, reject) => {
-    const ws = new WebSocket(url);
-    const pending = new Map();
-    let nextId = 1;
-    ws.onopen = () => {
-      resolve({
-        send(method, params) {
-          const id = nextId++;
-          return new Promise((ok, fail) => {
-            pending.set(id, { ok, fail });
-            ws.send(JSON.stringify({ id, method, params: params || {} }));
-          });
-        },
-        close() { ws.close(); }
-      });
-    };
-    ws.onerror = (e) => reject(new Error('CDP WebSocket: ' + (e.message || 'error')));
-    ws.onmessage = (ev) => {
-      const msg = JSON.parse(ev.data);
-      if (!msg.id || !pending.has(msg.id)) return;
-      const p = pending.get(msg.id);
-      pending.delete(msg.id);
-      if (msg.error) p.fail(new Error(msg.error.message));
-      else p.ok(msg.result);
-    };
-  });
-}
-
-async function evaluate(client, expression, awaitPromise) {
-  const r = await client.send('Runtime.evaluate', {
-    expression, awaitPromise: !!awaitPromise, returnByValue: true
-  });
-  if (r.exceptionDetails) {
-    throw new Error(r.exceptionDetails.text + ' ' + (r.exceptionDetails.exception || {}).description);
-  }
-  return r.result.value;
-}
-
-async function waitFor(client, expression, timeoutMs) {
-  const t0 = Date.now();
-  while (Date.now() - t0 < timeoutMs) {
-    const ok = await evaluate(client, expression);
-    if (ok) return;
-    await new Promise((r) => setTimeout(r, 250));
-  }
-  throw new Error('等待超时: ' + expression);
-}
 
 const BENCH = `(async () => {
   const dts = [];
@@ -181,9 +97,14 @@ function stats(all) {
 }
 
 (async () => {
+  if (!CHROME) {
+    console.error('找不到 Chrome，可用 CHROME=/path/to/chrome 指定');
+    process.exitCode = 1;
+    return;
+  }
   const httpPort = await freePort();
   const dbgPort = await freePort();
-  const server = await serve(httpPort);
+  const server = await serve(ROOT, httpPort);
   fs.rmSync(PROFILE, { recursive: true, force: true });
 
   const args = [

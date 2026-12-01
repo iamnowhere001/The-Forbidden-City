@@ -96,8 +96,13 @@
   };
 
   Labels.prototype._hide = function (L) {
+    /* 距离 / 避让 / 分组剔除的标签一并移出 Tab 顺序与读屏树。
+       这一步要在「已经不可见」的早退之前做：setGroup 会把本组标签
+       的 tabIndex 设回 0，而该标签可能仍被距离剔除。 */
+    if (L.el.tabIndex !== -1) L.el.tabIndex = -1;
+    if (L.el.getAttribute('aria-hidden') !== 'true') L.el.setAttribute('aria-hidden', 'true');
     if (!L.visible) return;
-    L.el.style.opacity = '0';
+    if (L.stOp !== '0') { L.el.style.opacity = '0'; L.stOp = '0'; }
     L.el.style.pointerEvents = 'none';
     L.visible = false;
   };
@@ -108,18 +113,22 @@
     const cam = this.camera;
     const camPos = cam.position;
     const occupied = [];
-    const showAll = this.root.classList.contains('show-all');
     const viewDist = camPos.distanceTo(this.orbit.target);
     const farLimit = Math.max(C.farLimitBase, viewDist * C.farLimitFactor);
     const isMatch = (L) => this.matchActive && this.matches.has(L.name);
 
-    /* 搜索命中先占位，其次优先级，最后距离 */
-    const list = this.items.slice().sort((a, b) => {
-      const ma = isMatch(a) ? 0 : 1, mb = isMatch(b) ? 0 : 1;
-      if (ma !== mb) return ma - mb;
-      if (a.prio !== b.prio) return a.prio - b.prio;
-      return a.world.distanceToSquared(camPos) - b.world.distanceToSquared(camPos);
-    });
+    /* 搜索命中先占位，其次优先级，最后距离。
+       距离每帧只算一次（原先比较器里反复算，105 个标签要算上千次），
+       排序缓冲复用，静止时不再逐帧新建数组。 */
+    const buf = this._sortBuf || (this._sortBuf = []);
+    buf.length = 0;
+    for (const L of this.items) {
+      L._m = isMatch(L) ? 0 : 1;
+      L._d = L.world.distanceToSquared(camPos);
+      buf.push(L);
+    }
+    buf.sort((a, b) => a._m - b._m || a.prio - b.prio || a._d - b._d);
+    const list = buf;
 
     for (const L of list) {
       L.el.classList.toggle('is-match', isMatch(L));
@@ -131,7 +140,7 @@
 
       // 距离过滤（阈值随视野尺度自适应）
       let show = !behind;
-      if (show && !showAll) {
+      if (show) {
         if (L.prio > 0 && dist > farLimit) show = false;
         if (L.prio > 1 && dist > farLimit * C.farLimitPrio2Factor) show = false;
       }
@@ -155,18 +164,24 @@
       if (overlap && !this.isSelected(L.entry) && !isMatch(L)) { this._hide(L); continue; }
       occupied.push(rect);
 
-      L.el.style.transform = `translate(-50%,-100%) translate3d(${x}px,${y}px,0) scale(${sc})`;
+      /* 值未变就不写 style：transform / opacity / zIndex 每次写都可能触发重绘 */
+      const tf = `translate(-50%,-100%) translate3d(${x}px,${y}px,0) scale(${sc})`;
+      if (L.stTf !== tf) { L.el.style.transform = tf; L.stTf = tf; }
       const isHover = this.isHovered(L.entry);
       const isSel = this.isSelected(L.entry);
-      L.el.style.opacity = isSel || isHover || isMatch(L)
+      const op = isSel || isHover || isMatch(L)
         ? '1'
         : String(THREE.MathUtils.clamp(
             C.opacityBase - dist / C.opacityRange, C.opacityMin, C.opacityMax
           ));
-      L.el.style.zIndex = String(isSel ? 90 : isHover ? 80 : isMatch(L) ? 70 : 10 + (100 - L.prio * 10));
+      if (L.stOp !== op) { L.el.style.opacity = op; L.stOp = op; }
+      const zi = String(isSel ? 90 : isHover ? 80 : isMatch(L) ? 70 : 10 + (100 - L.prio * 10));
+      if (L.stZi !== zi) { L.el.style.zIndex = zi; L.stZi = zi; }
       L.el.style.pointerEvents = 'auto';
       L.el.classList.toggle('is-hover', isHover);
       L.el.classList.toggle('is-sel', isSel);
+      if (L.el.tabIndex !== 0) L.el.tabIndex = 0;
+      if (L.el.getAttribute('aria-hidden') === 'true') L.el.removeAttribute('aria-hidden');
       L.visible = true;
     }
   };

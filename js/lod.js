@@ -96,15 +96,16 @@
       this._box.setFromObject(g);
       if (this._box.isEmpty() || !isFinite(this._box.min.x)) continue;
       const cx = (this._box.min.x + this._box.max.x) / 2;
+      const cy = (this._box.min.y + this._box.max.y) / 2;
       const cz = (this._box.min.z + this._box.max.z) / 2;
       const key = Math.floor(cx / this.cell) + ',' + Math.floor(cz / this.cell);
       let b = map.get(key);
       if (!b) {
-        b = { key, x: 0, z: 0, n: 0, items: [], proxies: [], far: false,
+        b = { key, x: 0, y: 0, z: 0, n: 0, items: [], proxies: [], far: false,
               tiers: { double: 0, yellow: 0, gray: 0, blue: 0 } };
         map.set(key, b);
       }
-      b.x += cx; b.z += cz; b.n++;
+      b.x += cx; b.y += cy; b.z += cz; b.n++;
       b.items.push({
         g, box: this._box.clone(), cx, cz,
         cat: (g.userData.info || {}).cat || '',
@@ -130,7 +131,7 @@
 
     const d = this._dummy, col = this._col, col2 = this._col2;
     for (const b of map.values()) {
-      b.x /= b.n; b.z /= b.n;
+      b.x /= b.n; b.y /= b.n; b.z /= b.n;
 
       const wm = new THREE.InstancedMesh(wallGeo, this._mat(M.wall), b.n);
       /* 屋顶实例分两段：[0, n) 主檐、[n, 2n) 副檐（单檐退化为零尺寸） */
@@ -213,7 +214,10 @@
     let changed = false;
     let far = 0;
     for (const b of this.blocks) {
-      const dist = Math.hypot(b.x - cameraPos.x, b.z - cameraPos.z);
+      /* 与 nearAll 同口径：块距用三维距离。俯视机位悬在建筑正上方时
+         水平距离接近 0，但相机离地近千米，碎件代理同样成立。 */
+      const dx = b.x - cameraPos.x, dy = b.y - cameraPos.y, dz = b.z - cameraPos.z;
+      const dist = Math.sqrt(dx * dx + dy * dy + dz * dz);
       let want = b.far;
       if (nearAll) want = false;
       else if (!want && dist > this.farDist) want = true;

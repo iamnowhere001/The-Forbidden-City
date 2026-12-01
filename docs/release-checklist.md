@@ -134,7 +134,7 @@ WINDOWED=1 VIEWS=overview node tools/fps-bench.js   # 另起一次，单视图�
 E7 – E10 的走查全部由脚本闭环：信息卡由 `tools/probe.sh cards` 抽查 6 类词条，导览由
 `tools/probe.sh tour` 逐站走完六宫线 / 京师线并核对转场姿态、续播与切线进度；
 转场中点出图 `tools/after/v3.2/transit_inner.png` 与 `transit_outer.png`（`?transit=` 预览态）。
-`tools/verify.sh --visual` **17 通过 / 0 失败 / 0 跳过**（v3.2 当时的验收口径：静态 6 + 运行时 9 + 视觉 2；当前验证矩阵为 28 项，见 [README](../README.md) 状态表），十机位对 v3.0 基线最大结构 RMSE 1.179%。
+`tools/verify.sh --visual` **17 通过 / 0 失败 / 0 跳过**（v3.2 当时的验收口径：静态 6 + 运行时 9 + 视觉 2；当前验证矩阵为 29 项，见 [README](../README.md) 状态表），十机位对 v3.0 基线最大结构 RMSE 1.179%。
 
 **上面三张人工记录栏仍然全部空白**：v3.1 的模拟不代打勾，v3.2 没有补做真人验收，也没有新增真人项。
 

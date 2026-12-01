@@ -9,7 +9,7 @@
      form    屋顶形制与院落格局（可选）
      scale   面阔进深等尺度（可选，不确定的标“示意”）
      status  现状用途（可选）
-     desc    史实说明，80–200 字
+     desc    史实说明，40–120 字
      note    考据说明 / 存疑标注（可选）
 
    原则：不确定的形制不写死；场景为示意复原，不是测绘数据。
@@ -26,15 +26,15 @@
       form: '城台明三暗五，上建重檐庑殿顶正楼，两翼设阙门与阙亭',
       scale: '正楼面阔九间',
       status: '现为故宫博物院展览入口',
-      desc: '紫禁城正门，因居子午线正位得名。城台上建五凤楼，平面呈凹字形，两翼各设阙亭。明清两代在此举行颁诏、献俘大典。民间所谓“推出午门斩首”实为误传——明代行刑多在柴市口。'
+      desc: '紫禁城正门，因居子午线正位得名。城台上建五凤楼，平面呈凹字形，两翼各设阙亭。明清两代在此举行颁诏、献俘大典。民间所谓“推出午门斩首”实为误传——明代刑场多在宫城以西的西市（今西四一带）。'
     },
     taihemen: {
       py: 'taihemen', pyi: 'thm',
       rel: ['wumen', 'taihedian'],
-      name: '太和门', en: 'Gate of Supreme Harmony', cat: '前朝', year: '明永乐十八年（1420）',
+      name: '太和门', en: 'Gate of Supreme Harmony', cat: '前朝', year: '明永乐十八年（1420）／清光绪十五年（1889）重建',
       form: '重檐歇山顶，面阔九间',
       scale: '面阔九间',
-      desc: '前朝正门，初名奉天门。重檐歇山顶，面阔九间，是外朝三大殿院落的门户。明代皇帝常在此御门听政，故又称“御门”。'
+      desc: '前朝正门，初名奉天门。重檐歇山顶，面阔九间，是外朝三大殿院落的门户。明代皇帝常在此御门听政，故又称“御门”。现存门殿为光绪十四年（1888）火灾后次年重建。'
     },
     taihedian: {
       py: 'taihedian', pyi: 'thd',
@@ -90,7 +90,7 @@
       name: '坤宁宫', en: 'Palace of Earthly Tranquility', cat: '后寝', year: '明永乐十八年（1420）',
       form: '重檐庑殿顶',
       scale: '面阔九间',
-      desc: '明代皇后正宫。清代改建，东暖阁为皇帝大婚洞房，西侧设萨满祭祀神堂，保留了大量满族旧俗。'
+      desc: '明代皇后正宫。清代改建，东暖阁为皇帝大婚洞房，西侧设萨满祭祀神堂，保留了大量满族旧俗；皇帝大婚与萨满祭神仪式均在此举行。'
     },
     kunningmen: {
       py: 'kunningmen', pyi: 'knm',
@@ -112,6 +112,7 @@
     /* ---------------- 中轴 · 后寝与花园 ---------------- */
     yuhuayuan: {
       py: 'yuhuayuan', pyi: 'yhy',
+      rel: ['qinandian', 'wanchunting', 'duixiushan'],
       name: '御花园', en: 'Imperial Garden', cat: '后寝', year: '明永乐十八年（1420）',
       form: '以钦安殿为中心，万春亭、千秋亭东西对称',
       scale: '占地约 1.2 万平方米',
@@ -221,14 +222,16 @@
       name: '文华殿', en: 'Hall of Literary Glory', cat: '东路', year: '明初／清康熙二十二年（1683）重建',
       form: '单檐歇山顶',
       scale: '面阔五间',
-      desc: '明代为太子讲学之所，清代经筵典礼在此举行。殿后文渊阁曾藏《四库全书》，是皇家藏书重地。'
+      status: '现为故宫博物院书画馆',
+      desc: '明代为太子讲学之所（东宫），清代改作经筵典礼场所，每年春秋仲月在此开讲。殿后文渊阁曾藏《四库全书》，是皇家藏书重地。'
     },
     wuyingdian: {
       py: 'wuyingdian', pyi: 'wyd',
-      rel: ['nudetang', 'nanxundian'],
+      rel: ['yudetang', 'nanxundian'],
       name: '武英殿', en: 'Hall of Martial Valor', cat: '西路', year: '明初',
       form: '单檐歇山顶',
       scale: '面阔五间',
+      status: '现为故宫博物院陶瓷馆',
       desc: '清代设修书处于此，所刻“殿本”以纸墨精良、校勘严谨著称。《四库全书》开馆期间，大批典籍在此校订缮写。'
     },
     fengxiandian: {
@@ -237,6 +240,7 @@
       name: '奉先殿', en: 'Hall of Ancestral Worship', cat: '东路', year: '明永乐十八年（1420）',
       form: '重檐庑殿顶',
       scale: '面阔九间',
+      status: '现设故宫博物院钟表馆',
       desc: '皇家祖庙，供奉明清两代帝后神位。殿内原设暖阁、宝床，四时致祭，是宫中最重要的祭祀场所之一。'
     },
     cininggong: {
@@ -245,6 +249,7 @@
       name: '慈宁宫', en: 'Palace of Compassion and Tranquility', cat: '西路', year: '明嘉靖十五年（1536）',
       form: '重檐歇山顶',
       scale: '面阔七间',
+      status: '现为故宫博物院雕塑馆',
       desc: '明清两代皇太后的居所。清初孝庄文皇后曾长居于此，是紫禁城内地位最尊的后妃宫殿。现存建筑为清代重修，院落格局宏阔。'
     },
     shoukanggong: {
@@ -277,6 +282,7 @@
       name: '宁寿宫', en: 'Palace of Tranquil Longevity', cat: '东路', year: '清康熙二十八年（1689）／清乾隆三十七年（1772）改建',
       form: '重檐歇山顶',
       scale: '面阔七间',
+      status: '宁寿宫区现为故宫博物院珍宝馆展区',
       desc: '宁寿宫区以太上皇寝宫为中心的院落。乾隆三十七年改建后成为退位后的起居之所，其后养性殿、乐寿堂依次排列，构成完整的内廷生活空间。'
     },
     yangxingdian: {
@@ -285,7 +291,7 @@
       name: '养性殿', en: 'Hall of Spiritual Cultivation', cat: '东路', year: '清乾隆三十七年（1772）改建',
       form: '单檐歇山顶',
       scale: '面阔五间',
-      desc: '宁寿宫区生活区正殿，乾隆、慈禧太后驻园时都曾在此居住理事。其形制仿养心殿而建，殿内陈设按皇帝日常起居布置。'
+      desc: '宁寿宫区生活区正殿，乾隆三十七年（1772）仿养心殿而建，原备太上皇退居之用。乾隆退位后仍居养心殿，此殿终未作寝宫使用；殿内陈设依皇帝日常起居布置。'
     },
     leshoutang: {
       py: 'leshoutang', pyi: 'lst',
@@ -317,7 +323,7 @@
       name: '符望阁', en: 'Pavilion of the All-Round View', cat: '东路', year: '清乾隆四十一年（1776）',
       form: '重檐攒尖顶方阁',
       scale: '面阔、进深各五间',
-      desc: '乾隆花园主建筑，位于园中高处，凭栏可望紫禁城内外。刘敦桢先生评价其为乾隆花园的最佳建筑，其内部装修以缕丝、双面绣等工艺著称。'
+      desc: '乾隆花园主建筑，位于园中高处，凭栏可望紫禁城内外。刘敦桢先生评价其为乾隆花园的最佳建筑，其内部装修以缂丝、双面绣等工艺著称。'
     },
     huangjidian: {
       py: 'huangjidian', pyi: 'hjd',
@@ -391,7 +397,7 @@
       name: '端门', en: 'Upright Gate', cat: '宫外', year: '明永乐十八年（1420）',
       form: '城台开五券门（明初三券，清康熙后五券），上建重檐歇山顶大殿',
       scale: '城台北面五十九间庑房相连（示意）',
-      status: '现为故宫博物院办公与研究区域',
+      status: '现为故宫博物院数字馆',
       desc: '紫禁城正门的第一重，位于天安门与午门之间。城台上建重檐殿宇，不设门扇与门钉，形制与午门相近而规模稍逊。明清两代帝王赴太庙致祭多经此门。'
     },
     tiananmen: {
@@ -432,10 +438,10 @@
     shouhuangdian: {
       py: 'shouhuangdian', pyi: 'shd',
       rel: ['shenwumen'],
-      name: '寿皇殿', en: 'Hall of Imperial Longevity', cat: '宫外', year: '明永乐十八年（1420）／清乾隆十五年（1750）重建',
+      name: '寿皇殿', en: 'Hall of Imperial Longevity', cat: '宫外', year: '明永乐十八年（1420）始建／清乾隆十四年（1749）移建',
       form: '重檐庑殿顶，面阔九间，前有戟门与宝坊',
       status: '现为故宫博物院展览与研究场所',
-      desc: '景山正北中轴上的皇家祭祀殿，供奉清代帝后御容。乾隆十四年（1749）仿太庙规制移建于此，重檐庑殿顶，是景山建筑群的等级最高者。'
+      desc: '景山正北中轴上的皇家祭祀殿，供奉清代帝后御容。乾隆十四年（1749）仿太庙规制移建于今址，次年落成，重檐庑殿顶，是景山建筑群的等级最高者。'
     },
 
     /* ---------------- 东六宫 ---------------- */
@@ -600,6 +606,7 @@
     /* ---------------- 东西两路（后补） ---------------- */
     wenyuange: {
       py: 'wenyuange', pyi: 'wyg',
+      rel: ['wenhuadian', 'zhuijingdian'],
       name: '文渊阁', en: 'Pavilion of Literary Profundity', cat: '东路', year: '清乾隆四十一年（1776）',
       form: '仿天一阁形制，外观两层、内分三层，黑琉璃瓦绿剪边',
       scale: '面阔六间（示意）',
@@ -607,18 +614,21 @@
     },
     zhuijingdian: {
       py: 'zhujingdian', pyi: 'zjd',
+      rel: ['wenhuadian', 'wenyuange'],
       name: '主敬殿', en: 'Hall of Holding Reverence', cat: '东路', year: '明代',
       form: '文华殿后殿，单檐歇山顶',
       desc: '文华殿之后的寝殿，与文渊阁相连，共同构成文华殿院的完整进深。经筵前后，皇帝讲官常在此稍事休息、备礼。'
     },
-    nudetang: {
-      py: 'nudetang', pyi: 'ydt',
+    yudetang: {
+      py: 'yudetang', pyi: 'ydt',
+      rel: ['wuyingdian', 'nanxundian'],
       name: '浴德堂', en: 'Hall of Bathing in Virtue', cat: '西路', year: '明代',
       form: '武英殿后小殿，单檐歇山顶',
       desc: '武英殿后的小殿，殿内设穹顶浴室，是紫禁城中罕见的阿拉伯式建筑。清代修书处设于武英殿，此堂亦为校书诸臣所居之处。'
     },
     nanxundian: {
       py: 'nanxundian', pyi: 'nxd',
+      rel: ['wuyingdian', 'yudetang'],
       name: '南薰殿', en: 'Hall of Southern Fragrance', cat: '西路', year: '明代',
       form: '单檐歇山顶',
       desc: '武英殿东南的独立小殿，取《诗经》“南风之薰”之意。清代专藏历代帝王后妃画像，是宫中最著名的图像收藏处。'
@@ -627,24 +637,28 @@
     /* ---------------- 外东路 / 外西路（后补） ---------------- */
     nansansuo: {
       py: 'nansansuo', pyi: 'nss',
+      rel: ['fengxiandian', 'yuqingong'],
       name: '南三所', en: 'Three Southern Institutes', cat: '东路', year: '清乾隆年间',
       form: '三所并列的皇子居所，绿琉璃瓦歇山顶',
       desc: '外东路东侧的皇子居所，因屋顶覆绿琉璃瓦，俗称“阿哥所”。三所院落并排而坐，各成两进，是清代皇子成长起居之处。'
     },
     shangsiyuan: {
       py: 'shangsiyuan', pyi: 'ssy',
+      rel: ['jianting', 'fengxiandian'],
       name: '上驷院', en: 'Court of the Imperial Stud', cat: '东路', year: '清初',
       form: '院落式衙署',
       desc: '掌管御用马匹、驼只的机构，隶属内务府，负责皇帝出行、祭祀与围猎所需马匹的饲养与调用。箭亭即在其近旁，便于骑射。'
     },
     jianting: {
       py: 'jianting', pyi: 'jt',
+      rel: ['fengxiandian', 'shangsiyuan'],
       name: '箭亭', en: 'Arrow Pavilion', cat: '东路', year: '清雍正年间',
       form: '四面出廊的方殿，单檐歇山顶',
       desc: '皇帝与王公练习骑射、检阅侍卫的场所，又称“射亭”。殿四面开门而不设窗墙，以便驰马放箭，是清廷保持满族尚武传统而设的建筑。'
     },
     xianangong: {
       py: 'xianangong', pyi: 'xag',
+      rel: ['wuyingdian', 'neiwufu'],
       name: '咸安宫', en: 'Palace of Universal Peace', cat: '西路', year: '明初／清乾隆年间',
       form: '院落式殿堂',
       note: '寿安宫原址即明代咸安宫；乾隆十六年改建为寿安宫后，咸安宫官学迁至西华门内北（今宝蕴楼一带）。场景中两处并存为时代叠合示意。',
@@ -652,12 +666,14 @@
     },
     yinghuadian: {
       py: 'yinghuadian', pyi: 'yhd',
+      rel: ['shouangong'],
       name: '英华殿', en: 'Hall of Flourishing Flowers', cat: '西路', year: '明万历年间',
       form: '单檐歇山顶',
       desc: '明清太后、太妃礼佛之所。殿前原有菩提树两株，传为明万历太后所植，是紫禁城内最古老的佛堂之一。'
     },
     neiwufu: {
       py: 'neiwufu', pyi: 'nwf',
+      rel: ['xianangong', 'wuyingdian'],
       name: '内务府', en: 'Imperial Household Department', cat: '西路', year: '清初',
       form: '院落式衙署',
       desc: '总管皇室财政与宫禁事务的机构。宫中吃穿用度、营造修缮、祭祀赏赉无不由其经办，下辖七司三院，是清代宫廷日常运转的中枢。'
@@ -846,7 +862,7 @@
       form: '三层圆形石坛，四面出陛各九级，内外两重壝墙',
       scale: '通高5.17米，上层径23.65米、下层径54.92米',
       status: '现存形制为乾隆改建后原物',
-      desc: '冬至祭天之所。坛面以天心石为心，铺扇面石九圈，每圈九的倍数；栏板三百六十块应周天数。乾隆十四年改蓝琉璃为艾叶青石，加汉白玉栏板望柱。四面棂星门共八组二十四座。'
+      desc: '冬至祭天之所。坛面以天心石为心，铺扇面石九圈，每圈九的倍数；栏板三百六十块应周天数。乾隆十四年改蓝琉璃为艾叶青石，加汉白玉栏板望柱。内外两重壝垣四面各设棂星门三座，共二十四座。'
     },
     huangqiongyu: {
       py: 'huangqiongyu', pyi: 'hqy',
@@ -858,15 +874,16 @@
       status: '一九九八年随天坛列入世界文化遗产',
       desc: '圜丘坛的天库，平日供奉祭天神牌。乾隆十七年由重檐改为单檐。外围圆墙以磨砖对缝砌筑，声波沿内壁传递，俗称回音壁；殿前御路第三块石板为三音石。'
     },
-    zhaigong: {
-      py: 'zhaigong', pyi: 'zg',
+    tiantanzhaigong: {
+      py: 'tiantanzhaigong', pyi: 'ttzg',
       rel: ['tiantan', 'huangqiongyu'],
       name: '天坛斋宫', en: 'Palace of Abstinence (Temple of Heaven)', cat: '宫外',
       year: '明永乐十八年（1420）',
       form: '两重宫墙、两道御沟环护；无梁殿、寝殿、钟楼皆覆绿琉璃',
       scale: '占地约四公顷（示意）',
       status: '现存建筑经清代重修',
-      desc: '皇帝祭天前斋戒三日的宫室。正殿以砖拱承重、不用梁枋，称无梁殿；绿琉璃瓦示天子居所，不敢用祭天的蓝瓦。祀前不茹荤、不饮酒、不入内寝，以示敬诚。'
+      note: '斋宫用绿琉璃瓦的寓意诸说不一；此处取「对天示谦、不用最高等级瓦色」一说。',
+      desc: '皇帝祭天前斋戒三日的宫室。正殿以砖拱承重、不用梁枋，称无梁殿；绿琉璃瓦以示对天称臣、斋戒谦抑。祀前不茹荤、不饮酒、不入内寝，以示敬诚。'
     },
     xiannongtan: {
       py: 'xiannongtan', pyi: 'xnt',

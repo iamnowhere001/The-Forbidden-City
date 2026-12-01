@@ -394,8 +394,18 @@
         if (r.stops[j]) mates.add(r.stops[j].target);
       });
     }
+    /* rel 数据只存单向。把「指向本词条」的条目也并进来，
+       卡片互链不再因数据方向而单边丢失（2026-12-01 审查）。
+       排序仍按 同线 / 相邻 / 同类 / 参见 与距离，反向加入不改变优先级规则。 */
+    const key = Object.keys(GG.INFO).find((k) => GG.INFO[k] === info);
+    const refs = new Set(info.rel || []);
+    if (key) {
+      for (const [k, v] of Object.entries(GG.INFO)) {
+        if (v !== info && Array.isArray(v.rel) && v.rel.includes(key)) refs.add(k);
+      }
+    }
     const RANK = { route: 0, near: 1, cat: 2, ref: 3 };
-    return (info.rel || []).map((k) => GG.INFO[k]).filter(Boolean).map((x) => {
+    return [...refs].map((k) => GG.INFO[k]).filter(Boolean).map((x) => {
       const g = this.byName.get(x.name);
       let d = Infinity;
       if (g && cur) { g.getWorldPosition(b); d = Math.hypot(b.x - a.x, b.z - a.z); }
